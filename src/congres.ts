@@ -1,4 +1,4 @@
-import { parse } from 'parse5';
+import { parse, parseFragment, serialize, type DefaultTreeAdapterTypes } from 'parse5';
 
 const ORIGIN = 'https://imbituba.congres.com.br';
 const MAX_RESPONSE_BYTES = 1_500_000;
@@ -18,6 +18,38 @@ export type ProjectPriority = typeof PROJECT_PRIORITIES[number];
 export type Task = { id: string; title: string; status: TaskStatus | null; projectId: string | null };
 export type Project = { id: string; name: string; year: number | null; status: ProjectStatus | null; priority: ProjectPriority | null };
 export type ProjectDetails = { id: string; name: string; description: string | null };
+export type ProjectUpdateInput = {
+  projectName: string;
+  status?: ProjectStatus;
+  extensionMeters?: number;
+  pistaMeters?: number;
+  sidewalkMeters?: number;
+  pavingType?: string;
+  neighborhood?: string;
+  designer?: string;
+};
+export type ProjectUpdateResult = {
+  projectName: string;
+  status: ProjectStatus | null;
+  verified: true;
+  updatedFields: string[];
+};
+export type ProjectTagGroup = {
+  name: string;
+  multiple: boolean;
+  options: string[];
+  selected: string[];
+};
+export type ProjectTagFields = { projectName: string; groups: ProjectTagGroup[] };
+export type ProjectTagUpdateInput = {
+  projectName: string;
+  groups: Array<{ group: string; tags: string[] }>;
+};
+export type ProjectTagUpdateResult = {
+  projectName: string;
+  verified: true;
+  updatedGroups: Array<{ group: string; tags: string[] }>;
+};
 export type GlobalSearchResult = {
   query: string;
   projects: Array<{ id: string; name: string }>;
@@ -33,7 +65,7 @@ export type ObservedOperation = {
   path: string;
   evidence: 'menu' | 'form' | 'action' | 'script';
   mcpEnabled: boolean;
-  accessEvidence?: 'read_http_200' | 'route_http_200' | 'route_visible_uninspected' | 'form_visible' | 'control_visible' | 'script_reference';
+  accessEvidence?: 'read_http_200' | 'route_http_200' | 'route_visible_uninspected' | 'form_visible' | 'control_visible' | 'script_reference' | 'write_readback_verified';
   queryParameters?: string[];
   bodyFields?: string[];
 };
@@ -79,7 +111,7 @@ export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'tasks', operation: 'upload_attachment', method: 'POST', path: '/task/task/view', evidence: 'form', mcpEnabled: false, accessEvidence: 'form_visible' },
   { module: 'projects', operation: 'search', method: 'GET', path: '/project/project/index', evidence: 'form', mcpEnabled: true },
   { module: 'projects', operation: 'create', method: 'POST', path: '/project/project/create', evidence: 'form', mcpEnabled: false },
-  { module: 'projects', operation: 'update', method: 'POST', path: '/project/project/update', evidence: 'form', mcpEnabled: false },
+  { module: 'projects', operation: 'update', method: 'POST', path: '/project/project/update', evidence: 'form', mcpEnabled: true, accessEvidence: 'write_readback_verified' },
   { module: 'projects', operation: 'delete', method: 'unknown', path: '/project/project/delete', evidence: 'action', mcpEnabled: false },
   { module: 'projects', operation: 'clone', method: 'unknown', path: '/project/project/clone', evidence: 'action', mcpEnabled: false },
   { module: 'projects', operation: 'share', method: 'unknown', path: '/project/project/share', evidence: 'action', mcpEnabled: false },
@@ -102,7 +134,7 @@ export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'calendar', operation: 'manage', method: 'unknown', path: '/calendar/config/manage', evidence: 'action', mcpEnabled: false },
   { module: 'projects', operation: 'list_data', method: 'unknown', path: '/project/project/list', evidence: 'action', mcpEnabled: false },
   { module: 'projects', operation: 'open_detail', method: 'GET', path: '/project/project/view', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id'] },
-  { module: 'projects', operation: 'open_update_form', method: 'GET', path: '/project/project/update', evidence: 'action', mcpEnabled: false, accessEvidence: 'route_http_200', queryParameters: ['id'] },
+  { module: 'projects', operation: 'open_update_form', method: 'GET', path: '/project/project/update', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id'] },
   { module: 'tasks', operation: 'list_data', method: 'unknown', path: '/task/task/list', evidence: 'action', mcpEnabled: false },
   { module: 'tasks', operation: 'open_detail', method: 'GET', path: '/task/task/view', evidence: 'action', mcpEnabled: false, accessEvidence: 'read_http_200', queryParameters: ['id'] },
   { module: 'users', operation: 'open_detail', method: 'GET', path: '/user/view', evidence: 'action', mcpEnabled: false },
@@ -179,8 +211,8 @@ const OBSERVED_REQUEST_FIELDS: Record<string, { queryParameters?: string[]; body
   'tasks.update': { queryParameters: ['id'], bodyFields: ['_csrf', 'Task[name]', 'Task[description]', 'Task[deadline]', 'Task[priority]', 'Task[status]', 'Task[value]', 'Task[dependent_id]', 'Attachment[files][]', 'tmpId'] },
   'tasks.upload_attachment': { queryParameters: ['id'], bodyFields: ['_csrf', 'Attachment[files][]'] },
   'projects.search': { queryParameters: ['ProjectSearch[search]', 'ProjectSearch[onlyFavorites]', 'ProjectSearch[searchTags][]', 'ProjectSearch[scope_id][]', 'ProjectSearch[year][]', 'ProjectSearch[user_id][]', 'ProjectSearch[priority][]', 'ProjectSearch[status][]', 'ProjectSearch[modelIds][]', 'ProjectSearch[indicator_id][]', 'ProjectSearch[city_id][]', 'ProjectSearch[value]', 'page'] },
-  'projects.create': { bodyFields: ['_csrf', 'Project[name]', 'Project[priority]', 'Project[start]', 'Project[value]', 'Project[user_id]', 'Project[scope_id]', 'Project[status]', 'Project[address]', 'Project[x]', 'Project[y]', 'Project[city_id]', 'Project[indicator_id]', 'Project[interruptedReason]', 'TagGroup[index][inputTags]', 'TagGroup[index][inputTags][]', 'Project[body]'] },
-  'projects.update': { queryParameters: ['id'], bodyFields: ['_csrf', 'Project[name]', 'Project[priority]', 'Project[start]', 'Project[value]', 'Project[user_id]', 'Project[scope_id]', 'Project[status]', 'Project[address]', 'Project[x]', 'Project[y]', 'Project[city_id]', 'Project[indicator_id]', 'Project[interruptedReason]', 'TagGroup[index][inputTags]', 'TagGroup[index][inputTags][]', 'Project[body]', 'Attachment[files][]'] },
+  'projects.create': { bodyFields: ['_csrf', 'Project[name]', 'Project[priority]', 'Project[start]', 'Project[value]', 'Project[user_id]', 'Project[scope_id]', 'Project[status]', 'Project[address]', 'Project[x]', 'Project[y]', 'Project[city_id]', 'Project[indicator_id]', 'Project[interruptedReason]', 'TagGroup[<groupId>][inputTags]', 'TagGroup[<groupId>][inputTags][]', 'Project[body]'] },
+  'projects.update': { queryParameters: ['id'], bodyFields: ['_csrf', 'Project[name]', 'Project[priority]', 'Project[start]', 'Project[value]', 'Project[user_id]', 'Project[scope_id]', 'Project[status]', 'Project[address]', 'Project[x]', 'Project[y]', 'Project[city_id]', 'Project[indicator_id]', 'Project[interruptedReason]', 'TagGroup[<groupId>][inputTags]', 'TagGroup[<groupId>][inputTags][]', 'Project[body]', 'Attachment[files][]'] },
   'users.create': { bodyFields: ['_csrf', 'Person[avatarUpload]', 'User[name]', 'User[scope_id]', 'User[username]', 'User[email]', 'Person[phone]', 'Person[cellphone]', 'Person[role_id]', 'Person[role_extra]', 'Person[city_id]', 'Person[birthday]', 'Person[advisor_name]', 'Person[advisor_email]', 'Person[advisor_cellphone]', 'Person[obs]'] },
   'profile.update_profile_or_password': { bodyFields: ['_csrf', 'Person[avatarUpload]', 'User[name]', 'User[scope_id]', 'User[username]', 'User[email]', 'Person[phone]', 'Person[cellphone]', 'Person[role_id]', 'Person[role_extra]', 'Person[city_id]', 'Person[birthday]', 'Person[advisor_name]', 'Person[advisor_email]', 'Person[advisor_cellphone]', 'Person[obs]', 'User[password_old]', 'User[password_raw]', 'User[password_confirm]'] },
   'scopes.create': { bodyFields: ['_csrf', 'Scope[name]', 'Scope[parent_id]'] },
@@ -311,7 +343,7 @@ function text(node: HtmlNode): string {
   while (stack.length) {
     const current = stack.pop()!;
     if (current.nodeName === '#text') values.push(current.value ?? '');
-    else if (!['script', 'style', 'template'].includes(current.tagName ?? '')) stack.push(...children(current).reverse());
+    else if (!['script', 'style', 'template'].includes(current.tagName ?? '')) stack.push(...children(current).slice().reverse());
   }
   return values.join(' ').replace(/\s+/g, ' ').trim();
 }
@@ -508,6 +540,320 @@ function projectDetails(html: string, id: string): ProjectDetails {
   return { id, name, description: body ? bounded(text(body), 12_000) || null : null };
 }
 
+function normalizedLabel(value: string): string {
+  return value.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+}
+
+function projectStatusLabel(status: ProjectStatus): string {
+  return PROJECT_STATUS_LABELS.find(([, value]) => value === status)?.[0]
+    ?? (() => { throw new CongresError('The selected project status is outside the observed form contract.', 'contract'); })();
+}
+
+function rawText(node: HtmlNode): string {
+  const values: string[] = [];
+  const stack = [node];
+  while (stack.length) {
+    const current = stack.pop()!;
+    if (current.nodeName === '#text') values.push(current.value ?? '');
+    else stack.push(...children(current).slice().reverse());
+  }
+  return values.join('');
+}
+
+function optionValue(option: HtmlNode): string {
+  return attr(option, 'value') ?? text(option);
+}
+
+function selectedOption(select: HtmlNode): HtmlNode {
+  const options = walk(select).filter((node) => node.tagName === 'option' && attr(node, 'disabled') === undefined);
+  const selected = options.filter((node) => attr(node, 'selected') !== undefined);
+  const option = selected[0] ?? (attr(select, 'multiple') === undefined ? options[0] : undefined);
+  if (!option || selected.length > 1 && attr(select, 'multiple') === undefined) {
+    throw new CongresError('A project form select no longer has one selected value; no update was sent.', 'contract');
+  }
+  return option;
+}
+
+function projectFormEntries(form: HtmlNode): URLSearchParams {
+  const fields = new URLSearchParams();
+  for (const control of walk(form).filter((node) => ['input', 'select', 'textarea'].includes(node.tagName ?? ''))) {
+    const name = attr(control, 'name');
+    if (!name || attr(control, 'disabled') !== undefined) continue;
+    if (control.tagName === 'input') {
+      const type = (attr(control, 'type') ?? 'text').toLowerCase();
+      if (['button', 'submit', 'reset', 'image', 'file'].includes(type)) continue;
+      if (['checkbox', 'radio'].includes(type) && attr(control, 'checked') === undefined) continue;
+      fields.append(name, attr(control, 'value') ?? '');
+    } else if (control.tagName === 'textarea') {
+      fields.append(name, rawText(control));
+    } else {
+      const options = walk(control).filter((node) => node.tagName === 'option' && attr(node, 'disabled') === undefined);
+      const selected = options.filter((node) => attr(node, 'selected') !== undefined);
+      const values = selected.length ? selected : attr(control, 'multiple') === undefined ? options.slice(0, 1) : [];
+      for (const option of values) fields.append(name, optionValue(option));
+    }
+  }
+  return fields;
+}
+
+function setNodeText(node: HtmlNode, value: string): void {
+  const child: HtmlNode = { nodeName: '#text', value, parentNode: node };
+  node.childNodes = [child];
+}
+
+function descriptionListLabel(item: HtmlNode): string {
+  return normalizedLabel(text(item).split(':', 1)[0] ?? '');
+}
+
+function updateProjectDescription(bodyHtml: string, changes: ProjectUpdateInput, currentStatus: string): string {
+  const root = parseFragment(bodyHtml) as unknown as HtmlNode;
+  const nodes = walk(root);
+  const updatesList = changes.extensionMeters !== undefined || changes.pistaMeters !== undefined
+    || changes.sidewalkMeters !== undefined || changes.pavingType !== undefined || changes.designer !== undefined;
+
+  if (updatesList) {
+    const lists = nodes.filter((node) => node.tagName === 'ol' && ['Extensão', 'Pista', 'Calçada'].every((label) =>
+      walk(node).some((item) => item.tagName === 'li' && descriptionListLabel(item) === normalizedLabel(label))));
+    if (lists.length !== 1) throw new CongresError('The project description no longer matches its observed scope list; no update was sent.', 'contract');
+    const list = lists[0];
+    const itemByLabel = (label: string): HtmlNode[] => walk(list).filter((node) => node.tagName === 'li' && descriptionListLabel(node) === normalizedLabel(label));
+    const setItem = (label: string, value: string, mayAdd = false): HtmlNode => {
+      const found = itemByLabel(label);
+      if (found.length > 1 || found.length === 0 && !mayAdd) {
+        throw new CongresError('A project description field is missing or ambiguous; no update was sent.', 'contract');
+      }
+      const content = `${label}: ${value}`;
+      if (found.length === 1) {
+        setNodeText(found[0], content);
+        return found[0];
+      }
+      const item: HtmlNode = { nodeName: 'li', tagName: 'li', attrs: [], childNodes: [], parentNode: list };
+      setNodeText(item, content);
+      const children = list.childNodes ?? [];
+      const anchor = [...itemByLabel('Projetista'), ...itemByLabel('Tipo de pavimentação'), ...itemByLabel('Calçada')]
+        .sort((left, right) => children.indexOf(right) - children.indexOf(left))[0];
+      if (!anchor) throw new CongresError('The project scope list changed; no update was sent.', 'contract');
+      const index = children.indexOf(anchor);
+      if (index < 0) throw new CongresError('The project scope list changed; no update was sent.', 'contract');
+      children.splice(index + 1, 0, item);
+      return item;
+    };
+
+    if (changes.extensionMeters !== undefined) setItem('Extensão', `${changes.extensionMeters} Metros`);
+    if (changes.pistaMeters !== undefined) setItem('Pista', `${changes.pistaMeters}m`);
+    if (changes.sidewalkMeters !== undefined) setItem('Calçada', `${changes.sidewalkMeters}m`);
+    if (changes.pavingType !== undefined) setItem('Tipo de pavimentação', changes.pavingType, true);
+    if (changes.designer !== undefined) setItem('Projetista', changes.designer, true);
+  }
+
+  if (changes.neighborhood !== undefined) {
+    const addresses = nodes.filter((node) => node.tagName === 'p' && /\/[A-Z]{2}\b/i.test(text(node)));
+    if (addresses.length !== 1) throw new CongresError('The project description no longer has one recognized address; no update was sent.', 'contract');
+    const parts = text(addresses[0]).split(',').map((part) => part.trim());
+    const cityIndexes = parts.map((part, index) => /^[\p{L}\p{M}.' -]+\/[A-Z]{2}$/iu.test(part) ? index : -1).filter((index) => index >= 0);
+    const cityIndex = cityIndexes[0];
+    if (cityIndexes.length !== 1 || parts.length < 3 || parts.some((part) => !part)
+      || cityIndex !== 0 && cityIndex !== parts.length - 1) {
+      throw new CongresError('The project address format changed; no update was sent.', 'contract');
+    }
+    // The observed edit form places city first; the detail page renders it last.
+    // In both forms the neighborhood is the final comma-separated address part before/after the city.
+    if (cityIndex === 0) parts[parts.length - 1] = changes.neighborhood;
+    else parts[parts.length - 2] = changes.neighborhood;
+    const address = text(addresses[0]);
+    const replacement = parts.join(', ');
+    const leaf = walk(addresses[0]).filter((node) => node.tagName && text(node) === address
+      && children(node).every((child) => child.nodeName === '#text')).at(-1) ?? addresses[0];
+    setNodeText(leaf, replacement);
+  }
+
+  if (changes.status !== undefined) {
+    const statusMatches = walk(root).filter((node) => node.nodeName === '#text'
+      && (node.value ?? '').toLocaleLowerCase('pt-BR').includes(`status: ${currentStatus}`.toLocaleLowerCase('pt-BR')));
+    if (statusMatches.length !== 1) throw new CongresError('The status text in the project description no longer matches the observed form; no update was sent.', 'contract');
+    const target = projectStatusLabel(changes.status).toLocaleUpperCase('pt-BR');
+    const value = statusMatches[0].value ?? '';
+    const lowerValue = value.toLocaleLowerCase('pt-BR');
+    const current = `Status: ${currentStatus}`;
+    const start = lowerValue.indexOf(current.toLocaleLowerCase('pt-BR'));
+    if (start < 0) throw new CongresError('The status text in the project description changed; no update was sent.', 'contract');
+    const statusStart = start + 'Status: '.length;
+    statusMatches[0].value = value.slice(0, statusStart) + target + value.slice(statusStart + currentStatus.length);
+  }
+
+  return serialize(root as unknown as DefaultTreeAdapterTypes.ParentNode);
+}
+
+type ParsedProjectTagGroup = ProjectTagGroup & {
+  id: string;
+  optionIds: string[];
+  selectedIds: string[];
+  fieldName: string;
+};
+
+function projectTagFieldSource(form: HtmlNode): HtmlNode {
+  if (walk(form).some((node) => node.tagName === 'select' && (attr(node, 'name') ?? '').startsWith('TagGroup['))) return form;
+  const loaders = walk(form).filter((node) => node.tagName === 'div' && attr(node, 'id') === 'tagLoader_project-form');
+  if (loaders.length === 0) return form;
+  if (loaders.length !== 1) throw new CongresError('The dynamic project tag field loader is ambiguous.', 'contract');
+
+  const state = attr(loaders[0], 'x-data') ?? '';
+  const match = state.match(/\bcontent\s*:\s*("(?:\\.|[^"\\])*")/s);
+  if (!match || state.length > MAX_RESPONSE_BYTES) throw new CongresError('The dynamic project tag field payload changed; no update was sent.', 'contract');
+  let content: unknown;
+  try { content = JSON.parse(match[1]); }
+  catch { throw new CongresError('The dynamic project tag field payload is malformed; no update was sent.', 'contract'); }
+  if (typeof content !== 'string' || content.length > MAX_RESPONSE_BYTES) {
+    throw new CongresError('The dynamic project tag field payload exceeds its supported size.', 'contract');
+  }
+  return parseFragment(content) as unknown as HtmlNode;
+}
+
+function parseProjectTagGroups(form: HtmlNode): ParsedProjectTagGroup[] {
+  const source = projectTagFieldSource(form);
+  const selects = walk(source).filter((node) => node.tagName === 'select' && (attr(node, 'name') ?? '').startsWith('TagGroup[')).reverse();
+  if (selects.length > 50) throw new CongresError('The project form contains too many dynamic tag fields.', 'contract');
+
+  const groups: ParsedProjectTagGroup[] = [];
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  for (const select of selects) {
+    const fieldName = attr(select, 'name') ?? '';
+    const match = fieldName.match(/^TagGroup\[(\d{1,12})\]\[inputTags\](\[\])?$/);
+    if (!match) throw new CongresError('A dynamic project tag field no longer matches the observed form contract.', 'contract');
+    const [, id, arraySuffix] = match;
+    const multiple = attr(select, 'multiple') !== undefined;
+    if (multiple !== Boolean(arraySuffix) || ids.has(id)) {
+      throw new CongresError('A dynamic project tag field has an ambiguous identifier or selection mode.', 'contract');
+    }
+
+    const container = findAncestor(select, (node) => node.tagName === 'div'
+      && (attr(node, 'class') ?? '').split(/\s+/).includes(`field-taggroup-${id}-inputtags`));
+    const labels = container ? walk(container).filter((node) => node.tagName === 'label').map((node) => bounded(text(node), 80)).filter(Boolean) : [];
+    if (labels.length !== 1) throw new CongresError('A dynamic project tag group no longer has one visible label.', 'contract');
+    const name = labels[0];
+    const normalizedName = normalizedLabel(name);
+    if (names.has(normalizedName)) throw new CongresError('Dynamic project tag group labels are ambiguous.', 'contract');
+
+    const optionNodes = walk(select).filter((node) => node.tagName === 'option' && attr(node, 'disabled') === undefined).reverse();
+    if (optionNodes.length > 500) throw new CongresError('A dynamic project tag group has too many options.', 'contract');
+    const options: Array<{ id: string; label: string; selected: boolean }> = [];
+    const optionIds = new Set<string>();
+    const optionLabels = new Set<string>();
+    for (const option of optionNodes) {
+      const value = optionValue(option).trim();
+      const label = bounded(text(option), 120);
+      if (!value || !label) continue;
+      if (!/^\d{1,12}$/.test(value)) throw new CongresError('A dynamic project tag option has an unexpected identifier.', 'contract');
+      const normalizedOption = normalizedLabel(label);
+      if (optionIds.has(value) || optionLabels.has(normalizedOption)) {
+        throw new CongresError('A dynamic project tag group contains duplicate options.', 'contract');
+      }
+      optionIds.add(value);
+      optionLabels.add(normalizedOption);
+      options.push({ id: value, label, selected: attr(option, 'selected') !== undefined });
+    }
+
+    const selectedOptions = options.filter((option) => option.selected);
+    const hasSelectedNode = optionNodes.some((option) => attr(option, 'selected') !== undefined);
+    const fallbackOption = !multiple && !hasSelectedNode ? optionNodes[0] : undefined;
+    const fallbackId = fallbackOption ? optionValue(fallbackOption).trim() : '';
+    const effectiveSelected = selectedOptions.length ? selectedOptions
+      : fallbackId ? options.filter((option) => option.id === fallbackId) : [];
+    if (!multiple && effectiveSelected.length > 1) throw new CongresError('A single-select project tag group has multiple selected values.', 'contract');
+    groups.push({
+      id,
+      name,
+      multiple,
+      fieldName,
+      options: options.map((option) => option.label),
+      optionIds: options.map((option) => option.id),
+      selected: effectiveSelected.map((option) => option.label),
+      selectedIds: effectiveSelected.map((option) => option.id),
+    });
+    ids.add(id);
+    names.add(normalizedName);
+  }
+  return groups;
+}
+
+function parseProjectUpdateForm(html: string, id: string, expectedName: string): { fields: URLSearchParams; status: ProjectStatus; statusSelect: HtmlNode; tagGroups: ParsedProjectTagGroup[] } {
+  const root = parse(html) as unknown as HtmlNode;
+  const forms = walk(root).filter((node) => node.tagName === 'form' && /project\/project\/update/.test(attr(node, 'action') ?? ''));
+  if (forms.length !== 1) throw new CongresError('The observed project update form changed; no update was sent.', 'contract');
+  const form = forms[0];
+  const action = new URL(attr(form, 'action') ?? '', ORIGIN);
+  if (action.origin !== ORIGIN || action.protocol !== 'https:' || action.pathname !== '/project/project/update'
+    || action.searchParams.get('id') !== id || (attr(form, 'method') ?? 'get').toLowerCase() !== 'post') {
+    throw new CongresError('The project update form action changed; no update was sent.', 'contract');
+  }
+  const enctype = (attr(form, 'enctype') ?? 'application/x-www-form-urlencoded').toLowerCase();
+  if (enctype !== 'application/x-www-form-urlencoded') throw new CongresError('The project update form encoding changed; no update was sent.', 'contract');
+  const fields = projectFormEntries(form);
+  if (!fields.get('_csrf') || normalizedLabel(fields.get('Project[name]') ?? '') !== normalizedLabel(expectedName) || !fields.get('Project[body]')) {
+    throw new CongresError('The project update form is missing a required field or resolved to another title; no update was sent.', 'contract');
+  }
+  const statusSelect = walk(form).find((node) => node.tagName === 'select' && attr(node, 'name') === 'Project[status]');
+  if (!statusSelect) throw new CongresError('The project status field is missing from the observed update form; no update was sent.', 'contract');
+  const selected = selectedOption(statusSelect);
+  const currentStatus = statusFromText(text(selected), PROJECT_STATUS_LABELS) as ProjectStatus | null;
+  if (!currentStatus) throw new CongresError('The selected project status changed outside the observed form contract; no update was sent.', 'contract');
+  const tagGroups = parseProjectTagGroups(form);
+  for (const group of tagGroups) {
+    const baseName = `TagGroup[${group.id}][inputTags]`;
+    fields.delete(baseName);
+    fields.delete(baseName + '[]');
+    if (group.multiple) {
+      fields.append(baseName, '');
+      for (const tagId of group.selectedIds) fields.append(baseName + '[]', tagId);
+    } else {
+      fields.append(baseName, group.selectedIds[0] ?? '');
+    }
+  }
+  const allowed = new Set(OBSERVED_REQUEST_FIELDS['projects.update'].bodyFields ?? []);
+  if ([...fields.keys()].some((name) => !allowed.has(name) && !/^TagGroup\[\d{1,12}\]\[inputTags\](?:\[\])?$/.test(name))) {
+    throw new CongresError('The project update form contains an unreviewed field; no update was sent.', 'contract');
+  }
+  return { fields, status: currentStatus, statusSelect, tagGroups };
+}
+
+function projectStatusOption(select: HtmlNode, status: ProjectStatus): HtmlNode {
+  const label = normalizedLabel(projectStatusLabel(status));
+  const options = walk(select).filter((node) => node.tagName === 'option' && normalizedLabel(text(node)) === label);
+  if (options.length !== 1 || attr(options[0], 'disabled') !== undefined) {
+    throw new CongresError('The requested status is not an available choice in this project form; no update was sent.', 'contract');
+  }
+  return options[0];
+}
+
+function assertAuthenticatedPage(result: { response: Response; url: URL; html: string }, path: string, description: string): void {
+  if (result.response.status !== 200 || result.url.pathname !== path || /name=["']LoginForm\[username\]/.test(result.html)) {
+    throw new CongresError(`The Congres ${description} page changed or the session expired; no update was confirmed.`, 'authentication');
+  }
+}
+
+type UpstreamRequest = (url: URL, init?: RequestInit, expectedType?: 'html' | 'json') => Promise<{ response: Response; url: URL; html: string }>;
+
+function projectIndexPath(projectName: string, page: number, status?: ProjectStatus): string {
+  const params = new URLSearchParams({ page: String(page), 'per-page': '10', 'ProjectSearch[search]': projectName });
+  if (status) params.append('ProjectSearch[status][]', String(PROJECT_STATUSES.indexOf(status)));
+  return '/project/project/index?' + params.toString();
+}
+
+async function findUniqueProject(request: UpstreamRequest, projectName: string): Promise<Project> {
+  const matches: Project[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const path = projectIndexPath(projectName, page);
+    const result = await request(new URL(path, ORIGIN), { headers: { referer: ORIGIN + '/project/project/index' } });
+    assertAuthenticatedPage(result, '/project/project/index', 'project search');
+    const listing = projectPage(result.html, page);
+    matches.push(...listing.items.filter((item) => normalizedLabel(item.name) === normalizedLabel(projectName)));
+    if (matches.length > 1) throw new CongresError('More than one project has that exact title; no update was sent.', 'contract');
+    if (!listing.hasMore) return matches[0] ?? (() => { throw new CongresError('No visible project has that exact title; no update was sent.', 'contract'); })();
+  }
+  throw new CongresError('Project title search exceeded the safe page limit; no update was sent.', 'contract');
+}
+
 function parseGlobalSearch(raw: string, query: string): GlobalSearchResult {
   let value: unknown;
   try { value = JSON.parse(raw); }
@@ -623,6 +969,220 @@ export class CongresClient {
     return projectDetails(html, input.id);
   }
 
+  async getProjectTagFields(input: { projectName: string }, signal?: AbortSignal): Promise<ProjectTagFields> {
+    const projectName = input.projectName?.trim();
+    if (!projectName || projectName.length < 2 || projectName.length > 200 || /[\u0000-\u001f\u007f]/.test(projectName)) {
+      throw new CongresError('Provide the exact visible project title (2–200 characters).', 'contract');
+    }
+
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const project = await findUniqueProject(request, projectName);
+      const formUrl = new URL('/project/project/update?id=' + encodeURIComponent(project.id), ORIGIN);
+      const result = await request(formUrl, { headers: { referer: ORIGIN + '/project/project/view?id=' + encodeURIComponent(project.id) } });
+      assertAuthenticatedPage(result, '/project/project/update', 'project tag fields');
+      const form = parseProjectUpdateForm(result.html, project.id, project.name);
+      return {
+        projectName: project.name,
+        groups: form.tagGroups.map(({ name, multiple, options, selected }) => ({ name, multiple, options, selected })),
+      };
+    });
+  }
+
+  async updateProject(input: ProjectUpdateInput, signal?: AbortSignal): Promise<ProjectUpdateResult> {
+    const projectName = input.projectName?.trim();
+    if (!projectName || projectName.length < 2 || projectName.length > 200 || /[\u0000-\u001f\u007f]/.test(projectName)) {
+      throw new CongresError('Provide the exact visible project title (2–200 characters).', 'contract');
+    }
+    const changeNames = ['status', 'extensionMeters', 'pistaMeters', 'sidewalkMeters', 'pavingType', 'neighborhood', 'designer'] as const;
+    if (!changeNames.some((key) => input[key] !== undefined)) throw new CongresError('Provide at least one supported project change.', 'contract');
+    for (const key of ['pavingType', 'neighborhood', 'designer'] as const) {
+      const value = input[key];
+      if (value !== undefined && (typeof value !== 'string' || !value.trim() || value.length > 120 || /[<>\u0000-\u001f\u007f]/.test(value))) {
+        throw new CongresError('Project description values must be plain text, without markup or control characters.', 'contract');
+      }
+    }
+    for (const key of ['extensionMeters', 'pistaMeters', 'sidewalkMeters'] as const) {
+      const value = input[key];
+      if (value !== undefined && (!Number.isSafeInteger(value) || value <= 0 || value > 1_000_000)) {
+        throw new CongresError('Project measurements must be positive whole metres within the supported range.', 'contract');
+      }
+    }
+
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const project = await findUniqueProject(request, projectName);
+      const formUrl = new URL('/project/project/update?id=' + encodeURIComponent(project.id), ORIGIN);
+      const formResult = await request(formUrl, { headers: { referer: ORIGIN + '/project/project/view?id=' + encodeURIComponent(project.id) } });
+      assertAuthenticatedPage(formResult, '/project/project/update', 'project update form');
+      const form = parseProjectUpdateForm(formResult.html, project.id, project.name);
+      const oldBody = form.fields.get('Project[body]')!;
+      const currentStatusLabel = projectStatusLabel(form.status);
+      const newBody = updateProjectDescription(oldBody, input, currentStatusLabel);
+      form.fields.set('Project[body]', newBody);
+      if (input.status !== undefined) form.fields.set('Project[status]', optionValue(projectStatusOption(form.statusSelect, input.status)));
+
+      const previousBodyText = text(parseFragment(oldBody) as unknown as HtmlNode).replace(/\s+/g, ' ').trim();
+      const updatedBodyText = text(parseFragment(newBody) as unknown as HtmlNode).replace(/\s+/g, ' ').trim();
+      const statusChanged = input.status !== undefined && input.status !== form.status;
+      const bodyChanged = previousBodyText !== updatedBodyText;
+      if (statusChanged || bodyChanged) {
+        try {
+          await request(formUrl, { method: 'POST', body: form.fields, headers: { referer: formUrl.href } });
+        } catch {
+          // A write may complete before a network failure; only independent read-back can resolve it.
+        }
+      }
+
+      const expectedDescription: string[] = [];
+      if (input.extensionMeters !== undefined) expectedDescription.push(`Extensão: ${input.extensionMeters} Metros`);
+      if (input.pistaMeters !== undefined) expectedDescription.push(`Pista: ${input.pistaMeters}m`);
+      if (input.sidewalkMeters !== undefined) expectedDescription.push(`Calçada: ${input.sidewalkMeters}m`);
+      if (input.pavingType !== undefined) expectedDescription.push(`Tipo de pavimentação: ${input.pavingType}`);
+      if (input.neighborhood !== undefined) expectedDescription.push(input.neighborhood);
+      if (input.designer !== undefined) expectedDescription.push(`Projetista: ${input.designer}`);
+      if (input.status !== undefined) expectedDescription.push(`Status: ${projectStatusLabel(input.status).toLocaleUpperCase('pt-BR')}`);
+
+      try {
+        const detailResult = await request(new URL('/project/project/view?id=' + encodeURIComponent(project.id), ORIGIN), { headers: { referer: formUrl.href } });
+        assertAuthenticatedPage(detailResult, '/project/project/view', 'project detail');
+        const detail = projectDetails(detailResult.html, project.id);
+        if (normalizedLabel(detail.name) !== normalizedLabel(projectName) || !detail.description
+          || expectedDescription.some((value) => !normalizedLabel(detail.description!).includes(normalizedLabel(value)))) {
+          throw new Error('Project detail read-back did not match the requested fields.');
+        }
+
+        const verifiedProject = await findUniqueProject(request, projectName);
+        let verifiedStatus = verifiedProject.status;
+        if (input.status !== undefined) {
+          if (verifiedProject.status !== null && verifiedProject.status !== input.status) throw new Error('Project list status read-back did not match.');
+          const statusFormResult = await request(formUrl, { headers: { referer: ORIGIN + '/project/project/view?id=' + encodeURIComponent(project.id) } });
+          assertAuthenticatedPage(statusFormResult, '/project/project/update', 'project status read-back form');
+          const statusForm = parseProjectUpdateForm(statusFormResult.html, project.id, project.name);
+          if (statusForm.status !== input.status) throw new Error('Project form status read-back did not match.');
+          verifiedStatus = statusForm.status;
+        }
+        const updatedFields = [
+          ...(input.status !== undefined ? ['status', 'description.status'] : []),
+          ...(input.extensionMeters !== undefined ? ['description.extension'] : []),
+          ...(input.pistaMeters !== undefined ? ['description.pista'] : []),
+          ...(input.sidewalkMeters !== undefined ? ['description.sidewalk'] : []),
+          ...(input.pavingType !== undefined ? ['description.pavingType'] : []),
+          ...(input.neighborhood !== undefined ? ['description.neighborhood'] : []),
+          ...(input.designer !== undefined ? ['description.designer'] : []),
+        ];
+        return { projectName: verifiedProject.name, status: verifiedStatus, verified: true, updatedFields };
+      } catch {
+        throw new CongresError('Congres did not confirm the requested project update by independent read-back. Read the current project before retrying.', 'unavailable');
+      }
+    });
+  }
+
+  async updateProjectTags(input: ProjectTagUpdateInput, signal?: AbortSignal): Promise<ProjectTagUpdateResult> {
+    const projectName = input.projectName?.trim();
+    if (!projectName || projectName.length < 2 || projectName.length > 200 || /[\u0000-\u001f\u007f]/.test(projectName)) {
+      throw new CongresError('Provide the exact visible project title (2–200 characters).', 'contract');
+    }
+    if (!Array.isArray(input.groups) || input.groups.length < 1 || input.groups.length > 20) {
+      throw new CongresError('Provide one to twenty dynamic project tag groups to update.', 'contract');
+    }
+
+    const requestedNames = new Set<string>();
+    for (const request of input.groups) {
+      if (typeof request.group !== 'string' || !request.group.trim() || request.group.length > 80
+        || /[\u0000-\u001f\u007f]/.test(request.group)) {
+        throw new CongresError('Project tag group names must be plain text from the project form.', 'contract');
+      }
+      const groupKey = normalizedLabel(request.group);
+      if (requestedNames.has(groupKey)) throw new CongresError('A project tag group can be specified only once.', 'contract');
+      requestedNames.add(groupKey);
+      if (!Array.isArray(request.tags) || request.tags.length > 100
+        || request.tags.some((tag) => typeof tag !== 'string' || !tag.trim() || tag.length > 120 || /[\u0000-\u001f\u007f]/.test(tag))) {
+        throw new CongresError('Project tag values must be a bounded list of plain-text option labels.', 'contract');
+      }
+      if (new Set(request.tags.map(normalizedLabel)).size !== request.tags.length) {
+        throw new CongresError('A project tag value can be specified only once per group.', 'contract');
+      }
+    }
+
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const project = await findUniqueProject(request, projectName);
+      const formUrl = new URL('/project/project/update?id=' + encodeURIComponent(project.id), ORIGIN);
+      const formResult = await request(formUrl, { headers: { referer: ORIGIN + '/project/project/view?id=' + encodeURIComponent(project.id) } });
+      assertAuthenticatedPage(formResult, '/project/project/update', 'project tag form');
+      const form = parseProjectUpdateForm(formResult.html, project.id, project.name);
+      const originalByName = new Map(form.tagGroups.map((group) => [normalizedLabel(group.name), group]));
+      const resolved = input.groups.map((requested) => {
+        const group = originalByName.get(normalizedLabel(requested.group));
+        if (!group) throw new CongresError('The requested tag group is not present in this project form; no update was sent.', 'contract');
+        if (!group.multiple && requested.tags.length > 1) {
+          throw new CongresError('This project tag group accepts only one value; no update was sent.', 'contract');
+        }
+        const selected: Array<{ id: string; label: string }> = [];
+        for (const tag of requested.tags) {
+          const matches = group.options.flatMap((label, index) => normalizedLabel(label) === normalizedLabel(tag)
+            ? [{ id: group.optionIds[index], label }] : []);
+          if (matches.length !== 1) throw new CongresError('A requested tag is not an available option in its group; no update was sent.', 'contract');
+          selected.push(matches[0]);
+        }
+        return { group, selected };
+      });
+
+      const hasChanges = resolved.some(({ group, selected }) => {
+        const before = group.selectedIds.slice().sort();
+        const after = selected.map((option) => option.id).sort();
+        return before.length !== after.length || before.some((value, index) => value !== after[index]);
+      });
+      if (hasChanges) {
+        for (const { group, selected } of resolved) {
+          const baseName = `TagGroup[${group.id}][inputTags]`;
+          form.fields.delete(baseName);
+          form.fields.delete(baseName + '[]');
+          if (group.multiple) {
+            form.fields.append(baseName, '');
+            for (const option of selected) form.fields.append(baseName + '[]', option.id);
+          } else {
+            form.fields.append(baseName, selected[0]?.id ?? '');
+          }
+        }
+        try {
+          await request(formUrl, { method: 'POST', body: form.fields, headers: { referer: formUrl.href } });
+        } catch {
+          // A write may complete before a network failure; only independent read-back can resolve it.
+        }
+      }
+
+      try {
+        const verifiedFormResult = await request(formUrl, { headers: { referer: ORIGIN + '/project/project/view?id=' + encodeURIComponent(project.id) } });
+        assertAuthenticatedPage(verifiedFormResult, '/project/project/update', 'project tag read-back form');
+        const verifiedForm = parseProjectUpdateForm(verifiedFormResult.html, project.id, project.name);
+        const verifiedByName = new Map(verifiedForm.tagGroups.map((group) => [normalizedLabel(group.name), group]));
+
+        for (const original of form.tagGroups) {
+          const verified = verifiedByName.get(normalizedLabel(original.name));
+          if (!verified) throw new Error('A project tag group disappeared on read-back.');
+          const requestForGroup = resolved.find(({ group }) => normalizedLabel(group.name) === normalizedLabel(original.name));
+          const expected = requestForGroup ? requestForGroup.selected.map(({ label }) => normalizedLabel(label)).sort()
+            : original.selected.map(normalizedLabel).sort();
+          const actual = verified.selected.map(normalizedLabel).sort();
+          if (expected.length !== actual.length || expected.some((value, index) => value !== actual[index])) {
+            throw new Error('A project tag group did not match its expected read-back values.');
+          }
+        }
+
+        const verifiedProject = await findUniqueProject(request, projectName);
+        if (verifiedProject.id !== project.id || normalizedLabel(verifiedProject.name) !== normalizedLabel(projectName)) {
+          throw new Error('Project title resolution changed during tag read-back.');
+        }
+        const groups = resolved.map(({ group }) => {
+          const current = verifiedByName.get(normalizedLabel(group.name))!;
+          return { group: current.name, tags: current.selected };
+        });
+        return { projectName: verifiedProject.name, verified: true, updatedGroups: groups };
+      } catch {
+        throw new CongresError('Congres did not confirm the requested project tag assignments by independent read-back. Read the current project before retrying.', 'unavailable');
+      }
+    });
+  }
+
   async searchGlobal(query: string, signal?: AbortSignal): Promise<GlobalSearchResult> {
     const normalized = query.trim();
     if (normalized.length < 2 || normalized.length > 120) throw new CongresError('Search query must contain 2 to 120 characters.', 'contract');
@@ -642,14 +1202,24 @@ export class CongresClient {
   }
 
   private async getList(path: string, signal?: AbortSignal, responseType: 'html' | 'json' = 'html'): Promise<string> {
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const listing = await request(new URL(path, ORIGIN), { headers: { referer: ORIGIN + '/task/task/mine' } }, responseType);
+      if (listing.response.status !== 200 || listing.url.pathname !== new URL(path, ORIGIN).pathname || /name=["']LoginForm\[username\]/.test(listing.html)) {
+        throw new CongresError('The Congres session expired or the observed list route changed; verify access and rediscover the route.', 'authentication');
+      }
+      return listing.html;
+    });
+  }
+
+  private async withAuthenticatedSession<T>(signal: AbortSignal | undefined, operation: (request: UpstreamRequest) => Promise<T>): Promise<T> {
     const username = this.env.USUARIO_CONGRES?.replace(/\D/g, '');
     const password = this.env.PASSWORD_CONGRES;
     if (!username || username.length !== 11 || !password) throw new CongresError('Configure USUARIO_CONGRES (CPF) e PASSWORD_CONGRES no ambiente seguro do servidor.', 'configuration');
     const operationSignal = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(OPERATION_TIMEOUT_MS)]);
     const jar = new CookieJar();
-    const request = async (url: URL, init: RequestInit = {}, expectedType: 'html' | 'json' = 'html'): Promise<{ response: Response; url: URL; html: string }> => {
+    const request: UpstreamRequest = async (url, init = {}, expectedType = 'html') => {
       let currentUrl = url;
-      let currentMethod = init.method ?? 'GET';
+      let currentMethod = (init.method ?? 'GET').toUpperCase();
       let currentBody = init.body;
       for (let redirects = 0; redirects <= 3; redirects++) {
         if (currentUrl.origin !== ORIGIN || currentUrl.protocol !== 'https:') throw new CongresError('Congres redirected outside the configured origin; the observed contract must be reviewed.', 'contract');
@@ -660,7 +1230,7 @@ export class CongresClient {
         if (cookie) headers.set('cookie', cookie);
         if (currentMethod === 'POST') {
           headers.set('origin', ORIGIN);
-          headers.set('referer', ORIGIN + '/auth/login');
+          if (!headers.has('referer')) headers.set('referer', ORIGIN + '/auth/login');
           headers.set('content-type', 'application/x-www-form-urlencoded');
         }
         let response: Response;
@@ -736,12 +1306,7 @@ export class CongresClient {
     if (authenticated.response.status !== 200 || authenticated.url.pathname !== '/task/task/mine' || /name=["']LoginForm\[username\]/.test(authenticated.html)) {
       throw new CongresError('Congres authentication failed. Check the secure credentials and confirm the authorized login flow.', 'authentication');
     }
-
-    const listing = await request(new URL(path, ORIGIN), { headers: { referer: ORIGIN + '/task/task/mine' } }, responseType);
-    if (listing.response.status !== 200 || listing.url.pathname !== new URL(path, ORIGIN).pathname || /name=["']LoginForm\[username\]/.test(listing.html)) {
-      throw new CongresError('The Congres session expired or the observed list route changed; verify access and rediscover the route.', 'authentication');
-    }
-    return listing.html;
+    return operation(request);
   }
 }
 

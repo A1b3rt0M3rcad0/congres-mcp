@@ -1,6 +1,6 @@
 # Congres MCP
 
-Servidor MCP privado para leituras limitadas do Congres de Imbituba, em https://imbituba.congres.com.br/. A integração usa as rotas HTML observadas, sem supor uma API pública.
+Servidor MCP privado para consultas e atualização limitada do Congres de Imbituba, em https://imbituba.congres.com.br/. A integração usa as rotas HTML observadas, sem supor uma API pública.
 
 ## Ferramentas
 
@@ -10,8 +10,11 @@ Servidor MCP privado para leituras limitadas do Congres de Imbituba, em https://
 - congres_search_projects: pesquisa projetos por texto, status e/ou ID de tag observado, com 10 itens por página.
 - congres_get_project_details: consulta por GET o nome e a descrição de um projeto já visível.
 - congres_search_global: busca projetos e tarefas pela busca global autenticada; para eventos e atas retorna apenas contagens.
+- congres_update_project: atualiza situação e campos documentados da descrição de um projeto encontrado por título exato; exige autorização explícita e `confirm: true`.
+- congres_get_project_tag_fields: lê os grupos, opções e seleções dinâmicas do formulário de um projeto.
+- congres_update_project_tags: atualiza tags atribuídas ao projeto por rótulos válidos; exige autorização explícita e `confirm: true`.
 
-Todas são somente leitura. Há quatro Tools de negócio. As 98 operações estão organizadas em seis capability groups; `congres_accessible_capabilities` pode filtrar o inventário por grupo. O grupo é metadado do catálogo, e só operações com `mcpEnabled=true` são executáveis. POSTs de criação, edição e outras ações continuam apenas mapeados. Consulte [docs/api-inventory.md](docs/api-inventory.md) e [docs/tools.md](docs/tools.md) para os grupos, contratos e limites.
+Há sete Tools de negócio: cinco leituras e duas atualizações restritas de projeto. A leitura de tags usa GET no formulário do projeto; a atualização usa POST no mesmo formulário e altera somente as atribuições solicitadas, preservando grupos omitidos. `/tag/project-index` continua sendo a interface de administração da taxonomia global e não recebe escritas do MCP. As 98 operações estão organizadas em seis capability groups; `congres_accessible_capabilities` pode filtrar o inventário por grupo. O grupo é metadado do catálogo, e só operações com `mcpEnabled=true` são executáveis. Criação, exclusão e demais escritas continuam apenas mapeadas. Consulte [docs/api-inventory.md](docs/api-inventory.md) e [docs/tools.md](docs/tools.md) para os grupos, contratos e limites.
 
 ## Configuração local
 
@@ -37,4 +40,4 @@ Use Node.js 22.x e configure as mesmas quatro variáveis de `.env.example` no ar
 
 ## Estado
 
-O servidor MCP foi construído, validado localmente e publicado no branch `master`, com leituras autenticadas de listas, busca global e detalhe de projeto. O inventário do site continua parcial, a conta não foi identificada como institucional ou individual e não há deployment Vercel neste resultado. Consulte docs/validation.md, docs/coverage.md e state/progress.md.
+O servidor MCP foi construído e validado localmente, incluindo a Tool de atualização limitada de projeto. As mudanças desta atualização não foram publicadas no GitHub nem na Vercel. O inventário do site continua parcial, e não há deployment Vercel neste resultado. Consulte docs/validation.md, docs/coverage.md e state/progress.md.

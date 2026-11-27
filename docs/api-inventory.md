@@ -2,13 +2,13 @@
 
 Atualizado em 2026-11-27 a partir de `getObservedOperations()`. O arquivo registra nomes de rotas/campos, nunca valores de registros, IDs, cookies ou credenciais.
 
-**Cobertura:** 98 entradas, 87 caminhos distintos, 4 operações de negócio expostas como Tools.
+**Cobertura:** 98 entradas, 87 caminhos distintos, 6 operações habilitadas, mapeadas para sete Tools de negócio.
 
-`accessEvidence` descreve o que foi visto: `read_http_200` confirma apenas a leitura observada; `route_http_200` confirma carregamento de página; `form_visible`/`control_visible` confirmam controles visíveis; `script_reference` confirma referência estática. Nenhum desses últimos estados prova autorização do backend por ação ou registro.
+`accessEvidence` descreve o que foi visto: `read_http_200` confirma apenas a leitura observada; `route_http_200` confirma carregamento de página; `form_visible`/`control_visible` confirmam controles visíveis; `script_reference` confirma referência estática. `write_readback_verified` registra atualizações limitadas de descrição/situação e tags autorizadas e confirmadas no projeto de teste; não comprova permissão para outros registros ou operações.
 `capabilityGroup` agrupa todas as operações em seis domínios funcionais. O grupo organiza o catálogo; apenas os registros com Tool MCP têm execução disponível.
-`responseEvidence` classifica a evidência registrada: `mcp_output_contract_validated` para buscas de tarefas/projetos, detalhe de projeto e busca global; `http_200_schema_unknown` para leituras/páginas cujo schema não foi aprovado; `not_observed` para operações sem resposta observada. A busca global expõe somente projetos/tarefas e contagens de eventos/atas, pois os schemas dessas duas categorias não foram observados com resultados. O inventário reflete referências preservadas, não promete capturar todo tráfego dinâmico do frontend.
+`responseEvidence` classifica a evidência registrada: `mcp_output_contract_validated` para buscas de tarefas/projetos, formulário GET com campos dinâmicos, atualização limitada de projeto, detalhe de projeto e busca global; `http_200_schema_unknown` para leituras/páginas cujo schema não foi aprovado; `not_observed` para operações sem resposta observada. A busca global expõe somente projetos/tarefas e contagens de eventos/atas, pois os schemas dessas duas categorias não foram observados com resultados. O inventário reflete referências preservadas, não promete capturar todo tráfego dinâmico do frontend.
 
-Os campos com `index` ou `*` representam nomes repetidos em controles dinâmicos; os valores numéricos observados foram substituídos por marcadores.
+Os campos `TagGroup[<groupId>][inputTags]` representam os grupos numéricos dinâmicos observados no formulário; os IDs reais são resolvidos pelo MCP a cada leitura e não ficam fixos no contrato. A rota `/tag/project-index` administra a taxonomia; atribuir tags a um projeto usa o POST observado `/project/project/update`.
 
 | Grupo | Módulo | Operação | Método | Caminho | Origem | Evidência de acesso | Evidência de resposta | Parâmetros query | Campos body | Tool MCP |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -18,8 +18,8 @@ Os campos com `index` ou `*` representam nomes repetidos em controles dinâmicos
 | work_management | tasks | update | POST | `/task/task/update` | form | form_visible | not_observed | `id` | `_csrf`, `Task[name]`, `Task[description]`, `Task[deadline]`, `Task[priority]`, `Task[status]`, `Task[value]`, `Task[dependent_id]`, `Attachment[files][]`, `tmpId` | — |
 | work_management | tasks | upload_attachment | POST | `/task/task/view` | form | form_visible | not_observed | `id` | `_csrf`, `Attachment[files][]` | — |
 | work_management | projects | search | GET | `/project/project/index` | form | read_http_200 | mcp_output_contract_validated | `ProjectSearch[search]`, `ProjectSearch[onlyFavorites]`, `ProjectSearch[searchTags][]`, `ProjectSearch[scope_id][]`, `ProjectSearch[year][]`, `ProjectSearch[user_id][]`, `ProjectSearch[priority][]`, `ProjectSearch[status][]`, `ProjectSearch[modelIds][]`, `ProjectSearch[indicator_id][]`, `ProjectSearch[city_id][]`, `ProjectSearch[value]`, `page` | — | congres_search_projects |
-| work_management | projects | create | POST | `/project/project/create` | form | form_visible | not_observed | — | `_csrf`, `Project[name]`, `Project[priority]`, `Project[start]`, `Project[value]`, `Project[user_id]`, `Project[scope_id]`, `Project[status]`, `Project[address]`, `Project[x]`, `Project[y]`, `Project[city_id]`, `Project[indicator_id]`, `Project[interruptedReason]`, `TagGroup[index][inputTags]`, `TagGroup[index][inputTags][]`, `Project[body]` | — |
-| work_management | projects | update | POST | `/project/project/update` | form | form_visible | not_observed | `id` | `_csrf`, `Project[name]`, `Project[priority]`, `Project[start]`, `Project[value]`, `Project[user_id]`, `Project[scope_id]`, `Project[status]`, `Project[address]`, `Project[x]`, `Project[y]`, `Project[city_id]`, `Project[indicator_id]`, `Project[interruptedReason]`, `TagGroup[index][inputTags]`, `TagGroup[index][inputTags][]`, `Project[body]`, `Attachment[files][]` | — |
+| work_management | projects | create | POST | `/project/project/create` | form | form_visible | not_observed | — | `_csrf`, `Project[name]`, `Project[priority]`, `Project[start]`, `Project[value]`, `Project[user_id]`, `Project[scope_id]`, `Project[status]`, `Project[address]`, `Project[x]`, `Project[y]`, `Project[city_id]`, `Project[indicator_id]`, `Project[interruptedReason]`, `TagGroup[<groupId>][inputTags]`, `TagGroup[<groupId>][inputTags][]`, `Project[body]` | — |
+| work_management | projects | update | POST | `/project/project/update` | form | write_readback_verified | mcp_output_contract_validated | `id` | `_csrf`, `Project[name]`, `Project[priority]`, `Project[start]`, `Project[value]`, `Project[user_id]`, `Project[scope_id]`, `Project[status]`, `Project[address]`, `Project[x]`, `Project[y]`, `Project[city_id]`, `Project[indicator_id]`, `Project[interruptedReason]`, `TagGroup[<groupId>][inputTags]`, `TagGroup[<groupId>][inputTags][]`, `Project[body]`, `Attachment[files][]` | congres_update_project, congres_update_project_tags |
 | work_management | projects | delete | unknown | `/project/project/delete` | action | control_visible | not_observed | — | — | — |
 | work_management | projects | clone | unknown | `/project/project/clone` | action | control_visible | not_observed | — | — | — |
 | work_management | projects | share | unknown | `/project/project/share` | action | control_visible | not_observed | — | — | — |
@@ -42,7 +42,7 @@ Os campos com `index` ou `*` representam nomes repetidos em controles dinâmicos
 | planning_reference | calendar | manage | unknown | `/calendar/config/manage` | action | control_visible | not_observed | — | — | — |
 | work_management | projects | list_data | unknown | `/project/project/list` | action | control_visible | not_observed | — | — | — |
 | work_management | projects | open_detail | GET | `/project/project/view` | action | read_http_200 | mcp_output_contract_validated | `id` | — | congres_get_project_details |
-| work_management | projects | open_update_form | GET | `/project/project/update` | action | route_http_200 | http_200_schema_unknown | `id` | — | — |
+| work_management | projects | open_update_form | GET | `/project/project/update` | action | read_http_200 | mcp_output_contract_validated | `id` | — | congres_get_project_tag_fields |
 | work_management | tasks | list_data | unknown | `/task/task/list` | action | control_visible | not_observed | — | — | — |
 | work_management | tasks | open_detail | GET | `/task/task/view` | action | read_http_200 | http_200_schema_unknown | `id` | — | — |
 | identity_access | users | open_detail | GET | `/user/view` | action | control_visible | not_observed | — | — | — |
@@ -111,4 +111,4 @@ Os campos com `index` ou `*` representam nomes repetidos em controles dinâmicos
 | identity_access | session | select_scope_filter | POST | `/task/routine/view` | form | form_visible | not_observed | — | `scopeSelected`, `_csrf` | — |
 | identity_access | session | select_scope_filter | POST | `/task/task/dashboard` | form | form_visible | not_observed | — | `scopeSelected`, `_csrf` | — |
 
-O catálogo não implementa proxy HTTP. Escritas e ações de efeito colateral continuam desabilitadas no MCP.
+O catálogo não implementa proxy HTTP. `congres_update_project` e `congres_update_project_tags` são as únicas Tools de escrita: atualizam campos limitados de um projeto exato, com confirmação e leitura independente. Não administram a taxonomia global em `/tag/project-index`; outras escritas e ações continuam desabilitadas.

@@ -173,9 +173,11 @@ paths:
     get:
       summary: Load the edit form for a project linked from its detail page
       description: >-
-        One GET returned HTTP 200 and a POST form with the fields documented in
-        docs/api-inventory.md. The form was not submitted; write permission and
-        backend behavior remain unverified.
+        The MCP tool congres_get_project_tag_fields reads only the dynamic tag
+        groups, their current options and selected values from this form. It
+        resolves the project by exact title and does not expose IDs or other
+        project fields. This is not a generic form reader. The other constrained
+        project tools preserve fields they do not update.
       security:
         - CongresSession: []
       parameters:
@@ -189,8 +191,88 @@ paths:
           content:
             text/html:
               schema: { type: string }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_project_tag_fields
+      x-access-evidence: read_http_200
+    post:
+      summary: Update limited fields and dynamic tag assignments on a project
+      description: >-
+        The website accepts the full observed URL-encoded project edit form,
+        including dynamically named TagGroup[<groupId>][inputTags] controls.
+        MCP constructs this form only after resolving one exact project title,
+        keeps the observed CSRF value, changes only explicitly requested fields,
+        disables attachment input, and sends at most one POST. The MCP tools
+        congres_update_project and congres_update_project_tags require
+        confirm=true and verify changes by independent GET. This does not
+        authorize other records or make a generic form submission endpoint.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              description: >-
+                MCP preserves the remaining current form values and submits only
+                the observed field names. Dynamic group IDs are resolved from
+                the current form and are not accepted as MCP input. Attachment
+                fields are excluded.
+              required: [_csrf, 'Project[name]', 'Project[body]', 'Project[status]']
+              properties:
+                _csrf: { type: string }
+                'Project[name]': { type: string }
+                'Project[priority]': { type: string }
+                'Project[start]': { type: string }
+                'Project[value]': { type: string }
+                'Project[user_id]': { type: string }
+                'Project[scope_id]': { type: string }
+                'Project[status]': { type: string }
+                'Project[address]': { type: string }
+                'Project[x]': { type: string }
+                'Project[y]': { type: string }
+                'Project[city_id]': { type: string }
+                'Project[indicator_id]': { type: string }
+                'Project[interruptedReason]': { type: string }
+                'Project[body]': { type: string }
+              patternProperties:
+                '^TagGroup\[\d{1,12}\]\[inputTags\]$':
+                  type: string
+                '^TagGroup\[\d{1,12}\]\[inputTags\]\[\]$':
+                  type: array
+                  items: { type: string }
+              additionalProperties: false
+      responses:
+        '302':
+          description: Form submission redirects to the project detail page.
+        '200':
+          description: The session follows the redirect to the resulting page.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_update_project, congres_update_project_tags
+      x-access-evidence: write_readback_verified
+  /tag/project-index:
+    get:
+      summary: Open the global project tag taxonomy page
+      description: >-
+        This authenticated administration page displays project tag groups and
+        options. MCP reads project-specific dynamic tag assignments from the
+        project edit form instead. Global tag taxonomy management is not
+        exposed as an MCP tool or write operation.
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated tag taxonomy page HTML.
+          content:
+            text/html:
+              schema: { type: string }
       x-mcp-enabled: false
-      x-access-evidence: form_http_200_not_submitted
+      x-access-evidence: route_http_200
   /site/search:
     get:
       summary: Search the site across tasks, projects, events and minutes
@@ -284,4 +366,4 @@ x-notes:
   - The MCP client handles CSRF and session cookies internally; callers must not supply raw cookies.
   - Project list page size was observed as ten even when requesting per-page=1.
   - The task and project detail and update forms were inspected only through one item already visible in the corresponding list; no record values were retained.
-  - No write, attachment upload, generic proxy or unverified route is exposed as a Tool. The partial search response and detail pages are recorded for traceability, not client generation.
+  - No generic write, attachment upload, generic proxy or unverified route is exposed as a Tool. One constrained MCP tool updates only documented project fields through the observed form after explicit authorization; it does not expose a general upstream POST contract.

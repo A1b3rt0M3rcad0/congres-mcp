@@ -129,7 +129,13 @@ headers['mcp-protocol-version'] = initialized.protocolVersion;
 await rpc('notifications/initialized', {}, true);
 
 const listed = await rpc('tools/list', {});
-assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), ['congres_accessible_capabilities', 'congres_get_project_details', 'congres_search_global', 'congres_search_projects', 'congres_search_tasks', 'integration_status']);
+assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), ['congres_accessible_capabilities', 'congres_get_project_details', 'congres_get_project_tag_fields', 'congres_search_global', 'congres_search_projects', 'congres_search_tasks', 'congres_update_project', 'congres_update_project_tags', 'integration_status']);
+const updateTool = listed.tools.find((tool) => tool.name === 'congres_update_project');
+assert(updateTool && updateTool.inputSchema.properties.projectName && updateTool.inputSchema.properties.status && updateTool.inputSchema.properties.confirm);
+const projectTagReadTool = listed.tools.find((tool) => tool.name === 'congres_get_project_tag_fields');
+assert(projectTagReadTool && projectTagReadTool.inputSchema.properties.projectName);
+const projectTagWriteTool = listed.tools.find((tool) => tool.name === 'congres_update_project_tags');
+assert(projectTagWriteTool && projectTagWriteTool.inputSchema.properties.groups && projectTagWriteTool.inputSchema.properties.confirm);
 
 const called = await rpc('tools/call', {
   name: 'integration_status',
@@ -139,8 +145,8 @@ assert(!called.isError && called.content.length > 0);
 assert.deepEqual(called.structuredContent, {
   server: 'ready',
   upstreamCredentialsConfigured: Boolean(process.env.USUARIO_CONGRES && process.env.PASSWORD_CONGRES),
-  businessTools: 4,
-  writesEnabled: false,
+  businessTools: 7,
+  writesEnabled: true,
 });
 
 const invalidArguments = await rpc('tools/call', {
@@ -195,6 +201,14 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.equal(typeof projectDetail.structuredContent.name, 'string');
   assert(projectDetail.structuredContent.description === null || typeof projectDetail.structuredContent.description === 'string');
 
+  const projectTagFields = await rpc('tools/call', {
+    name: 'congres_get_project_tag_fields',
+    arguments: { projectName: projectSearch.structuredContent.items[0].name },
+  });
+  assert.equal(projectTagFields.isError, undefined, projectTagFields.content?.map((item) => item.text).join(' ') ?? 'Project tag fields failed without a sanitized message');
+  assert(Array.isArray(projectTagFields.structuredContent.groups));
+  assert(projectTagFields.structuredContent.groups.every((group) => typeof group.name === 'string' && Array.isArray(group.options) && Array.isArray(group.selected)));
+
   const globalSearchResult = await rpc('tools/call', {
     name: 'congres_search_global',
     arguments: { query: 'Imbituba' },
@@ -212,14 +226,14 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
     arguments: {},
   });
   assert.equal(capabilities.isError, undefined, capabilities.content?.map((item) => item.text).join(' ') ?? 'Capabilities lookup failed without a sanitized message');
-  assert.equal(capabilities.structuredContent.writesEnabled, false);
+  assert.equal(capabilities.structuredContent.writesEnabled, true);
   assert(capabilities.structuredContent.visibleRoutes.includes('/task/task/index'));
   const operations = capabilities.structuredContent.observedOperations;
   assert.equal(operations.length, 98);
   assert.equal(new Set(operations.map((operation) => operation.path)).size, 87);
   assert.equal(capabilities.structuredContent.capabilityGroups.length, 6);
   assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.operationCount, 0), 98);
-  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.executableOperations, 0), 4);
+  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.executableOperations, 0), 6);
   const groupCounts = operations.reduce((counts, operation) => {
     counts[operation.capabilityGroup] = (counts[operation.capabilityGroup] ?? 0) + 1;
     return counts;
@@ -239,8 +253,11 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.equal(planningCatalog.isError, undefined, planningCatalog.content?.map((item) => item.text).join(' ') ?? 'Filtered capability lookup failed without a sanitized message');
   assert.equal(planningCatalog.structuredContent.observedOperations.length, 30);
   assert(planningCatalog.structuredContent.observedOperations.every((operation) => operation.capabilityGroup === 'planning_reference'));
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 4);
-  assert(operations.filter((operation) => operation.mcpEnabled).every((operation) => operation.method === 'GET'));
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 6);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled && operation.method === 'POST').length, 1);
+  assert(operations.filter((operation) => operation.mcpEnabled && operation.method !== 'POST').every((operation) => operation.method === 'GET'));
+  const projectUpdate = operations.find((operation) => operation.module === 'projects' && operation.operation === 'update');
+  assert(projectUpdate && projectUpdate.mcpEnabled && projectUpdate.accessEvidence === 'write_readback_verified');
   const detailReads = operations.filter((operation) => operation.accessEvidence === 'read_http_200' && !operation.mcpEnabled);
   assert.deepEqual(detailReads.map((operation) => operation.path).sort(), ['/task/task/view']);
   const globalSearch = operations.find((operation) => operation.path === '/site/search');
@@ -256,5 +273,5 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
 }
 
 console.log(process.env.CONGRES_MCP_LIVE === '1'
-  ? 'MCP smoke: endpoint privado, handshake, quatro Tools de negócio, buscas autenticadas, detalhe de projeto e busca global passaram; dados de registros não foram impressos.'
+  ? 'MCP smoke: endpoint privado, handshake, sete Tools de negócio, buscas autenticadas, detalhe/campos dinâmicos do projeto e busca global passaram; Tools de escrita não foram executadas neste smoke.'
   : 'MCP smoke: auth negativa/positiva, Origin, limite de corpo, handshake, tools/list, chamada estruturada e validação de argumentos passaram. Use CONGRES_MCP_LIVE=1 para leitura autenticada limitada.');

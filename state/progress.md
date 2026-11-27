@@ -11,7 +11,7 @@ Data: 2026-11-27. Escopo desta etapa: mapear a superfície autenticada do fronte
 - **Implementação MCP:** quatro Tools estão registradas. As únicas Tools de negócio são `congres_search_tasks` e `congres_search_projects`; `integration_status` é local e `congres_accessible_capabilities` expõe rotas atuais e o inventário de evidências.
 - **Validação:** typecheck, 20 testes unitários, build Next.js e smoke MCP Streamable HTTP autenticado passaram. O smoke validou as duas buscas limitadas e o catálogo com 98 entradas/87 caminhos. Graphify foi atualizado em code-only; veja `docs/validation.md`.
 - **Configuração de execução:** `.env.example` cobre token MCP, Origin allowlist e credenciais Congres. README documenta Node 22.x e as mesmas variáveis no provedor. Nenhuma dependência de aplicação foi instalada nesta etapa.
-- **Publicação GitHub:** pendente da verificação final de secrets, conteúdo staged, commit e push para o remote já configurado.
+- **Publicação GitHub:** concluída após auditoria do staged; branch `master` publicado em https://github.com/A1b3rt0M3rcad0/congres-mcp. `.env.local`, bytecode e configuração local de aprovadores não foram enviados.
 - **Vercel:** nenhum deployment foi feito; o pedido atual é construir e deixar pronto para execução.
 
 ## Limites ativos
@@ -24,4 +24,4 @@ Data: 2026-11-27. Escopo desta etapa: mapear a superfície autenticada do fronte
 
 ## Próxima ação
 
-Finalizar auditoria dos arquivos versionáveis, gerar o inventário sincronizado, repetir validações após os últimos ajustes e publicar somente os arquivos do projeto no remote GitHub autorizado. Não fazer deployment Vercel.
+Validar com Node 22.x quando esse runtime estiver disponível. Ampliar Tools somente depois de contrato não mutável e permissão por usuário/registro serem comprovados em sandbox autorizada. Não fazer deployment Vercel nesta etapa.

@@ -37,4 +37,4 @@ Use Node.js 22.x e configure as mesmas quatro variáveis de `.env.example` no ar
 
 ## Estado
 
-O servidor MCP foi construído e validado localmente com leituras autenticadas de listas, busca global e detalhe de projeto. O inventário do site continua parcial, a conta não foi identificada como institucional ou individual e não há deployment Vercel neste resultado. Consulte docs/validation.md, docs/coverage.md e state/progress.md.
+O servidor MCP foi construído, validado localmente e publicado no branch `master`, com leituras autenticadas de listas, busca global e detalhe de projeto. O inventário do site continua parcial, a conta não foi identificada como institucional ou individual e não há deployment Vercel neste resultado. Consulte docs/validation.md, docs/coverage.md e state/progress.md.

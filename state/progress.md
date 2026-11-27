@@ -12,7 +12,7 @@ Data: 2026-11-27. Escopo: agrupar as operações mapeadas por domínio, permitir
 - **Limites de cobertura:** os schemas de busca global para eventos/atas e de detalhe de tarefa permanecem desconhecidos. Páginas agregadas, rotas pessoais e de usuários/permissões não foram transformadas em Tools sem contrato e revisão de exposição. `/task/routine/clone` não foi chamado por poder ter efeito colateral; o dashboard de desempenho segue acima do limite de 1,5 MB.
 - **Validação:** typecheck, 23 testes unitários, build Next.js e smoke MCP local com credencial bearer efêmera passaram. O smoke usou buscas GET, detalhe GET, busca global GET e catálogo filtrado via MCP; não executou POST de negócio.
 - **Inventário:** 98 operações em 87 caminhos; 4 contratos de saída MCP validados, 23 respostas HTTP 200 sem schema aprovado e 71 operações sem resposta observada. O inventário foi regenerado em `docs/api-inventory.md`.
-- **Publicação:** mudanças desta etapa estão no checkout local em `master`; não foram enviadas ao GitHub nem implantadas na Vercel.
+- **Publicação:** mudanças desta etapa foram enviadas ao branch `master` do GitHub. Não houve deployment Vercel.
 
 ## Limites ativos
 

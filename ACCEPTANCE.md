@@ -16,8 +16,8 @@ Estado atualizado em 2026-11-27. Um item só é marcado como completo quando a e
 | Escritas | Completo como desabilitadas | Nenhuma Tool POST/DELETE/clone está habilitada ou foi chamada. O formulário de edição e anexos foram observados, sem envio. |
 | Testes/build | Completo no runtime disponível | Typecheck, 23 testes unitários, `next build` e smoke MCP autenticado passaram no Node 24.22.3. O pacote declara Node 22.x, ainda não disponível para validação. |
 | Execução local/Vercel | Preparada | `.env.example` contém as quatro variáveis necessárias; Next.js compila e README documenta Node 22, `/api/mcp` e configuração no provedor. Nenhum deployment foi solicitado ou executado. |
-| Publicação GitHub | Baseline anterior publicado | `origin/master` está em `9346923`; as mudanças desta etapa estão apenas no checkout local e não foram enviadas ao GitHub. |
+| Publicação GitHub | Completo nesta etapa | As mudanças de ferramentas e agrupamento foram publicadas no branch `master`; nenhum secret foi incluído. Não houve deployment Vercel. |
 
 ## Resultado desta execução
 
-O MCP dispõe de seis Tools: quatro leituras autenticadas de negócio, status local e catálogo informativo. O catálogo organiza 98 operações/páginas em 87 caminhos por seis capability groups e permite filtrar um domínio; não afirma permissões do backend. As outras 94 entradas permanecem apenas mapeadas; escritas continuam desabilitadas. O código está preparado para instalação por `npm ci` e configuração por variáveis de ambiente. As mudanças desta etapa permanecem locais, sem push ao GitHub e sem deployment Vercel.
+O MCP dispõe de seis Tools: quatro leituras autenticadas de negócio, status local e catálogo informativo. O catálogo organiza 98 operações/páginas em 87 caminhos por seis capability groups e permite filtrar um domínio; não afirma permissões do backend. As outras 94 entradas permanecem apenas mapeadas; escritas continuam desabilitadas. O código está preparado para instalação por `npm ci` e configuração por variáveis de ambiente e foi publicado no branch `master`. Não houve deployment Vercel.

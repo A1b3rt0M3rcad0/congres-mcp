@@ -21,3 +21,5 @@
 | Deployment Vercel | Nenhum deployment feito neste ciclo | Preparação documentada; não publicado | — | — |
 
 Quatorze páginas GET de navegação, referência, modelos de email, quadros e rotinas foram testadas autenticadas neste ciclo e retornaram HTTP 200. A tentativa de ler `/user/list-permission` não confirmou HTTP 200 na rota pedida; não foi repetida nem contornada. Páginas agregadas ou controles sem schema de resposta não foram convertidos em Tools genéricas. A matriz de acesso real por usuário, papel, registro e ação permanece desconhecida: `route_http_200`, `form_visible`, `control_visible` e `script_reference` não provam autorização efetiva.
+
+Validação direcionada de projeto em 2026-11-27: a busca exata encontrou o registro pelo título sem exigir ID. O parser remove metadados observados de lista (`| #ID | datas`), detalhe (`(#ID)`) e busca global (`- (percentual)`) para manter o título consistente. Detalhe GET e busca global retornaram o mesmo título; busca de tarefas pelo nome do projeto não encontrou itens na primeira página. Nenhuma escrita foi enviada.

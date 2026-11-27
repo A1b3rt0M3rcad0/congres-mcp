@@ -39,14 +39,14 @@ Valores de status observados: 0 Não iniciada, 1 Em andamento, 2 Pendente, 3 Pro
 - Filtros observados: ProjectSearch[search], ProjectSearch[onlyFavorites], ProjectSearch[searchTags][], ProjectSearch[scope_id][], ProjectSearch[year][], ProjectSearch[user_id][], ProjectSearch[priority][], ProjectSearch[status][], ProjectSearch[modelIds][], ProjectSearch[indicator_id][], ProjectSearch[city_id][] e ProjectSearch[value]. A ferramenta usa busca, status e um ID de tag observado; os demais filtros permanecem só no inventário.
 - ProjectSearch[status][]=2&page=1&per-page=10 retornou a página observada com 10 itens. O servidor mantém 10 itens mesmo ao solicitar per-page=1; a ferramenta segue o tamanho efetivo de 10.
 - Uma busca sintética em ProjectSearch[search] retornou zero linhas.
-- A página lista ID, nome, ano, badge de status e prioridade. A ferramenta exclui gerentes, valores financeiros, escopo, anexos e descrições.
-- Um projeto já visível na lista abriu por GET `/project/project/view?id=…` com HTTP 200. O HTML de detalhe contém título e um bloco de texto rico de descrição. O parser validado reduz a saída a ID, nome e descrição em texto simples; nenhum valor real foi retido em testes ou documentação. O formulário GET `/project/project/update?id=…` retornou HTTP 200 e expôs nomes de campos, incluindo `Project[body]` e anexos. Nenhum POST de projeto foi enviado; não há Tool de criação ou edição.
+- A página lista ID, nome, ano, badge de status e prioridade. O link de projeto concatena o nome com `| #ID | datas`; o parser remove esse sufixo observado para preservar o título. A ferramenta exclui gerentes, valores financeiros, escopo, anexos e descrições.
+- Um projeto já visível na lista abriu por GET `/project/project/view?id=…` com HTTP 200. O título observado usa `h2.mb-0.text-justify` e inclui `(#ID)`; a página também contém outros cabeçalhos `h2`, inclusive o do Gantt. O parser seleciona o cabeçalho do projeto, remove o ID visível e retorna somente ID, nome e descrição em texto simples. O formulário GET `/project/project/update?id=…` retornou HTTP 200 e expôs nomes de campos, incluindo `Project[body]` e anexos. Nenhum POST de projeto foi enviado; não há Tool de criação ou edição.
 
 Status de projeto observados: 0 Em elaboração, 1 Não iniciado, 2 Em andamento, 3 Interrompido, 4 Finalizado e 5 Arquivado. Prioridades observadas: 0 Baixa, 1 Normal e 2 Alta.
 
 ### Busca global
 
-Os scripts usam `GET /site/search?search=…`. A resposta JSON contém quatro arrays: `events`, `projects`, `tasks` e `minutes`. Consultas gerais produziram projetos e tarefas. Cada item observado nessas duas categorias tem um campo `label` HTML com um link interno de detalhe; a Tool valida a rota e o ID e retorna somente ID e texto do link. Eventos e atas permaneceram vazios nas consultas testadas, então a Tool retorna apenas suas contagens e não afirma conhecer o schema de seus itens.
+Os scripts usam `GET /site/search?search=…`. A resposta JSON contém quatro arrays: `events`, `projects`, `tasks` e `minutes`. Consultas gerais produziram projetos e tarefas. Cada item observado nessas duas categorias tem um campo `label` HTML com um link interno de detalhe; a Tool valida a rota e o ID, remove o sufixo de percentual observado em projetos e retorna somente ID e título. Eventos e atas permaneceram vazios nas consultas testadas, então a Tool retorna apenas suas contagens e não afirma conhecer o schema de seus itens.
 
 ### Outras páginas GET
 

@@ -394,6 +394,16 @@ function rowQueryId(row: HtmlNode, path: string): string | null {
   return null;
 }
 
+function cleanProjectName(value: string, id: string): string {
+  const listMetadata = new RegExp(`\\s*\\|\\s*#${id}\\s*\\|\\s*\\d{2}/\\d{2}/\\d{4}\\s+-\\s+\\d{2}/\\d{2}/\\d{4}\\s*$`);
+  const detailMetadata = new RegExp(`\\s*\\(#${id}\\)\\s*$`);
+  return bounded(value.replace(listMetadata, '').replace(detailMetadata, '').replace(/\s+-\s+\(\d{1,3}%\)\s*$/, ''), 300);
+}
+
+function projectName(link: HtmlNode, id: string): string {
+  return cleanProjectName(text(link), id);
+}
+
 function hasNextPage(root: HtmlNode, path: string, page: number): boolean {
   return walk(root).some((node) => {
     const href = node.tagName === 'a' ? attr(node, 'href') : undefined;
@@ -463,8 +473,9 @@ function projectPage(html: string, page: number, statusFilter?: ProjectStatus): 
   for (const link of itemLinks(root, '/project/project/view')) {
     const row = itemRow(link);
     const id = rowQueryId(row, '/project/project/view') ?? rowQueryId(link, '/project/project/view');
-    const name = bounded(text(link), 300);
-    if (!id || !name || seen.has(id)) continue;
+    if (!id || seen.has(id)) continue;
+    const name = projectName(link, id);
+    if (!name) continue;
     seen.add(id);
     const cells = walk(row).filter((node) => node.tagName === 'td');
     const rowText = cells.length ? cells.map(text) : leafTextNodes(row).map(text);
@@ -487,15 +498,10 @@ function projectDetails(html: string, id: string): ProjectDetails {
   const main = walk(root).find((node) => node.tagName === 'div' && (attr(node, 'class') ?? '').split(/\s+/).includes('main-content'));
   if (!main) throw new CongresError('The observed project detail page changed; rediscovery is required.', 'contract');
   const title = walk(main).find((node) => {
-    if (node.tagName !== 'h2' || !(attr(node, 'class') ?? '').split(/\s+/).includes('mb-0')) return false;
-    const parent = node.parentNode as HtmlNode | undefined;
-    const grandparent = parent?.parentNode as HtmlNode | undefined;
-    const parentClass = parent ? attr(parent, 'class') ?? '' : '';
-    const grandparentClass = grandparent ? attr(grandparent, 'class') ?? '' : '';
-    return parentClass.split(/\s+/).includes('col-12') && parentClass.split(/\s+/).includes('col-md')
-      && grandparentClass.split(/\s+/).includes('row');
+    const classes = (attr(node, 'class') ?? '').split(/\s+/);
+    return node.tagName === 'h2' && classes.includes('mb-0') && classes.includes('text-justify');
   });
-  const name = title ? bounded(text(title), 300) : '';
+  const name = title ? cleanProjectName(text(title), id) : '';
   if (!name) throw new CongresError('The observed project detail page no longer contains its validated title field.', 'contract');
   const body = walk(main).find((node) => node.tagName === 'div' &&
     ['col-12', 'mb-3', 'text-justify'].every((token) => (attr(node, 'class') ?? '').split(/\s+/).includes(token)));
@@ -512,7 +518,7 @@ function parseGlobalSearch(raw: string, query: string): GlobalSearchResult {
   if (Object.keys(result).length !== keys.length || keys.some((key) => !Array.isArray(result[key]))) {
     throw new CongresError('The observed global search response fields changed.', 'contract');
   }
-  const parseItems = <T extends { id: string }>(items: unknown[], expectedPath: string, pick: (label: string) => Omit<T, 'id'>): T[] => {
+  const parseItems = <T extends { id: string }>(items: unknown[], expectedPath: string, pick: (label: string, id: string) => Omit<T, 'id'>): T[] => {
     return items.slice(0, 20).map((item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item) || Object.keys(item).length !== 1 || typeof (item as { label?: unknown }).label !== 'string') {
         throw new CongresError('A global search item no longer matches the observed response contract.', 'contract');
@@ -529,7 +535,7 @@ function parseGlobalSearch(raw: string, query: string): GlobalSearchResult {
       }
       const name = bounded(text(links[0]), 300);
       if (!name) throw new CongresError('A global search item no longer contains its validated title.', 'contract');
-      return { id, ...pick(name) } as T;
+      return { id, ...pick(name, id) } as T;
     });
   };
   const projects = result.projects as unknown[];
@@ -538,7 +544,7 @@ function parseGlobalSearch(raw: string, query: string): GlobalSearchResult {
   const minutes = result.minutes as unknown[];
   return {
     query,
-    projects: parseItems(projects, '/project/project/view', (name) => ({ name })),
+    projects: parseItems(projects, '/project/project/view', (name, id) => ({ name: cleanProjectName(name, id) })),
     tasks: parseItems(tasks, '/task/task/view', (title) => ({ title })),
     truncated: { projects: projects.length > 20, tasks: tasks.length > 20 },
     otherResultCounts: { events: events.length, minutes: minutes.length },

@@ -6,8 +6,8 @@ const env = { USUARIO_CONGRES: '111.111.111-11', PASSWORD_CONGRES: 'dummy-passwo
 const loginPage = '<form><input name="_csrf" value="csrf-fixture"><input name="LoginForm[username]"><input name="LoginForm[password]"></form>';
 const authenticatedPage = '<main><a href="/auth/logout">Sair</a></main>';
 const taskHtml = '<table><tr><td><a data-url="/task/task/view?id=42">Synthetic task</a></td><td>Project</td><td>Em andamento</td><td><a href="/project/project/view?id=7">Project</a></td></tr></table><a href="/task/task/index?page=2&amp;per-page=1">2</a>';
-const projectHtml = '<table><tr><td><a href="/project/project/view?id=7">Synthetic project</a></td><td>2025</td><td>Em andamento</td><td>Alta</td></tr></table><a href="/project/project/index?page=2">2</a>';
-const projectDetailHtml = '<div class="main-content"><div class="card-header"><div class="row"><div class="col-12 col-md"><h2 class="mb-0">Synthetic project</h2></div></div></div><div class="card-body"><div class="col-12 mb-3 text-justify"><p>Safe synthetic description</p><ol><li>First step</li></ol></div></div></div>';
+const projectHtml = '<table><tr><td><a href="/project/project/view?id=7">Synthetic project | #7 | 01/01/2025 - 31/12/2025</a></td><td>2025</td><td>Em andamento</td><td>Alta</td></tr></table><a href="/project/project/index?page=2">2</a>';
+const projectDetailHtml = '<div class="main-content"><div class="card-header"><div class="row"><div class="col-12 col-md"><h2 class="mb-0 text-justify">Synthetic project (#7)</h2></div></div></div><div class="card-body"><div class="col-12 mb-3 text-justify"><p>Safe synthetic description</p><ol><li>First step</li></ol></div></div><section><h2 class="mb-0">Gantt - Linha do tempo</h2></section></div>';
 
 function reply(body = '', status = 200, headers: Record<string, string> = {}): Response {
   return new Response(body, { status, headers: { ...(status === 200 ? { 'content-type': 'text/html; charset=utf-8' } : {}), ...headers } });
@@ -71,6 +71,14 @@ test('searches observed project list and maps verified status and priority label
   assert.equal(url.searchParams.get('per-page'), '10');
 });
 
+test('strips the observed project id and date suffix from the displayed title', async () => {
+  const html = '<table><tr><td><a href="/project/project/view?id=53">Synthetic Project - TESTE | #53 | 01/01/2025 - 31/12/2025</a></td><td>2025</td><td>Em andamento</td><td>Alta</td></tr></table>';
+  const mock = authenticatedFetch(html, '/project/project/index');
+  const result = await new CongresClient(mock.fetcher, env).searchProjects({ query: 'Synthetic Project - TESTE', page: 1 });
+  assert.equal(result.items[0].id, '53');
+  assert.equal(result.items[0].name, 'Synthetic Project - TESTE');
+});
+
 test('reads only the title and description from an observed project detail GET', async () => {
   const mock = authenticatedFetch(projectDetailHtml, '/project/project/view');
   const result = await new CongresClient(mock.fetcher, env).getProjectDetails({ id: '7' });
@@ -92,7 +100,7 @@ test('rejects project IDs that could become a route or enumeration payload', asy
 test('maps global search project and task links to minimized results', async () => {
   const json = JSON.stringify({
     events: [],
-    projects: [{ label: '<a href="/project/project/view?id=7">Synthetic project</a>' }],
+    projects: [{ label: '<a href="/project/project/view?id=7">Synthetic project - (0%)</a>' }],
     tasks: [{ label: '<a data-url="/task/task/view?id=42">Synthetic task</a>' }],
     minutes: [],
   });

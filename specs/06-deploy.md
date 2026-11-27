@@ -1,0 +1,5 @@
+# Spec 06-deploy
+
+Consultar Skills Vercel e CI/CD. Verificar Node/runtime, projeto e conta já autorizados, escopo de publicação, proteção, custos e autorização para dados institucionais. Sem tais condições, concluir build local e registrar bloqueio. Usar CLI ou pipeline autorizado, variáveis secretas separadas por ambiente, sem imprimir valores e sem gravá-los em arquivos versionáveis. Não publicar projeto anônimo nem reutilizar token de teste. Não criar recursos pagos. Validar preview privado, depois produção somente se já expressamente autorizada e dentro da política do projeto. Rodar smoke autenticado e negativo remoto, verificar expiração e uma leitura real autorizada. Documentar URL efetiva, config cliente, revogação, rollback e operação. Se deployment não for possível, deixar artefato pronto e relatório parcial. Nunca inventar URL de deploy.
+
+Critério de saída: evidências registradas, dependências e itens de ACCEPTANCE.md correspondentes verificados; bloqueios explícitos no checkpoint.

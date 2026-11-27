@@ -1,0 +1,9 @@
+{
+  "name": "congres-mcp-engineering-harness-tools",
+  "private": true,
+  "description": "Project-local CLI tools for the Codex Engineering Harness",
+  "dependencies": {
+    "agent-browser": "0.45.0",
+    "vercel": "67.0.0"
+  }
+}

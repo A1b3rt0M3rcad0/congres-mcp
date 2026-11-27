@@ -1,0 +1,11 @@
+# Relatório final
+- Status: concluído / parcial / bloqueado
+- Versões, lockfile, revisão e ambiente
+- Módulos, capacidades, endpoints descobertos/validados e Tools reais
+- Matriz de cobertura e critérios de aceitação com evidências
+- Testes unitários, integração, build, smoke real e remoto
+- Autenticação upstream e MCP (sem secrets)
+- URL efetiva e configuração de cliente
+- Latência medida (método/amostra), não estimada como fato
+- Operações bloqueadas, pendências e ações externas indispensáveis
+- Runbook: renovação, revogação, rollback e troubleshooting

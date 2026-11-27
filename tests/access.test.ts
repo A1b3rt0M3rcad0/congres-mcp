@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { accessStatus } from '../src/access.ts';
+const token = 'test-only-not-a-real-secret-0123456789';
+const env = { MCP_ACCESS_TOKEN: token, MCP_ALLOWED_ORIGINS: 'https://trusted.example' };
+const req = (headers: Record<string, string> = {}) => new Request('https://mcp.example/api/mcp', { headers });
+test('fail closed when no secret', () => assert.equal(accessStatus(req(), {}), 503));
+test('fail closed when secret too short', () => assert.equal(accessStatus(req(), { MCP_ACCESS_TOKEN: 'short' }), 503));
+test('missing token', () => assert.equal(accessStatus(req(), env), 401));
+test('invalid token', () => assert.equal(accessStatus(req({ authorization: 'Bearer wrong' }), env), 401));
+test('valid token without browser origin', () => assert.equal(accessStatus(req({ authorization: `Bearer ${token}` }), env), 200));
+test('denies unapproved origin', () => assert.equal(accessStatus(req({ authorization: `Bearer ${token}`, origin: 'https://evil.example' }), env), 403));
+test('denies null origin', () => assert.equal(accessStatus(req({ authorization: `Bearer ${token}`, origin: 'null' }), env), 403));
+test('allows approved origin with token', () => assert.equal(accessStatus(req({ authorization: `Bearer ${token}`, origin: 'https://trusted.example' }), env), 200));
+test('denies origin with empty allowlist', () => assert.equal(accessStatus(req({ authorization: `Bearer ${token}`, origin: 'https://trusted.example' }), { MCP_ACCESS_TOKEN: token }), 403));

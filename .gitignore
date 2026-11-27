@@ -1,0 +1,22 @@
+# Locally installed Engineering Harness tools
+/.agents/tools/node_modules/
+/.agents/tools/uv/
+/.agents/tools/bin/
+/.agents/tools/mcp-builder/.venv/
+node_modules/
+.next/
+.vercel/
+.env*
+!.env.example
+*.tsbuildinfo
+*.log
+*.har
+*.trace
+__pycache__/
+*.py[cod]
+storage-state*.json
+.auth/
+.playwright/
+captures/
+graphify-out/
+/.agents/skills/deployments-cicd/.vercel.approvers

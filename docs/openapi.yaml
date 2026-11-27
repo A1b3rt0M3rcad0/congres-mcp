@@ -1,0 +1,263 @@
+openapi: 3.1.0
+info:
+  title: Congres Imbituba web-list contract (observed subset)
+  version: 1.0.0
+  description: >-
+    Observed HTML form and read-only list routes supporting the MCP tools. This is
+    not an official public API. Do not generate a generic client or expose
+    session cookies. See docs/discovery.md for evidence and limits.
+servers:
+  - url: https://imbituba.congres.com.br
+paths:
+  /auth/login:
+    get:
+      summary: Load the normal login form and CSRF token
+      security: []
+      responses:
+        '200':
+          description: HTML login form; sets session and CSRF cookies.
+          content:
+            text/html:
+              schema:
+                type: string
+        '4XX':
+          description: Login form unavailable.
+    post:
+      summary: Submit the observed login form
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, 'LoginForm[username]', 'LoginForm[password]']
+              properties:
+                _csrf:
+                  type: string
+                'LoginForm[username]':
+                  type: string
+                'LoginForm[password]':
+                  type: string
+                'LoginForm[rememberMe]':
+                  type: string
+                  enum: ['0']
+                'login-button':
+                  type: string
+      responses:
+        '302':
+          description: Redirect through /auth/router to the authenticated home page.
+        '200':
+          description: Login may have failed and returned the form again; caller must verify the redirect and authenticated page.
+  /task/task/index:
+    get:
+      summary: Read a filtered page of tasks
+      security:
+        - CongresSession: []
+      parameters:
+        - name: 'Task[name]'
+          in: query
+          schema: { type: string }
+        - name: 'Task[status][]'
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: integer, enum: [0, 1, 2, 3, 4, 5, 6] }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per-page
+          in: query
+          schema: { type: integer, minimum: 1, default: 10 }
+          x-mcp-max-result: 20
+      responses:
+        '200':
+          description: Authenticated task list HTML.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+  /task/task/mine:
+    get:
+      summary: Read the authenticated home navigation for a capability inventory
+      description: >-
+        The MCP catalog extracts only visible same-origin menu paths from this
+        page. It does not return home-page records or treat menu visibility as
+        proof of backend authorization.
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated home page HTML; only menu paths are retained by MCP.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+  /task/task/view:
+    get:
+      summary: Read a task detail page linked from the visible task list
+      description: >-
+        A GET for one item visible in the authenticated task list returned HTTP
+        200. The identifier and page contents were not retained. The detail
+        schema is incomplete, so this route is not exposed as an MCP Tool.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Authenticated task detail HTML.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: false
+      x-access-evidence: read_http_200_for_visible_item
+  /project/project/view:
+    get:
+      summary: Read a project detail page linked from the visible project list
+      description: >-
+        A GET for one item visible in the authenticated project list returned
+        HTTP 200. The identifier and page contents were not retained. The
+        detail schema is incomplete, so this route is not exposed as an MCP Tool.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Authenticated project detail HTML.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: false
+      x-access-evidence: read_http_200_for_visible_item
+  /task/task/update:
+    get:
+      summary: Load the edit form for a task linked from its detail page
+      description: >-
+        One GET returned HTTP 200 and a POST form with the fields documented in
+        docs/api-inventory.md. The form was not submitted; write permission and
+        backend behavior remain unverified.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Authenticated task edit form HTML.
+          content:
+            text/html:
+              schema: { type: string }
+      x-mcp-enabled: false
+      x-access-evidence: form_http_200_not_submitted
+  /project/project/update:
+    get:
+      summary: Load the edit form for a project linked from its detail page
+      description: >-
+        One GET returned HTTP 200 and a POST form with the fields documented in
+        docs/api-inventory.md. The form was not submitted; write permission and
+        backend behavior remain unverified.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Authenticated project edit form HTML.
+          content:
+            text/html:
+              schema: { type: string }
+      x-mcp-enabled: false
+      x-access-evidence: form_http_200_not_submitted
+  /site/search:
+    get:
+      summary: Search the site across tasks, projects, events and minutes
+      description: >-
+        GET with a synthetic query returned JSON containing four empty arrays:
+        events, projects, tasks, minutes. A non-empty item schema was not
+        validated, so no MCP Tool is enabled for this endpoint.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: search
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: Partial JSON response shape; item schemas are unknown.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events, projects, tasks, minutes]
+                properties:
+                  events: { type: array, items: {} }
+                  projects: { type: array, items: {} }
+                  tasks: { type: array, items: {} }
+                  minutes: { type: array, items: {} }
+      x-mcp-enabled: false
+      x-item-schema-validated: false
+      x-access-evidence: synthetic_no_match_only
+  /project/project/index:
+    get:
+      summary: Read a filtered page of projects
+      security:
+        - CongresSession: []
+      parameters:
+        - name: 'ProjectSearch[search]'
+          in: query
+          schema: { type: string }
+        - name: 'ProjectSearch[status][]'
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: integer, enum: [0, 1, 2, 3, 4, 5] }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Authenticated project list HTML; observed page size is fixed at ten.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+components:
+  securitySchemes:
+    CongresSession:
+      type: apiKey
+      in: cookie
+      name: PHPSESSID
+x-discovery-status: partial
+x-evidence-date: '2026-11-26'
+x-notes:
+  - Login, the task and project read lists, and the authenticated home route have been observed.
+  - The authenticated home route supports a menu-only capability catalog; it is not exposed as a generic page reader.
+  - The MCP client handles CSRF and session cookies internally; callers must not supply raw cookies.
+  - Project list page size was observed as ten even when requesting per-page=1.
+  - The task and project detail and update forms were inspected only through one item already visible in the corresponding list; no record values were retained.
+  - No write, attachment upload, generic proxy or unverified route is exposed as a Tool. The partial search response and detail pages are recorded for traceability, not client generation.

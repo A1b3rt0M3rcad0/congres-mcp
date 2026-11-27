@@ -1,0 +1,5 @@
+# Spec 02-discovery
+
+Explorar somente a origem autorizada. Preferir API oficial e consultar documentação disponível. Usar sessão já autenticada ou login normal com segredo local autorizado, sem imprimir valores e sem tentar novamente em caso de rejeição. MFA/CAPTCHA ou autorização institucional pendente são bloqueios externos. Não transferir browser state para cloud sem autorização. Mapear menus, módulos, operações, papéis visíveis, entidades, filtros e fluxo. Observar requisições normais do navegador; não fazer scanning, enumeração de IDs, exploração de vulnerabilidades ou bulk download. Reproduzir apenas leituras autorizadas em volume baixo. Registrar método, caminho, parâmetros, schema, autenticação, CSRF, cookies (nomes sem valores), status, paginação e semântica. Validar equivalência com UI usando dados minimizados, sem gravar documentos/CPF/segredos. Evidência: docs/discovery.md, docs/auth-upstream.md, docs/coverage.md. Cobertura é limitada ao perfil autorizado, não a todo o sistema.
+
+Critério de saída: evidências registradas, dependências e itens de ACCEPTANCE.md correspondentes verificados; bloqueios explícitos no checkpoint.

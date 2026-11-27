@@ -7,9 +7,11 @@ Servidor MCP privado para leituras limitadas do Congres de Imbituba, em https://
 - integration_status: informa estado local do servidor e se as credenciais estão configuradas.
 - congres_accessible_capabilities: lista rotas visíveis no menu autenticado e operações mapeadas em formulários, links e scripts; não executa essas ações.
 - congres_search_tasks: pesquisa tarefas por nome e/ou status, com paginação limitada.
-- congres_search_projects: pesquisa projetos por texto e/ou status, com 10 itens por página.
+- congres_search_projects: pesquisa projetos por texto, status e/ou ID de tag observado, com 10 itens por página.
+- congres_get_project_details: consulta por GET o nome e a descrição de um projeto já visível.
+- congres_search_global: busca projetos e tarefas pela busca global autenticada; para eventos e atas retorna apenas contagens.
 
-Todas são somente leitura. As duas buscas são as únicas Tools de negócio executáveis. O catálogo mapeia 98 operações/páginas em 87 caminhos, com métodos e nomes de campos encontrados, em [docs/api-inventory.md](docs/api-inventory.md). Ele não é uma matriz de permissões do backend; consulte [docs/site-map.md](docs/site-map.md) para a cobertura e os limites.
+Todas são somente leitura. Há quatro Tools de negócio. As 98 operações estão organizadas em seis capability groups; `congres_accessible_capabilities` pode filtrar o inventário por grupo. O grupo é metadado do catálogo, e só operações com `mcpEnabled=true` são executáveis. POSTs de criação, edição e outras ações continuam apenas mapeados. Consulte [docs/api-inventory.md](docs/api-inventory.md) e [docs/tools.md](docs/tools.md) para os grupos, contratos e limites.
 
 ## Configuração local
 
@@ -35,4 +37,4 @@ Use Node.js 22.x e configure as mesmas quatro variáveis de `.env.example` no ar
 
 ## Estado
 
-O servidor MCP foi construído e validado localmente com login autenticado e leituras limitadas de tarefas e projetos. O inventário do site continua parcial, a conta não foi identificada como institucional ou individual e não há deployment Vercel neste resultado. Consulte docs/validation.md, docs/coverage.md e state/progress.md.
+O servidor MCP foi construído e validado localmente com leituras autenticadas de listas, busca global e detalhe de projeto. O inventário do site continua parcial, a conta não foi identificada como institucional ou individual e não há deployment Vercel neste resultado. Consulte docs/validation.md, docs/coverage.md e state/progress.md.

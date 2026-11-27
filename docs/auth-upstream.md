@@ -6,7 +6,7 @@ Status: validada com o formulário normal de login do host autorizado, em 2026-1
 - Cada chamada de busca inicia um contexto autenticado efêmero, faz GET /auth/login, extrai o CSRF do formulário, envia POST /auth/login com rememberMe=0 e segue somente redirects HTTPS da origem fixa.
 - A sessão e o cookie jar existem apenas na memória durante a chamada. Cookies e CSRF não são persistidos, compartilhados entre operadores ou enviados à resposta MCP.
 - A consulta autenticada só segue após a cadeia observada terminar em /task/task/mine. Redirect do endpoint de lista de volta para login é tratado como sessão expirada. O cliente não repete login automaticamente após falha.
-- A chamada usa timeout de 8 segundos por request, timeout total de 24 segundos, no máximo três redirects same-origin e limite de 1,5 MB por página HTML. O corpo da página e mensagens do servidor nunca entram em erros públicos.
+- A chamada usa timeout de 8 segundos por request, timeout total de 24 segundos, no máximo três redirects same-origin e limite de 1,5 MB por resposta HTML ou JSON. O corpo da resposta e mensagens do servidor nunca entram em erros públicos.
 - TLS permaneceu verificado no replay local. O proxy da execução exigiu a configuração de proxy do runtime Node; não há desativação de validação TLS no cliente.
 - MFA, CAPTCHA ou mudança de formulário não são contornados. Se aparecerem, a operação falha e exige atualização autorizada do fluxo.
 

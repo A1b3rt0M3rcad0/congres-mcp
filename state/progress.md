@@ -1,27 +1,26 @@
-# Checkpoint — discovery e extensão segura do MCP
+# Checkpoint — organização por capacidade e Tools de leitura
 
-Data: 2026-11-27. Escopo desta etapa: mapear a superfície autenticada do frontend, comparar operações com o MCP e preparar o repositório para execução local ou em provedor. A publicação no GitHub foi autorizada; o deployment Vercel não faz parte desta etapa.
+Data: 2026-11-27. Escopo: agrupar as operações mapeadas por domínio, permitir filtrar o catálogo e executar somente leituras com contratos validados.
 
-## Fases
+## Estado atual
 
-- **Harness:** Ponytail ULTRA permanece obrigatório, `PONYTAIL_DEFAULT_MODE=ultra` ativo e Graphify atualizado em code-only. As Skills e os procedimentos de uso seguem registrados em `AGENTS.md`.
-- **Discovery:** 29 de 30 rotas de menu retornaram HTTP 200; a tela de desempenho excedeu o limite de 1,5 MB. Foram mapeados 46 scripts, 15 folhas de estilo e 98 operações/páginas em 87 caminhos distintos. O catálogo sanitizado não contém valores de registros ou IDs.
-- **Detalhes e APIs:** um detalhe de tarefa e um de projeto, já visíveis nas respectivas listas, retornaram HTTP 200. Formulários de edição GET expuseram nomes de campos; nenhum POST foi enviado. `GET /site/search` foi observado com quatro arrays vazios em uma busca sintética; o schema dos itens não está validado.
-- **Permissões:** as buscas de tarefas/projetos e as páginas de detalhe observadas têm evidência HTTP 200 limitada ao conteúdo visível. Isso não revela a matriz de permissões do backend nem garante aceitação de escritas. Escritas e ações com método incerto continuam desabilitadas.
-- **Implementação MCP:** quatro Tools estão registradas. As únicas Tools de negócio são `congres_search_tasks` e `congres_search_projects`; `integration_status` é local e `congres_accessible_capabilities` expõe rotas atuais e o inventário de evidências.
-- **Validação:** typecheck, 20 testes unitários, build Next.js e smoke MCP Streamable HTTP autenticado passaram. O smoke validou as duas buscas limitadas e o catálogo com 98 entradas/87 caminhos. Graphify foi atualizado em code-only; veja `docs/validation.md`.
-- **Configuração de execução:** `.env.example` cobre token MCP, Origin allowlist e credenciais Congres. README documenta Node 22.x e as mesmas variáveis no provedor. Nenhuma dependência de aplicação foi instalada nesta etapa.
-- **Publicação GitHub:** concluída após auditoria do staged; branch `master` publicado em https://github.com/A1b3rt0M3rcad0/congres-mcp. `.env.local`, bytecode e configuração local de aprovadores não foram enviados.
-- **Vercel:** nenhum deployment foi feito; o pedido atual é construir e deixar pronto para execução.
+- **Engineering Harness:** Ponytail ULTRA permanece obrigatório; Graphify code-only foi atualizado para 180 nós e 290 arestas. As Skills continuam registradas em `AGENTS.md`.
+- **Tools MCP:** há seis Tools no total: `integration_status`, `congres_accessible_capabilities`, `congres_search_tasks`, `congres_search_projects`, `congres_get_project_details` e `congres_search_global`. Quatro fazem leituras de negócio autenticadas. `congres_accessible_capabilities` aceita filtro opcional por domínio. As 98 operações do catálogo estão agrupadas em seis `capabilityGroup`: work management (36), search (1), identity/access (22), planning/reference (30), communications (7) e analytics (2). O agrupamento não habilita novas ações.
+- **Novos contratos:** `congres_get_project_details` lê `/project/project/view?id=…` e retorna somente ID, nome e descrição em texto simples. `congres_search_global` lê `/site/search?search=…`, minimiza itens de projetos/tarefas e retorna apenas contagens para eventos/atas.
+- **GET autenticados testados:** detalhe de um projeto visível, detalhe de uma tarefa visível, formulário GET de projeto (campos somente), busca global com resultados e 14 páginas de referência, projetos, tags, rotinas, tarefas e modelos de email (todas HTTP 200). A tentativa de `/user/list-permission` não confirmou HTTP 200 e não foi repetida. Não foram impressos nem salvos nomes ou conteúdo de registros.
+- **Escritas:** formulários e 44 operações POST permanecem mapeados. Nenhum POST de negócio foi enviado; o fluxo normal de autenticação continua usando o POST de login. A edição de projeto não tem Tool e não houve criação, edição, exclusão, upload, clonagem ou alteração de sessão.
+- **Limites de cobertura:** os schemas de busca global para eventos/atas e de detalhe de tarefa permanecem desconhecidos. Páginas agregadas, rotas pessoais e de usuários/permissões não foram transformadas em Tools sem contrato e revisão de exposição. `/task/routine/clone` não foi chamado por poder ter efeito colateral; o dashboard de desempenho segue acima do limite de 1,5 MB.
+- **Validação:** typecheck, 23 testes unitários, build Next.js e smoke MCP local com credencial bearer efêmera passaram. O smoke usou buscas GET, detalhe GET, busca global GET e catálogo filtrado via MCP; não executou POST de negócio.
+- **Inventário:** 98 operações em 87 caminhos; 4 contratos de saída MCP validados, 23 respostas HTTP 200 sem schema aprovado e 71 operações sem resposta observada. O inventário foi regenerado em `docs/api-inventory.md`.
+- **Publicação:** mudanças desta etapa estão no checkout local em `master`; não foram enviadas ao GitHub nem implantadas na Vercel.
 
 ## Limites ativos
 
-- O checkout declara Node.js 22.x, enquanto esta máquina oferece Node.js 24.22.3. O build e os testes passaram no Node 24; valide Node 22 antes de produção.
-- O smoke dentro do Cloud exige `NODE_OPTIONS=--use-env-proxy` no Node 24 para usar a saída HTTPS provisionada. As variáveis de proxy e a validação TLS foram preservadas; o ajuste não foi gravado nas variáveis do projeto.
-- A identidade institucional/individual da conta Congres não foi confirmada independentemente. O bearer MCP estático atende um operador; não habilitar compartilhamento sem OAuth e isolamento por identidade.
-- O inventário não enumera rotas internas ou permissões por papel/registro. Não se tentou usar links de permissão em IDs de outros usuários.
-- Não houve chamada de escrita, upload, clonagem, exclusão, deployment ou criação de infraestrutura paga.
+- O projeto declara Node.js 22.x; esta máquina oferece Node.js 24.22.3. Typecheck, testes e build passaram em Node 24.
+- O smoke Cloud requer `NODE_OPTIONS=--use-env-proxy` no Node 24 e preservou validação TLS.
+- `accessEvidence` e rotas visíveis não confirmam uma matriz de permissões por usuário, papel, registro ou ação.
+- O bearer MCP estático atende um operador; não compartilhar sem OAuth e isolamento por identidade.
 
-## Próxima ação
+## Próxima etapa segura
 
-Validar com Node 22.x quando esse runtime estiver disponível. Ampliar Tools somente depois de contrato não mutável e permissão por usuário/registro serem comprovados em sandbox autorizada. Não fazer deployment Vercel nesta etapa.
+Ampliar Tools executáveis quando houver schema de saída aprovado, permissão demonstrada e teste para cada operação. Escritas permanecem desabilitadas até autorização específica e sandbox.

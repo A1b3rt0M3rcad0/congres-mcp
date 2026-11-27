@@ -126,8 +126,9 @@ paths:
       summary: Read a project detail page linked from the visible project list
       description: >-
         A GET for one item visible in the authenticated project list returned
-        HTTP 200. The identifier and page contents were not retained. The
-        detail schema is incomplete, so this route is not exposed as an MCP Tool.
+        HTTP 200. The page contains a project title and a rich text body. The
+        read-only MCP Tool returns only the visible item's ID, name and description as
+        plain text; it does not load the edit form or submit a POST.
       security:
         - CongresSession: []
       parameters:
@@ -143,8 +144,9 @@ paths:
               schema: { type: string }
         '302':
           description: Session is absent or expired; redirects to login.
-      x-mcp-enabled: false
+      x-mcp-enabled: true
       x-access-evidence: read_http_200_for_visible_item
+      x-mcp-output: { id: string, name: string, description: string | null }
   /task/task/update:
     get:
       summary: Load the edit form for a task linked from its detail page
@@ -193,9 +195,11 @@ paths:
     get:
       summary: Search the site across tasks, projects, events and minutes
       description: >-
-        GET with a synthetic query returned JSON containing four empty arrays:
-        events, projects, tasks, minutes. A non-empty item schema was not
-        validated, so no MCP Tool is enabled for this endpoint.
+        GET returns JSON arrays for events, projects, tasks and minutes. Results
+        observed for projects and tasks contain one HTML label with an internal
+        detail link. MCP validates those links and returns only ID/title. Event
+        and minute results were empty in the non-empty searches, so their item
+        schemas remain unknown and only their counts are exposed.
       security:
         - CongresSession: []
       parameters:
@@ -205,7 +209,7 @@ paths:
           schema: { type: string, minLength: 1 }
       responses:
         '200':
-          description: Partial JSON response shape; item schemas are unknown.
+          description: Partial JSON response shape; project/task labels were observed, event/minute item schemas remain unknown.
           content:
             application/json:
               schema:
@@ -213,12 +217,25 @@ paths:
                 required: [events, projects, tasks, minutes]
                 properties:
                   events: { type: array, items: {} }
-                  projects: { type: array, items: {} }
-                  tasks: { type: array, items: {} }
+                  projects:
+                    type: array
+                    items:
+                      type: object
+                      required: [label]
+                      properties:
+                        label: { type: string, description: HTML containing one internal project detail link and its title. }
+                  tasks:
+                    type: array
+                    items:
+                      type: object
+                      required: [label]
+                      properties:
+                        label: { type: string, description: HTML containing one internal task detail link and its title. }
                   minutes: { type: array, items: {} }
-      x-mcp-enabled: false
-      x-item-schema-validated: false
-      x-access-evidence: synthetic_no_match_only
+      x-mcp-enabled: true
+      x-item-schema-validated: partial
+      x-mcp-output: { projects: [{ id: string, name: string }], tasks: [{ id: string, title: string }], truncated: { projects: boolean, tasks: boolean }, otherResultCounts: { events: integer, minutes: integer } }
+      x-access-evidence: read_http_200_with_project_task_results
   /project/project/index:
     get:
       summary: Read a filtered page of projects
@@ -228,6 +245,13 @@ paths:
         - name: 'ProjectSearch[search]'
           in: query
           schema: { type: string }
+        - name: 'ProjectSearch[searchTags][]'
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: string, pattern: '^\\d{1,12}$' }
         - name: 'ProjectSearch[status][]'
           in: query
           style: form
@@ -253,7 +277,7 @@ components:
       in: cookie
       name: PHPSESSID
 x-discovery-status: partial
-x-evidence-date: '2026-11-26'
+x-evidence-date: '2026-11-27'
 x-notes:
   - Login, the task and project read lists, and the authenticated home route have been observed.
   - The authenticated home route supports a menu-only capability catalog; it is not exposed as a generic page reader.

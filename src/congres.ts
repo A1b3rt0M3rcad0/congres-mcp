@@ -1,7 +1,7 @@
 import { parse } from 'parse5';
 
 const ORIGIN = 'https://imbituba.congres.com.br';
-const MAX_HTML_BYTES = 1_500_000;
+const MAX_RESPONSE_BYTES = 1_500_000;
 const MAX_VISIBLE_MENU_ROUTES = 200;
 const REQUEST_TIMEOUT_MS = 8_000;
 const OPERATION_TIMEOUT_MS = 24_000;
@@ -17,6 +17,14 @@ export type ProjectPriority = typeof PROJECT_PRIORITIES[number];
 
 export type Task = { id: string; title: string; status: TaskStatus | null; projectId: string | null };
 export type Project = { id: string; name: string; year: number | null; status: ProjectStatus | null; priority: ProjectPriority | null };
+export type ProjectDetails = { id: string; name: string; description: string | null };
+export type GlobalSearchResult = {
+  query: string;
+  projects: Array<{ id: string; name: string }>;
+  tasks: Array<{ id: string; title: string }>;
+  truncated: { projects: boolean; tasks: boolean };
+  otherResultCounts: { events: number; minutes: number };
+};
 export type SearchPage<T> = { page: number; count: number; hasMore: boolean; items: T[] };
 export type ObservedOperation = {
   module: string;
@@ -29,6 +37,39 @@ export type ObservedOperation = {
   queryParameters?: string[];
   bodyFields?: string[];
 };
+export const CAPABILITY_GROUPS = [
+  'work_management',
+  'search',
+  'identity_access',
+  'planning_reference',
+  'communications',
+  'analytics',
+] as const;
+export type CapabilityGroup = typeof CAPABILITY_GROUPS[number];
+export type ResponseEvidence = 'mcp_output_contract_validated' | 'http_200_schema_unknown' | 'json_empty_shape_only' | 'not_observed';
+
+const CAPABILITY_GROUP_BY_MODULE: Record<string, CapabilityGroup> = {
+  tasks: 'work_management',
+  projects: 'work_management',
+  search: 'search',
+  users: 'identity_access',
+  profile: 'identity_access',
+  scopes: 'identity_access',
+  session: 'identity_access',
+  calendar: 'planning_reference',
+  references: 'planning_reference',
+  tags: 'planning_reference',
+  routines: 'planning_reference',
+  mail_templates: 'communications',
+  notifications: 'communications',
+  performance: 'analytics',
+};
+
+function capabilityGroupForModule(module: string): CapabilityGroup {
+  const group = CAPABILITY_GROUP_BY_MODULE[module];
+  if (!group) throw new Error(`No capability group is defined for module: ${module}`);
+  return group;
+}
 
 export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'tasks', operation: 'search', method: 'GET', path: '/task/task/index', evidence: 'form', mcpEnabled: true },
@@ -60,7 +101,7 @@ export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'scopes', operation: 'delete', method: 'unknown', path: '/client/delete-scope', evidence: 'action', mcpEnabled: false },
   { module: 'calendar', operation: 'manage', method: 'unknown', path: '/calendar/config/manage', evidence: 'action', mcpEnabled: false },
   { module: 'projects', operation: 'list_data', method: 'unknown', path: '/project/project/list', evidence: 'action', mcpEnabled: false },
-  { module: 'projects', operation: 'open_detail', method: 'GET', path: '/project/project/view', evidence: 'action', mcpEnabled: false, accessEvidence: 'read_http_200', queryParameters: ['id'] },
+  { module: 'projects', operation: 'open_detail', method: 'GET', path: '/project/project/view', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id'] },
   { module: 'projects', operation: 'open_update_form', method: 'GET', path: '/project/project/update', evidence: 'action', mcpEnabled: false, accessEvidence: 'route_http_200', queryParameters: ['id'] },
   { module: 'tasks', operation: 'list_data', method: 'unknown', path: '/task/task/list', evidence: 'action', mcpEnabled: false },
   { module: 'tasks', operation: 'open_detail', method: 'GET', path: '/task/task/view', evidence: 'action', mcpEnabled: false, accessEvidence: 'read_http_200', queryParameters: ['id'] },
@@ -68,7 +109,7 @@ export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'users', operation: 'open_update_form', method: 'GET', path: '/user/update', evidence: 'action', mcpEnabled: false },
   { module: 'users', operation: 'list_permissions', method: 'GET', path: '/user/list-permission', evidence: 'action', mcpEnabled: false },
   { module: 'users', operation: 'delete_permission', method: 'unknown', path: '/user/del-permission', evidence: 'action', mcpEnabled: false },
-  { module: 'search', operation: 'site_search', method: 'GET', path: '/site/search', evidence: 'script', mcpEnabled: false },
+  { module: 'search', operation: 'site_search', method: 'GET', path: '/site/search', evidence: 'script', mcpEnabled: true },
   { module: 'projects', operation: 'get_scopes_for_user', method: 'GET', path: '/project/project/get-project-scopes-from-user', evidence: 'script', mcpEnabled: false },
   { module: 'projects', operation: 'create_step', method: 'POST', path: '/project/project/create-step', evidence: 'script', mcpEnabled: false },
   { module: 'projects', operation: 'update_step', method: 'POST', path: '/project/project/update-step', evidence: 'script', mcpEnabled: false },
@@ -184,12 +225,48 @@ function accessEvidence(operation: ObservedOperation): NonNullable<ObservedOpera
   return 'script_reference';
 }
 
-export function getObservedOperations(): Array<ObservedOperation & { accessEvidence: NonNullable<ObservedOperation['accessEvidence']> }> {
+function responseEvidence(operation: ObservedOperation): ResponseEvidence {
+  if (operation.mcpEnabled) return 'mcp_output_contract_validated';
+  if (operation.path === '/site/search') return 'json_empty_shape_only';
+  const evidence = accessEvidence(operation);
+  if (evidence === 'read_http_200' || evidence === 'route_http_200') return 'http_200_schema_unknown';
+  return 'not_observed';
+}
+
+export function getObservedOperations(): Array<ObservedOperation & { capabilityGroup: CapabilityGroup; accessEvidence: NonNullable<ObservedOperation['accessEvidence']>; responseEvidence: ResponseEvidence }> {
   return OBSERVED_OPERATIONS.map((operation) => ({
     ...operation,
     ...OBSERVED_REQUEST_FIELDS[`${operation.module}.${operation.operation}`],
+    capabilityGroup: capabilityGroupForModule(operation.module),
     accessEvidence: accessEvidence(operation),
+    responseEvidence: responseEvidence(operation),
   }));
+}
+
+export type CapabilityGroupSummary = {
+  group: CapabilityGroup;
+  modules: string[];
+  operationCount: number;
+  executableOperations: number;
+};
+
+export function getCapabilityGroupSummaries(): CapabilityGroupSummary[] {
+  const groups = new Map<CapabilityGroup, { modules: Set<string>; operationCount: number; executableOperations: number }>();
+  for (const operation of getObservedOperations()) {
+    const group = groups.get(operation.capabilityGroup) ?? { modules: new Set<string>(), operationCount: 0, executableOperations: 0 };
+    group.modules.add(operation.module);
+    group.operationCount++;
+    if (operation.mcpEnabled) group.executableOperations++;
+    groups.set(operation.capabilityGroup, group);
+  }
+  return [...groups.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([group, counts]) => ({
+      group,
+      modules: [...counts.modules].sort(),
+      operationCount: counts.operationCount,
+      executableOperations: counts.executableOperations,
+    }));
 }
 
 export class CongresError extends Error {
@@ -234,7 +311,7 @@ function text(node: HtmlNode): string {
   while (stack.length) {
     const current = stack.pop()!;
     if (current.nodeName === '#text') values.push(current.value ?? '');
-    else if (!['script', 'style', 'template'].includes(current.tagName ?? '')) stack.push(...children(current));
+    else if (!['script', 'style', 'template'].includes(current.tagName ?? '')) stack.push(...children(current).reverse());
   }
   return values.join(' ').replace(/\s+/g, ' ').trim();
 }
@@ -405,6 +482,69 @@ function projectPage(html: string, page: number, statusFilter?: ProjectStatus): 
   return { page, count: pageItems.length, hasMore: hasNextPage(root, '/project/project/index', page), items: pageItems };
 }
 
+function projectDetails(html: string, id: string): ProjectDetails {
+  const root = parse(html) as unknown as HtmlNode;
+  const main = walk(root).find((node) => node.tagName === 'div' && (attr(node, 'class') ?? '').split(/\s+/).includes('main-content'));
+  if (!main) throw new CongresError('The observed project detail page changed; rediscovery is required.', 'contract');
+  const title = walk(main).find((node) => {
+    if (node.tagName !== 'h2' || !(attr(node, 'class') ?? '').split(/\s+/).includes('mb-0')) return false;
+    const parent = node.parentNode as HtmlNode | undefined;
+    const grandparent = parent?.parentNode as HtmlNode | undefined;
+    const parentClass = parent ? attr(parent, 'class') ?? '' : '';
+    const grandparentClass = grandparent ? attr(grandparent, 'class') ?? '' : '';
+    return parentClass.split(/\s+/).includes('col-12') && parentClass.split(/\s+/).includes('col-md')
+      && grandparentClass.split(/\s+/).includes('row');
+  });
+  const name = title ? bounded(text(title), 300) : '';
+  if (!name) throw new CongresError('The observed project detail page no longer contains its validated title field.', 'contract');
+  const body = walk(main).find((node) => node.tagName === 'div' &&
+    ['col-12', 'mb-3', 'text-justify'].every((token) => (attr(node, 'class') ?? '').split(/\s+/).includes(token)));
+  return { id, name, description: body ? bounded(text(body), 12_000) || null : null };
+}
+
+function parseGlobalSearch(raw: string, query: string): GlobalSearchResult {
+  let value: unknown;
+  try { value = JSON.parse(raw); }
+  catch { throw new CongresError('The observed global search response is no longer valid JSON.', 'contract'); }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CongresError('The observed global search response shape changed.', 'contract');
+  const result = value as Record<string, unknown>;
+  const keys = ['events', 'projects', 'tasks', 'minutes'];
+  if (Object.keys(result).length !== keys.length || keys.some((key) => !Array.isArray(result[key]))) {
+    throw new CongresError('The observed global search response fields changed.', 'contract');
+  }
+  const parseItems = <T extends { id: string }>(items: unknown[], expectedPath: string, pick: (label: string) => Omit<T, 'id'>): T[] => {
+    return items.slice(0, 20).map((item) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item) || Object.keys(item).length !== 1 || typeof (item as { label?: unknown }).label !== 'string') {
+        throw new CongresError('A global search item no longer matches the observed response contract.', 'contract');
+      }
+      const label = (item as { label: string }).label;
+      const links = itemLinks(parse(label) as unknown as HtmlNode, expectedPath);
+      if (links.length !== 1) throw new CongresError('A global search item no longer contains its expected detail link.', 'contract');
+      let url: URL;
+      try { url = new URL(linkUrl(links[0]), ORIGIN); }
+      catch { throw new CongresError('A global search item contains an invalid detail link.', 'contract'); }
+      const id = url.searchParams.get('id');
+      if (url.origin !== ORIGIN || url.protocol !== 'https:' || url.pathname !== expectedPath || !id || !/^\d{1,12}$/.test(id)) {
+        throw new CongresError('A global search item contains an unexpected detail destination.', 'contract');
+      }
+      const name = bounded(text(links[0]), 300);
+      if (!name) throw new CongresError('A global search item no longer contains its validated title.', 'contract');
+      return { id, ...pick(name) } as T;
+    });
+  };
+  const projects = result.projects as unknown[];
+  const tasks = result.tasks as unknown[];
+  const events = result.events as unknown[];
+  const minutes = result.minutes as unknown[];
+  return {
+    query,
+    projects: parseItems(projects, '/project/project/view', (name) => ({ name })),
+    tasks: parseItems(tasks, '/task/task/view', (title) => ({ title })),
+    truncated: { projects: projects.length > 20, tasks: tasks.length > 20 },
+    otherResultCounts: { events: events.length, minutes: minutes.length },
+  };
+}
+
 type Cookie = { name: string; value: string; path: string; domain?: string; secure: boolean; expires?: number };
 
 class CookieJar {
@@ -462,33 +602,53 @@ export class CongresClient {
     return taskPage(html, input.page, input.limit, input.status);
   }
 
-  async searchProjects(input: { query?: string; status?: ProjectStatus; page: number }, signal?: AbortSignal): Promise<SearchPage<Project>> {
+  async searchProjects(input: { query?: string; status?: ProjectStatus; tagId?: string; page: number }, signal?: AbortSignal): Promise<SearchPage<Project>> {
     const params = new URLSearchParams({ page: String(input.page), 'per-page': '10' });
     if (input.query) params.set('ProjectSearch[search]', input.query);
     if (input.status) params.append('ProjectSearch[status][]', String(PROJECT_STATUSES.indexOf(input.status)));
+    if (input.tagId) params.append('ProjectSearch[searchTags][]', input.tagId);
     const html = await this.getList('/project/project/index?' + params.toString(), signal);
     return projectPage(html, input.page, input.status);
   }
 
-  async accessibleCapabilities(signal?: AbortSignal): Promise<{ visibleRoutes: string[]; observedOperations: ReturnType<typeof getObservedOperations> }> {
-    const html = await this.getList('/task/task/mine', signal);
-    return { visibleRoutes: getVisibleMenuRoutes(html), observedOperations: getObservedOperations() };
+  async getProjectDetails(input: { id: string }, signal?: AbortSignal): Promise<ProjectDetails> {
+    if (!/^\d{1,12}$/.test(input.id)) throw new CongresError('Project id must be a numeric id returned by an authorized Congres list.', 'contract');
+    const html = await this.getList('/project/project/view?id=' + encodeURIComponent(input.id), signal);
+    return projectDetails(html, input.id);
   }
 
-  private async getList(path: string, signal?: AbortSignal): Promise<string> {
+  async searchGlobal(query: string, signal?: AbortSignal): Promise<GlobalSearchResult> {
+    const normalized = query.trim();
+    if (normalized.length < 2 || normalized.length > 120) throw new CongresError('Search query must contain 2 to 120 characters.', 'contract');
+    const path = '/site/search?search=' + encodeURIComponent(normalized);
+    const raw = await this.getList(path, signal, 'json');
+    return parseGlobalSearch(raw, normalized);
+  }
+
+  async accessibleCapabilities(signal?: AbortSignal, capabilityGroup?: CapabilityGroup): Promise<{ visibleRoutes: string[]; capabilityGroups: CapabilityGroupSummary[]; observedOperations: ReturnType<typeof getObservedOperations> }> {
+    const html = await this.getList('/task/task/mine', signal);
+    const operations = getObservedOperations();
+    return {
+      visibleRoutes: getVisibleMenuRoutes(html),
+      capabilityGroups: getCapabilityGroupSummaries(),
+      observedOperations: capabilityGroup ? operations.filter((operation) => operation.capabilityGroup === capabilityGroup) : operations,
+    };
+  }
+
+  private async getList(path: string, signal?: AbortSignal, responseType: 'html' | 'json' = 'html'): Promise<string> {
     const username = this.env.USUARIO_CONGRES?.replace(/\D/g, '');
     const password = this.env.PASSWORD_CONGRES;
     if (!username || username.length !== 11 || !password) throw new CongresError('Configure USUARIO_CONGRES (CPF) e PASSWORD_CONGRES no ambiente seguro do servidor.', 'configuration');
     const operationSignal = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(OPERATION_TIMEOUT_MS)]);
     const jar = new CookieJar();
-    const request = async (url: URL, init: RequestInit = {}): Promise<{ response: Response; url: URL; html: string }> => {
+    const request = async (url: URL, init: RequestInit = {}, expectedType: 'html' | 'json' = 'html'): Promise<{ response: Response; url: URL; html: string }> => {
       let currentUrl = url;
       let currentMethod = init.method ?? 'GET';
       let currentBody = init.body;
       for (let redirects = 0; redirects <= 3; redirects++) {
         if (currentUrl.origin !== ORIGIN || currentUrl.protocol !== 'https:') throw new CongresError('Congres redirected outside the configured origin; the observed contract must be reviewed.', 'contract');
         const headers = new Headers(init.headers);
-        headers.set('accept', 'text/html,application/xhtml+xml');
+        headers.set('accept', expectedType === 'json' ? 'application/json' : 'text/html,application/xhtml+xml');
         headers.set('user-agent', 'congres-mcp/0.1.0');
         const cookie = jar.header(currentUrl.pathname);
         if (cookie) headers.set('cookie', cookie);
@@ -526,9 +686,9 @@ export class CongresClient {
           continue;
         }
         const contentType = response.headers.get('content-type') ?? '';
-        if (!contentType.toLowerCase().includes('text/html')) {
+        if (!(expectedType === 'json' ? contentType.toLowerCase().includes('application/json') : contentType.toLowerCase().includes('text/html'))) {
           await response.body?.cancel();
-          throw new CongresError('Congres returned a response type outside the verified HTML contract.', 'contract');
+          throw new CongresError('Congres returned a response type outside the verified contract.', 'contract');
         }
         const reader = response.body?.getReader();
         const chunks: Uint8Array[] = [];
@@ -538,9 +698,9 @@ export class CongresClient {
             const { done, value } = await reader.read();
             if (done) break;
             size += value.byteLength;
-            if (size > MAX_HTML_BYTES) {
+            if (size > MAX_RESPONSE_BYTES) {
               await reader.cancel();
-              throw new CongresError('Congres returned a page larger than the configured safety limit.', 'contract');
+              throw new CongresError('Congres returned a response larger than the configured safety limit.', 'contract');
             }
             chunks.push(value);
           }
@@ -571,7 +731,7 @@ export class CongresClient {
       throw new CongresError('Congres authentication failed. Check the secure credentials and confirm the authorized login flow.', 'authentication');
     }
 
-    const listing = await request(new URL(path, ORIGIN), { headers: { referer: ORIGIN + '/task/task/mine' } });
+    const listing = await request(new URL(path, ORIGIN), { headers: { referer: ORIGIN + '/task/task/mine' } }, responseType);
     if (listing.response.status !== 200 || listing.url.pathname !== new URL(path, ORIGIN).pathname || /name=["']LoginForm\[username\]/.test(listing.html)) {
       throw new CongresError('The Congres session expired or the observed list route changed; verify access and rediscover the route.', 'authentication');
     }

@@ -2,9 +2,9 @@
 
 Atualizado em 2026-12-01 a partir de `getObservedOperations()`. O arquivo registra nomes de rotas/campos, nunca valores de registros, IDs, cookies ou credenciais.
 
-**Cobertura:** 100 entradas, 87 caminhos distintos, 62 operações habilitadas, mapeadas para 27 Tools de negócio.
+**Cobertura:** 104 entradas, 90 caminhos distintos, 65 operações habilitadas, mapeadas para 30 Tools de negócio.
 
-`accessEvidence` descreve o que foi visto: `read_http_200` confirma apenas a leitura observada; `route_http_200` confirma carregamento de página; `form_visible`/`control_visible` confirmam controles visíveis; `script_reference` confirma referência estática. `write_readback_verified` registra criação, atualização, cópia e exclusão limitadas e confirmadas em registros de teste; não comprova permissão para outros registros ou operações.
+`accessEvidence` descreve o que foi visto: `read_http_200` confirma apenas a leitura observada; `route_http_200` confirma carregamento de página; `form_visible`/`control_visible` confirmam controles visíveis; `script_reference` confirma referência estática; `write_http_200` registra apenas que um POST real recebeu HTTP 200, sem confirmar o efeito; `write_readback_verified` registra mutações limitadas confirmadas por leitura independente e não comprova permissão para outros registros ou operações.
 `capabilityGroup` agrupa todas as operações em seis domínios funcionais. O grupo organiza o catálogo; apenas os registros com Tool MCP têm execução disponível.
 `responseEvidence` classifica a evidência registrada: `mcp_output_contract_validated` para buscas, formulários GET, detalhe de projeto, busca global e catálogos GET de tags e referências; `http_200_schema_unknown` para leituras/páginas cujo schema não foi aprovado; `not_observed` para operações sem resposta observada. A criação de tarefa usa o formulário observado, mas o POST não foi chamado ao vivo; o read-back confirma título, situação, prioridade e os campos de descrição/prazo enviados, enquanto painel e recorrência permanecem marcados como não verificados. A criação de tarefa pessoal lê o formulário autenticado, envia apenas CSRF/título e confirma a presença do título por busca; seu POST também não foi chamado ao vivo e não há exclusão de tarefa mapeada. A edição de tarefa limita os campos a situação, prioridade, descrição e prazo, preserva os demais valores do formulário e confere cada campo solicitado por GET independente; seu POST também não foi chamado ao vivo. As sete ações POST da taxonomia de tags, seis operações POST dos catálogos de referência e três operações de mutação de rotinas têm contratos de requisição extraídos do frontend, mas respostas e permissões não foram validadas em chamada real. A leitura da lista de rotinas retornou um array vazio nesta conta; o schema dos registros continua desconhecido. A busca global expõe somente projetos/tarefas e contagens de eventos/atas, pois os schemas dessas duas categorias não foram observados com resultados. O inventário reflete referências preservadas, não promete capturar todo tráfego dinâmico do frontend.
 
@@ -44,7 +44,11 @@ Os campos `TagGroup[<groupId>][inputTags]` representam os grupos numéricos din�
 | planning_reference | calendar | manage | unknown | `/calendar/config/manage` | action | control_visible | not_observed | — | — | — |
 | work_management | projects | list_data | unknown | `/project/project/list` | action | control_visible | not_observed | — | — | — |
 | work_management | projects | open_detail | GET | `/project/project/view` | action | read_http_200 | mcp_output_contract_validated | `id` | — | congres_get_project_details |
-| work_management | projects | open_update_form | GET | `/project/project/update` | action | read_http_200 | mcp_output_contract_validated | `id` | — | congres_get_project_tag_fields |
+| work_management | projects | open_update_form | GET | `/project/project/update` | action | read_http_200 | mcp_output_contract_validated | `id` | — | congres_get_project_details, congres_get_project_tag_fields, congres_update_project, congres_update_project_tags |
+| work_management | projects | list_attachments | GET | `/project/project/update` | form | read_http_200 | mcp_output_contract_validated | `id` | — | congres_get_project_files |
+| work_management | projects | download_attachment | GET | `/attachment/view` | form | read_http_200 | mcp_output_contract_validated | `id`, `sh` | — | congres_download_project_file |
+| work_management | projects | upload_attachment | POST | `/attachment/upload` | form | write_readback_verified | mcp_output_contract_validated | — | `Attachment[target_id]`, `Attachment[module]`, `Attachment[tmp]`, `Attachment[files][]` | congres_upload_project_file |
+| work_management | projects | delete_attachment | POST | `/attachment/delete` | form | write_http_200 | http_200_schema_unknown | `id` | `key` | — |
 | work_management | tasks | list_data | unknown | `/task/task/list` | action | control_visible | not_observed | — | — | — |
 | work_management | tasks | open_detail | GET | `/task/task/view` | action | read_http_200 | mcp_output_contract_validated | `id` | — | congres_get_task_details |
 | identity_access | users | open_detail | GET | `/user/view` | action | control_visible | not_observed | — | — | — |
@@ -52,7 +56,7 @@ Os campos `TagGroup[<groupId>][inputTags]` representam os grupos numéricos din�
 | identity_access | users | list_permissions | GET | `/user/list-permission` | action | read_http_200 | http_200_schema_unknown | `id` | — | — |
 | identity_access | users | delete_permission | unknown | `/user/del-permission` | action | control_visible | not_observed | — | — | — |
 | search | search | site_search | GET | `/site/search` | script | read_http_200 | mcp_output_contract_validated | `search` | — | congres_search_global |
-| work_management | projects | get_scopes_for_user | GET | `/project/project/get-project-scopes-from-user` | script | read_http_200 | mcp_output_contract_validated | `user_id` | — | congres_get_project_create_fields |
+| work_management | projects | get_scopes_for_user | GET | `/project/project/get-project-scopes-from-user` | script | read_http_200 | mcp_output_contract_validated | `user_id` | — | congres_get_project_create_fields, congres_update_project |
 | work_management | projects | create_step | POST | `/project/project/create-step` | script | script_reference | not_observed | — | `name`, `parent_id` | — |
 | work_management | projects | update_step | POST | `/project/project/update-step` | script | script_reference | not_observed | `id` | `name` | — |
 | work_management | projects | delete_step | POST | `/project/project/delete-step` | script | script_reference | not_observed | `id` | — | — |

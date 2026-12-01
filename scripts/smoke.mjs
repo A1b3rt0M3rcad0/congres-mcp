@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 
 const url = process.argv[2] ?? 'http://localhost:3000/api/mcp';
-const token = process.env.MCP_ACCESS_TOKEN;
-assert(token && token.length >= 32, 'Configure MCP_ACCESS_TOKEN fora do código');
+const token = process.env.MCP_OAUTH_TEST_TOKEN;
+assert(token, 'Configure um access token OAuth do Auth0 em MCP_OAUTH_TEST_TOKEN fora do código');
 assert(process.env.CONGRES_MCP_CRUD_TEST !== '1' || (process.env.CONGRES_MCP_LIVE === '1' && process.env.CONGRES_MCP_LIVE_WRITE_APPROVED === '1'), 'O CRUD autenticado escreve dados. Use somente após aprovação explícita atual e plano de reversão, com CONGRES_MCP_LIVE_WRITE_APPROVED=1.');
 
 const headers = {
@@ -24,7 +24,7 @@ const missing = await fetch(url, {
   signal: timeout(),
 });
 assert.equal(missing.status, 401);
-assert.equal(missing.headers.get('www-authenticate'), 'Bearer');
+assert.match(missing.headers.get('www-authenticate') ?? '', /resource_metadata=/);
 
 const invalid = await fetch(url, {
   method: 'POST',
@@ -47,7 +47,7 @@ assert.equal(rejectedOrigin.status, 403);
 const tooLarge = await fetch(url, {
   method: 'POST',
   headers,
-  body: JSON.stringify({ padding: 'x'.repeat(65_536) }),
+  body: JSON.stringify({ padding: 'x'.repeat(4_000_000) }),
   redirect: 'error',
   signal: timeout(),
 });
@@ -132,9 +132,10 @@ headers['mcp-protocol-version'] = initialized.protocolVersion;
 await rpc('notifications/initialized', {}, true);
 
 const listed = await rpc('tools/list', {});
-assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), ['congres_accessible_capabilities', 'congres_clone_project', 'congres_create_personal_task', 'congres_create_project', 'congres_create_task', 'congres_delete_project', 'congres_get_mail_templates', 'congres_get_page_structure', 'congres_get_project_create_fields', 'congres_get_project_details', 'congres_get_project_tag_fields', 'congres_get_reference_catalog', 'congres_get_routines', 'congres_get_tag_catalog', 'congres_get_task_create_fields', 'congres_get_task_details', 'congres_get_work_view', 'congres_manage_project_tag_catalog', 'congres_manage_reference_catalog', 'congres_manage_routines', 'congres_search_global', 'congres_search_projects', 'congres_search_tasks', 'congres_set_scope_filter', 'congres_update_own_profile', 'congres_update_project', 'congres_update_project_tags', 'congres_update_task', 'integration_status']);
+assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), ['congres_accessible_capabilities', 'congres_clone_project', 'congres_create_personal_task', 'congres_create_project', 'congres_create_task', 'congres_delete_project', 'congres_download_project_file', 'congres_get_mail_templates', 'congres_get_page_structure', 'congres_get_project_create_fields', 'congres_get_project_details', 'congres_get_project_files', 'congres_get_project_tag_fields', 'congres_get_reference_catalog', 'congres_get_routines', 'congres_get_tag_catalog', 'congres_get_task_create_fields', 'congres_get_task_details', 'congres_get_work_view', 'congres_manage_project_tag_catalog', 'congres_manage_reference_catalog', 'congres_manage_routines', 'congres_search_global', 'congres_search_projects', 'congres_search_tasks', 'congres_set_scope_filter', 'congres_update_own_profile', 'congres_update_project', 'congres_update_project_tags', 'congres_update_task', 'congres_upload_project_file', 'integration_status']);
 const updateTool = listed.tools.find((tool) => tool.name === 'congres_update_project');
-assert(updateTool && updateTool.inputSchema.properties.projectName && updateTool.inputSchema.properties.status && updateTool.inputSchema.properties.confirm);
+assert(updateTool && updateTool.inputSchema.properties.projectId && updateTool.inputSchema.properties.projectName && updateTool.inputSchema.properties.newName && updateTool.inputSchema.properties.manager && updateTool.inputSchema.properties.scope && updateTool.inputSchema.properties.descriptionHtml && updateTool.inputSchema.properties.status && updateTool.inputSchema.properties.confirm);
+assert(updateTool.outputSchema.properties.projectId && updateTool.outputSchema.properties.projectName);
 const projectTagReadTool = listed.tools.find((tool) => tool.name === 'congres_get_project_tag_fields');
 assert(projectTagReadTool && projectTagReadTool.inputSchema.properties.projectName);
 const projectTagWriteTool = listed.tools.find((tool) => tool.name === 'congres_update_project_tags');
@@ -159,12 +160,23 @@ assert.equal(routineActions.length, 3, 'Routine management must expose create, u
 assert(routineActions.every((action) => action.properties?.confirm));
 const workViewTool = listed.tools.find((tool) => tool.name === 'congres_get_work_view');
 assert(workViewTool && workViewTool.inputSchema.properties.view && workViewTool.inputSchema.properties.limit);
+const projectSearchTool = listed.tools.find((tool) => tool.name === 'congres_search_projects');
+assert(projectSearchTool && projectSearchTool.inputSchema.properties.sector && projectSearchTool.inputSchema.properties.manager);
+assert(projectSearchTool.outputSchema.properties.items.items.properties.sector);
+const projectDetailsTool = listed.tools.find((tool) => tool.name === 'congres_get_project_details');
+assert(projectDetailsTool && projectDetailsTool.outputSchema.properties.sector && projectDetailsTool.outputSchema.properties.managerName && projectDetailsTool.outputSchema.properties.descriptionHtml);
+const projectFilesTool = listed.tools.find((tool) => tool.name === 'congres_get_project_files');
+assert(projectFilesTool && projectFilesTool.inputSchema.properties.projectId && projectFilesTool.outputSchema.properties.acceptedExtensions);
+const projectDownloadTool = listed.tools.find((tool) => tool.name === 'congres_download_project_file');
+assert(projectDownloadTool && projectDownloadTool.inputSchema.properties.projectId && projectDownloadTool.inputSchema.properties.fileId);
+const projectUploadTool = listed.tools.find((tool) => tool.name === 'congres_upload_project_file');
+assert(projectUploadTool && projectUploadTool.inputSchema.properties.contentBase64 && projectUploadTool.inputSchema.properties.fileName && projectUploadTool.inputSchema.properties.confirm);
 const pageStructureTool = listed.tools.find((tool) => tool.name === 'congres_get_page_structure');
 assert(pageStructureTool && pageStructureTool.inputSchema.properties.kind);
 const mailTemplatesTool = listed.tools.find((tool) => tool.name === 'congres_get_mail_templates');
 assert(mailTemplatesTool && mailTemplatesTool.outputSchema.properties.templates);
 const projectCreateTool = listed.tools.find((tool) => tool.name === 'congres_create_project');
-assert(projectCreateTool && projectCreateTool.inputSchema.properties.projectName && projectCreateTool.inputSchema.properties.confirm);
+assert(projectCreateTool && projectCreateTool.inputSchema.properties.projectName && projectCreateTool.inputSchema.properties.descriptionHtml && projectCreateTool.inputSchema.properties.confirm);
 const projectCloneTool = listed.tools.find((tool) => tool.name === 'congres_clone_project');
 assert(projectCloneTool && projectCloneTool.inputSchema.properties.copyName && projectCloneTool.inputSchema.properties.confirm);
 const projectDeleteTool = listed.tools.find((tool) => tool.name === 'congres_delete_project');
@@ -192,7 +204,7 @@ assert(!called.isError && called.content.length > 0);
 assert.deepEqual(called.structuredContent, {
   server: 'ready',
   upstreamCredentialsConfigured: Boolean((process.env.USUARIO_CONGRES || process.env.CONGRES_USERNAME) && (process.env.PASSWORD_CONGRES || process.env.CONGRES_PASSWORD)),
-  businessTools: 27,
+  businessTools: 30,
   writesEnabled: true,
 });
 
@@ -303,6 +315,7 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
       && (item.status === null || typeof item.status === 'string')
       && (item.priority === null || typeof item.priority === 'string')
       && !('id' in item)));
+    if (kind === 'projects') assert(workView.structuredContent.items.every((item) => item.sector === null || typeof item.sector === 'string'));
   }
 
   const projectSearch = await rpc('tools/call', {
@@ -311,7 +324,8 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   });
   assert.equal(projectSearch.isError, undefined, projectSearch.content?.map((item) => item.text).join(' ') ?? 'Project search failed without a sanitized message');
   assert(projectSearch.structuredContent.count > 0 && projectSearch.structuredContent.count <= 10);
-  assert(projectSearch.structuredContent.items.every((item) => item.status === 'in_progress'));
+  assert(projectSearch.structuredContent.items.every((item) => item.status === 'in_progress'
+    && (item.sector === null || typeof item.sector === 'string')));
 
   const projectDetail = await rpc('tools/call', {
     name: 'congres_get_project_details',
@@ -321,6 +335,7 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.equal(projectDetail.structuredContent.id, projectSearch.structuredContent.items[0].id);
   assert.equal(typeof projectDetail.structuredContent.name, 'string');
   assert(projectDetail.structuredContent.description === null || typeof projectDetail.structuredContent.description === 'string');
+  assert(projectDetail.structuredContent.sector === null || typeof projectDetail.structuredContent.sector === 'string');
 
   const projectTagFields = await rpc('tools/call', {
     name: 'congres_get_project_tag_fields',
@@ -350,11 +365,11 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.equal(capabilities.structuredContent.writesEnabled, true);
   assert(capabilities.structuredContent.visibleRoutes.includes('/task/task/index'));
   const operations = capabilities.structuredContent.observedOperations;
-  assert.equal(operations.length, 100);
-  assert.equal(new Set(operations.map((operation) => operation.path)).size, 87);
+  assert.equal(operations.length, 104);
+  assert.equal(new Set(operations.map((operation) => operation.path)).size, 90);
   assert.equal(capabilities.structuredContent.capabilityGroups.length, 6);
-  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.operationCount, 0), 100);
-  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.executableOperations, 0), 62);
+  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.operationCount, 0), 104);
+  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.executableOperations, 0), 65);
   const groupCounts = operations.reduce((counts, operation) => {
     counts[operation.capabilityGroup] = (counts[operation.capabilityGroup] ?? 0) + 1;
     return counts;
@@ -365,7 +380,7 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
     identity_access: 22,
     planning_reference: 30,
     search: 1,
-    work_management: 38,
+    work_management: 42,
   });
   const planningCatalog = await rpc('tools/call', {
     name: 'congres_accessible_capabilities',
@@ -374,7 +389,7 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.equal(planningCatalog.isError, undefined, planningCatalog.content?.map((item) => item.text).join(' ') ?? 'Filtered capability lookup failed without a sanitized message');
   assert.equal(planningCatalog.structuredContent.observedOperations.length, 30);
   assert(planningCatalog.structuredContent.observedOperations.every((operation) => operation.capabilityGroup === 'planning_reference'));
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 62);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 65);
   assert.equal(operations.filter((operation) => operation.mcpEnabled && operation.method === 'POST').length, 31);
   assert(operations.filter((operation) => operation.mcpEnabled && operation.method !== 'POST').every((operation) => operation.method === 'GET'));
   const projectUpdate = operations.find((operation) => operation.module === 'projects' && operation.operation === 'update');
@@ -483,5 +498,5 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
 }
 
 console.log(process.env.CONGRES_MCP_LIVE === '1'
-  ? 'MCP smoke: endpoint privado, handshake, 27 Tools de negócio, buscas autenticadas, tarefas, rotinas, quadros/dashboards minimizados, estruturas de sete páginas e catálogo de modelos passaram; nenhuma escrita de negócio foi executada.'
+  ? 'MCP smoke: endpoint privado, handshake, 30 Tools de negócio, buscas autenticadas, tarefas, rotinas, quadros/dashboards minimizados, estruturas de sete páginas e catálogo de modelos passaram; nenhuma escrita de negócio foi executada.'
   : 'MCP smoke: auth negativa/positiva, Origin, limite de corpo, handshake, tools/list, chamada estruturada e validação de argumentos passaram. Use CONGRES_MCP_LIVE=1 para leitura autenticada limitada.');

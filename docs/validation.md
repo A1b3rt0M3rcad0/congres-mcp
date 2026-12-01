@@ -20,6 +20,21 @@ Execução local em 2026-11-27. O projeto declara Node.js 22.x; o ambiente dispo
 | CRUD de projeto via MCP | Passou via Streamable HTTP local: criou um projeto temporário com opções resolvidas no formulário, acrescentou automaticamente a linha Status à descrição, atualizou a situação, copiou pelo POST observado sem anexos/tarefas e excluiu os dois registros temporários. Leituras independentes confirmaram os resultados e o detalhe do projeto TESTE original permaneceu idêntico antes/depois. A situação da cópia foi redefinida pelo Congres e retornada pela Tool |
 | Login upstream direto em processo novo | Passou com formulário/CSRF, redirects same-origin e TLS verificado; somente nomes de cookies e status HTTP foram observados |
 | /api/health | Liveness local; não acessa dados do Congres |
+
+## Arquivos de projeto e limpeza do teste — 2026-12-01
+
+| Verificação | Resultado |
+|---|---|
+| Contratos do formulário | GET autenticado observou 24 extensões, 100 arquivos, limite por arquivo de 102400 KB, multipart `Attachment[files][]`, endpoint `/attachment/upload` e download em `/attachment/view`. O JavaScript do componente mostrou remoção por POST em `/attachment/delete?id=…`; a operação permanece sem Tool MCP. |
+| Teste vivo autorizado | Criou um projeto descartável e enviou um TXT sintético. `congres_get_project_files` listou o anexo; o download retornou os mesmos bytes do upload. Nenhum arquivo de projeto real foi aberto ou baixado. |
+| Limpeza | O projeto descartável foi excluído; busca autenticada final retornou zero correspondências exatas. O POST `/attachment/delete` do arquivo sintético respondeu HTTP 200; o GET autenticado posterior da mesma URL retornou 403 (o arquivo não é mais servido). Não se afirma confirmação semântica no corpo da resposta. |
+| Ferramentas locais | Três Tools: listar metadados/limites, baixar um ID anexado e upload de um arquivo com confirmação. Limite por arquivo: 2.500.000 bytes; limite JSON-RPC: 4.000.000 bytes para acomodar Base64. |
+| Validação do código | 95/95 testes unitários; typecheck, build Next.js, geração do inventário e `git diff --check` passaram. Fixture de transporte aceita upload Base64 de 2.500.000 bytes sob o limite de request e rejeita corpo acima de 4.000.000 bytes. |
+| Inventário | 104 operações/90 caminhos; 65 habilitadas e 39 desabilitadas. O inventário registra `POST /attachment/delete` com HTTP 200, schema desconhecido e sem Tool. |
+| Deploy Production | `dpl_7jTfSUmXmNudnEaZc6m6FdvajPH3` READY em `https://congres-mcp.vercel.app`; projeto vinculado conferido antes do deploy. O dry run incluiu a rota MCP e o helper do limite e não encontrou `.env` nos arquivos de origem. |
+| Endpoints após deploy | `/api/health` HTTP 200; `/.well-known/oauth-protected-resource` HTTP 200 com resource/issuer/scope atuais; `/api/mcp` sem token HTTP 401 com challenge OAuth esperado. |
+| Logs após deploy | Consulta de runtime `level:error` para o deployment nos últimos 15 minutos retornou zero registros. |
+| Smoke OAuth | `tools/list` autenticado não executado: o ambiente não contém `MCP_OAUTH_TEST_TOKEN`. As Tools foram compiladas e incluídas no deployment, mas a lista remota autenticada não foi conferida nesta sessão. |
 | Mapa autenticado de páginas e frontend | 29 de 30 rotas de menu; 46 arquivos JavaScript (3.924.373 bytes), 15 CSS e 849 requests GET na inspeção inicial; 100 entradas/87 caminhos no catálogo. Quatorze páginas GET responderam HTTP 200. Os grupos do projeto vêm em HTML dentro de `x-data`; as atribuições foram escritas apenas no projeto de teste. `/user/list-permission` não confirmou HTTP 200 e não foi repetido |
 | Proxy Cloud no processo Node | O primeiro smoke sem proxy não alcançou o Congres. Repetido com `NODE_OPTIONS=--use-env-proxy` no Node 24.22.3, preservando as variáveis de proxy/CA fornecidas; o smoke local e as leituras autenticadas passaram |
 
@@ -172,3 +187,72 @@ O shell atual injeta `CONGRES_USERNAME` e `CONGRES_PASSWORD`; o cliente usa os n
 | URL | `https://congres-mcp.vercel.app`; deployment URL `https://congres-rfj4k7xon-a1b3rt0m3rcad0s-projects.vercel.app` |
 | Health e autenticação | Health HTTP 200 com `no-store`; MCP sem bearer HTTP 401; inicialização MCP e `tools/list` HTTP 200, protocolo `2025-06-18`, 29 Tools |
 | GET autenticado | `congres_accessible_capabilities` passou via MCP; 30 rotas visíveis, 100 operações, seis grupos. Nenhuma Tool de escrita foi chamada |
+
+## Migração OAuth Auth0 — validação local
+
+| Verificação | Resultado |
+|---|---|
+| TypeScript | `npm run typecheck` passou |
+| Build | `npm run build` passou com Next.js 16.4.6; rota dinâmica `/.well-known/oauth-protected-resource` foi incluída |
+| Dependência e grafo | `jose` 6.2.19 instalado; `npm audit --omit=dev` encontrou 0 vulnerabilidades; Graphify atualizado para 391 nós e 928 arestas |
+| Protected Resource Metadata | GET local com issuer/client ID sintéticos retornou 200, resource MCP e scope `mcp:access` |
+| Descoberta Auth0 | O metadata público do tenant confirmou issuer, JWKS, PKCE `S256` e método de cliente `none`; `registration_endpoint` não está publicado |
+| Challenge sem token | POST local sem token retornou 401 e `WWW-Authenticate` com URL RFC 9728 e scope |
+| Token malformado | POST local retornou 401, sem expor detalhes |
+| Unit tests | `npm run test:unit` passou: 65/65 |
+| TypeScript | `npm run typecheck` passou |
+| Login OAuth e token válido | Ainda não verificados; dependem de atualizar o Client ID no ChatGPT e concluir o login Auth0. O usuário confirmou o perfil `resource` ativo no tenant |
+| Produção | Deployment OAuth atualizado após correção do Client ID; token estático removido de Production |
+
+## OAuth Auth0 — produção — 2026-12-01
+
+| Verificação | Resultado |
+|---|---|
+| URL MCP | `https://congres-mcp.vercel.app/api/mcp` |
+| Deployment final | `dpl_7T6Cg9FTQNjJfigyDdAcznVupbSk`, estado `READY`; alias Production atualizado |
+| Protected Resource Metadata | GET `/.well-known/oauth-protected-resource` retornou HTTP 200, recurso MCP, issuer Auth0 e scope `mcp:access` |
+| Acesso sem token | GET `/api/mcp` retornou HTTP 401 com `WWW-Authenticate` referenciando os metadados e `scope="mcp:access"` |
+| Configuração Vercel | `MCP_OAUTH_ISSUER`, `MCP_OAUTH_CLIENT_ID` e `MCP_RESOURCE_URI` presentes em Production; credenciais upstream preservadas; `MCP_ACCESS_TOKEN` removido de Production |
+| Login/token real | Pendente: o usuário precisa criar/conectar o servidor em ChatGPT e concluir o consentimento Auth0. Nenhum token, credencial Auth0 ou dado do Congres foi solicitado nesta validação |
+| Auth0 authorize | Com o Client ID copiado do painel, uma requisição sem credenciais recebeu a página de login HTTP 200, em vez do evento `Unknown client`; nenhum login ou consentimento foi concluído |
+| GitHub | Sem push; a instrução vigente é manter esta atualização sem publicação no GitHub |
+
+## Renomeação de projeto por ID — 2026-12-01
+
+| Verificação | Resultado |
+|---|---|
+| Tool `congres_update_project` | Agora aceita `projectId` numérico, `newName` e mantém `projectName` como identificação por título único; retorna o ID do registro |
+| Duplicidade de título | Fixture sintética renomeou um registro para título já existente e confirmou somente pelo ID. Repetir a chamada foi idempotente; nenhum POST foi enviado ao Congres |
+| Segurança de entrada | ID inválido, título/ID divergente e título novo com markup/controles são rejeitados antes do POST |
+| Testes locais | `npm run test:unit` passou (68/68), `npm run typecheck` e `npm run build` passaram |
+| Graphify | Atualização incremental code-only: 393 nós, 922 arestas |
+| Production | Final deployment `dpl_5TS9j9wGaweYthXBCWrvhexMLZYH` terminou `READY`; `/api/health` e Protected Resource Metadata retornaram 200, e MCP sem token retornou 401 com challenge OAuth |
+| Limite de validação | Não foi chamada `tools/list` com token OAuth nesta etapa; o usuário deve atualizar/reconectar o app ChatGPT para carregar o schema novo. Nenhuma alteração de projeto real foi feita |
+
+## Setor responsável em projetos — 2026-12-01
+
+| Verificação | Resultado |
+|---|---|
+| Busca MCP | `congres_search_projects` aceita `sector`, sozinho ou combinado com texto/status/tag, resolve o ID atual no formulário autenticado e retorna o rótulo; IDs de escopo não aparecem na saída |
+| Resultados e detalhes | O setor vem do link da linha; `congres_get_project_details` obtém o rótulo do breadcrumb. `congres_get_work_view` inclui setor nos itens de projeto, sem acrescentar esse campo às tarefas |
+| Contratos | Fixtures cobrem GAB, Banco de Projetos, combinação de filtros, rótulo inexistente e rótulo ambíguo; nenhuma busca filtrada é enviada quando a resolução falha |
+| GET autenticado ao vivo | Os dois exemplos do usuário foram encontrados e o setor foi confirmado na lista e no detalhe: Rua João da Matta Souza - TESTE → GAB; Rua Adelino Agustinho da Silveira → Banco de Projetos. Foram feitas somente leituras GET; nenhum dado foi alterado |
+| Validação local | 71 testes unitários passaram; typecheck, `next build`, `node --check scripts/smoke.mjs`, `git diff --check` e parse/checagem do OpenAPI passaram |
+| Graphify | Atualização incremental code-only: 399 nós, 957 arestas |
+| MCP remoto | `tools/list` autenticado não foi executado nesta instância por ausência de token OAuth de teste. O schema atualizado está publicado; o cliente ChatGPT pode precisar reconectar para atualizar a lista de Tools |
+| Production | Deployment `dpl_EcezWURXoBZUX8FQiqWgkRdDx5F7` terminou `READY`; alias `https://congres-mcp.vercel.app` |
+| Rotas publicadas | `/api/health` HTTP 200; `/.well-known/oauth-protected-resource` HTTP 200; `/api/mcp` sem token HTTP 401 com challenge OAuth `mcp:access` |
+| Proteção de deployment | `vercel curl` criou três segredos persistentes de Protection Bypass durante três verificações paralelas; todos tinham timestamps da execução atual. Dois foram revogados pela API. A revogação do terceiro foi recusada com HTTP 400: Vercel exige que um bypass seja o valor da variável `VERCEL_AUTOMATION_BYPASS_SECRET` nos deployments. A variável não foi adicionada e o valor do segredo não foi exibido nem copiado. Uma chave de bypass permanece em Project Settings → Deployment Protection para revisão |
+
+## Descrições formatadas de projetos — 2026-12-01
+
+| Verificação | Resultado |
+|---|---|
+| GET autenticado do frontend | Criação e edição retornaram `Project[body]` em textarea e POST URL-encoded. Uma descrição existente usava parágrafos, `strong`, `br`, `span`, `ol/li`, `hr`, `em` e CSS inline `color`/`background-color`; não foi necessário um editor JavaScript |
+| Tool de criação | `congres_create_project` aceita exatamente um de `description` (texto simples) e `descriptionHtml`; linha de situação é inserida ou validada. O HTML read-back do formulário é comparado depois do POST |
+| Tool de edição | `congres_update_project.descriptionHtml` substitui a descrição inteira; mudanças somente de cor/espaçamento também são detectadas. O conteúdo salvo é comparado por GET do formulário do mesmo ID, junto da leitura do detalhe |
+| Segurança | Allowlist de tags/atributos e valores CSS; remove scripts, elementos ativos, eventos, URLs e estilos fora da lista. A Tool de detalhes retorna apenas HTML sanitizado |
+| Testes | 78/78 unitários passaram; typecheck, `next build`, `node --check scripts/smoke.mjs`, parse do OpenAPI e `git diff --check` passaram |
+| Graphify | Atualização incremental code-only: 412 nós, 992 arestas |
+| MCP remoto | Production `dpl_C1dFUVKzAYzVsz5GcDojftscqpXP` está READY; `/api/health` e `/.well-known/oauth-protected-resource` retornaram HTTP 200; `/api/mcp` sem token retornou HTTP 401 com challenge OAuth `mcp:access`. `tools/list` autenticado não foi executado por falta de token OAuth de teste (`MCP_OAUTH_TEST_TOKEN`) |
+| Escritas no Congres | Nenhum POST real foi enviado; criação e atualização foram validadas com fixtures sintéticas e leitura autenticada GET |

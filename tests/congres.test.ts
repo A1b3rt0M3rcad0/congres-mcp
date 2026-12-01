@@ -119,8 +119,8 @@ function referenceCatalogFetch(catalog: 'event_types' | 'person_roles') {
 }
 const taskHtml = '<table><tr><td><a data-url="/task/task/view?id=42">Synthetic task</a></td><td>Project</td><td>Em andamento</td><td><a href="/project/project/view?id=7">Project</a></td></tr></table><a href="/task/task/index?page=2&amp;per-page=1">2</a>';
 const taskDetailsListHtml = taskHtml.replace(/<a href="\/task\/task\/index\?page=2&amp;per-page=1">2<\/a>/, '');
-const projectHtml = '<table><tr><td><a href="/project/project/view?id=7">Synthetic project | #7 | 01/01/2025 - 31/12/2025</a></td><td>2025</td><td>Em andamento</td><td>Alta</td></tr></table><a href="/project/project/index?page=2">2</a>';
-const projectDetailHtml = '<div class="main-content"><div class="card-header"><div class="row"><div class="col-12 col-md"><h2 class="mb-0 text-justify">Synthetic project (#7)</h2></div></div></div><div class="card-body"><div class="col-12 mb-3 text-justify"><p>Safe synthetic description</p><ol><li>First step</li></ol></div></div><section><h2 class="mb-0">Gantt - Linha do tempo</h2></section></div>';
+const projectHtml = '<table><tr><td><a href="/project/project/view?id=7">Synthetic project | #7 | 01/01/2025 - 31/12/2025</a></td><td><a href="/project/project/index?ProjectSearch[scope_id]=132">GAB</a></td><td>2025</td><td>Em andamento</td><td>Alta</td></tr></table><a href="/project/project/index?page=2">2</a>';
+const projectDetailHtml = '<div class="main-content"><ul class="breadcrumb"><li><a href="/project/project/index?ProjectSearch%5Bscope_id%5D=132">GAB</a></li><li><h2 class="mb-0 text-justify">Synthetic project (#7)</h2></li></ul><div class="card-body"><div class="col-12 mb-3 text-justify"><p>Safe synthetic description</p><ol><li>First step</li></ol></div></div><section><h2 class="mb-0">Gantt - Linha do tempo</h2></section></div>';
 const updateProjectName = 'Synthetic project - TESTE';
 const originalProjectBody = '<p><strong>RUA JOÃO MATTA DE SOUZA, Paes Leme, Imbituba/SC</strong></p><ol><li>Extensão: 180m</li><li>Pista:</li><li>Calçada:</li></ol><p>Status: EM ELABORAÇÃO - Prazo de entrega: Aguardando</p>';
 const projectTagGroups = [
@@ -161,6 +161,37 @@ function authenticatedFetch(listHtml: string, listPath: string, options: { redir
     throw new Error('Unexpected test URL: ' + url.pathname);
   };
   return { fetcher, calls };
+}
+
+function projectSectorSearchFetch(scopePage = '<select name="ProjectSearch[scope_id][]"><option value="">All sectors</option><option value="132">GAB</option><option value="148">Banco de Projetos</option></select><select name="ProjectSearch[user_id][]"><option value="">All managers</option><option value="21">Hecson Rodovalho Faria</option><option value="22">Alberto da S. Mercado</option></select>', listing = projectHtml) {
+  const calls: Array<{ url: URL; init: RequestInit }> = [];
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    calls.push({ url, init });
+    if (url.pathname === '/auth/login' && init.method !== 'POST') return reply(loginPage, 200, { 'set-cookie': '_csrf=csrf-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/login' && init.method === 'POST') {
+      const form = new URLSearchParams(String(init.body));
+      assert.equal(form.get('_csrf'), 'csrf-fixture');
+      return reply('', 302, { location: '/auth/router', 'set-cookie': 'PHPSESSID=session-fixture; Path=/; Secure; HttpOnly' });
+    }
+    if (url.pathname === '/auth/router') return reply('', 302, { location: '/task/task/mine' });
+    if (url.pathname === '/task/task/mine') return reply(authenticatedPage);
+    if (url.pathname === '/project/project/index') {
+      return reply(url.searchParams.has('ProjectSearch[scope_id][]') || url.searchParams.has('ProjectSearch[user_id][]') ? listing : scopePage);
+    }
+    throw new Error('Unexpected synthetic project sector request: ' + url.pathname);
+  };
+  return { fetcher, calls };
+}
+
+function projectDetailsFetch(detailHtml = projectDetailHtml, managerId = '21', managerName = 'Hecson Rodovalho Faria') {
+  const updateForm = `<form method="post" action="/project/project/update?id=7">
+    <input name="_csrf" value="detail-csrf"><input name="Project[name]" value="Synthetic project"><textarea name="Project[body]">Safe synthetic description</textarea>
+    <select name="Project[status]"><option value="0" selected>Em elaboração</option><option value="1">Não iniciado</option></select>
+    <select name="Project[user_id]"><option value="${managerId}" selected>${managerName}</option></select>
+    <select name="Project[scope_id]"><option value="132" selected>GAB</option></select>
+  </form>`;
+  return authenticatedFetch(detailHtml, '/project/project/view', { extraPages: { '/project/project/update': updateForm } });
 }
 
 function ownProfileFetch() {
@@ -409,13 +440,39 @@ function taskUpdateFetch() {
   };
 }
 
-function projectUpdateFetch(options: { duplicate?: boolean; missingProject?: boolean; wrongFormTitle?: boolean; originalBody?: string; hideStatusFromList?: boolean } = {}) {
+function projectUpdateFetch(options: {
+  duplicate?: boolean;
+  missingProject?: boolean;
+  wrongFormTitle?: boolean;
+  originalBody?: string;
+  hideStatusFromList?: boolean;
+  projectId?: string;
+  displayedProjectId?: string;
+  currentName?: string;
+  currentManagerId?: string;
+  currentScopeId?: string;
+  otherProject?: { id: string; name: string };
+  fileAttachments?: Array<{ id: string; name: string; bytes: Uint8Array }>;
+} = {}) {
   const calls: Array<{ url: URL; init: RequestInit }> = [];
+  const projectId = options.projectId ?? '7';
+  let currentName = options.currentName ?? updateProjectName;
   let currentBody = options.originalBody ?? originalProjectBody;
   let currentStatus = 'draft';
+  let currentManagerId = options.currentManagerId ?? '19';
+  let currentScopeId = options.currentScopeId ?? '2';
+  const fileAttachments = (options.fileAttachments ?? []).map((file) => ({ ...file, bytes: new Uint8Array(file.bytes) }));
+  const managers = [['19', 'Project manager'], ['21', 'Hecson Rodovalho Faria'], ['22', 'Alberto da S. Mercado']];
+  const scopes = [['2', 'GAB'], ['3', 'Planejamento'], ['148', 'Banco de Projetos']];
   let postedFields: URLSearchParams | undefined;
   const currentTags = new Map<string, string[]>([['5', ['89']], ['4', ['291']], ['9', ['304']], ['7', ['91']]]);
-  const listing = (status: string) => `<table><tr><td><a href="/project/project/view?id=7">${updateProjectName} | #7 | 01/01/2025 - 31/12/2025</a></td><td>2025</td><td>${options.hideStatusFromList ? 'Sem status' : status}</td><td>Normal</td></tr></table>`;
+  const listingRow = (id: string, name: string, status: string) => `<tr><td><a href="/project/project/view?id=${id}">${name} | #${id === projectId ? options.displayedProjectId ?? id : id} | 01/01/2025 - 31/12/2025</a></td><td>2025</td><td>${options.hideStatusFromList ? 'Sem status' : status}</td><td>Normal</td></tr>`;
+  const listing = (status: string) => {
+    const rows = [listingRow(projectId, currentName, status)];
+    if (options.duplicate) rows.push(listingRow(projectId === '8' ? '7' : '8', currentName, status));
+    if (options.otherProject) rows.push(listingRow(options.otherProject.id, options.otherProject.name, status));
+    return `<table>${rows.join('')}</table>`;
+  };
   const formPage = () => {
     const statusOptions = [
       ['draft', '0', 'Em elaboração'], ['not_started', '1', 'Não iniciado'], ['in_progress', '2', 'Em andamento'],
@@ -433,22 +490,35 @@ function projectUpdateFetch(options: { duplicate?: boolean; missingProject?: boo
     }).join('');
     const tagLoaderData = `{ content: ${JSON.stringify(tags)} }`
       .replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
-    return `<form method="post" action="/project/project/update?id=7">
+    const attachmentDisplayName = (name: string) => `${name.slice(0, name.lastIndexOf('.'))} ${name.slice(name.lastIndexOf('.') + 1).toUpperCase()}`;
+    const fileWidget = {
+      uploadUrl: '/attachment/upload',
+      uploadAsync: false,
+      allowedFileExtensions: ['txt', 'pdf', 'png'],
+      maxFileSize: 102400,
+      maxFileCount: 100,
+      uploadExtraData: { 'Attachment[target_id]': Number(projectId), 'Attachment[module]': 'project', 'Attachment[tmp]': false },
+      initialPreview: fileAttachments.map((file) => `/attachment/view?id=${file.id}&sh=fixture-${file.id}`),
+      initialPreviewConfig: fileAttachments.map((file) => ({ caption: attachmentDisplayName(file.name), size: file.bytes.byteLength, type: 'text', downloadUrl: `/attachment/view?id=${file.id}&sh=fixture-${file.id}` })),
+    };
+    const fileInput = `<input type="file" name="Attachment[files][]" multiple data-krajee-fileinput="fileinput_fixture">`;
+    return `<form method="post" action="/project/project/update?id=${projectId}">
+      <meta name="csrf-token" content="csrf-fixture-123">
       <input type="hidden" name="_csrf" value="form-csrf">
-      <input name="Project[name]" value="${options.wrongFormTitle ? 'Another project' : updateProjectName}">
+      <input name="Project[name]" value="${options.wrongFormTitle ? 'Another project' : currentName}">
       <select name="Project[status]">${statusOptions.map(([key, value, label]) => `<option value="${value}"${key === currentStatus ? ' selected' : ''}>${label}</option>`).join('')}</select>
       <input name="Project[priority]" value="1"><input name="Project[start]" value="2025-01-01"><input name="Project[value]" value="100">
-      <select name="Project[user_id]"><option value="19" selected>Project manager</option></select>
-      <select name="Project[scope_id]"><option value="2" selected>GAB</option></select>
+      <select name="Project[user_id]">${managers.map(([id, label]) => `<option value="${id}"${id === currentManagerId ? ' selected' : ''}>${label}</option>`).join('')}</select>
+      <select name="Project[scope_id]">${scopes.map(([id, label]) => `<option value="${id}"${id === currentScopeId ? ' selected' : ''}>${label}</option>`).join('')}</select>
       <input name="Project[address]" value="Rua João Matta de Souza"><input name="Project[x]" value="0"><input name="Project[y]" value="0">
       <select name="Project[city_id]"><option value="1" selected>Imbituba</option></select>
       <select name="Project[indicator_id]"><option value="0" selected>Sem indicador</option></select>
       <textarea name="Project[interruptedReason]"></textarea><textarea name="Project[body]">${currentBody}</textarea>
       <div id="tagLoader_project-form" x-data="${tagLoaderData}"></div>
-      <input type="file" name="Attachment[files][]">
-    </form>`;
+      ${fileInput}
+    </form><script>var fileinput_fixture = ${JSON.stringify(fileWidget)};</script>`;
   };
-  const detail = () => `<div class="main-content"><div class="card-header"><div class="row"><div class="col-12 col-md"><h2 class="mb-0 text-justify">${updateProjectName} (#7)</h2></div></div></div><div class="card-body"><div class="col-12 mb-3 text-justify">${currentBody}</div></div></div>`;
+  const detail = (id: string, name: string, body: string) => `<div class="main-content"><div class="card-header"><div class="row"><div class="col-12 col-md"><h2 class="mb-0 text-justify">${name} (#${id === projectId ? options.displayedProjectId ?? id : id})</h2></div></div></div><div class="card-body"><div class="col-12 mb-3 text-justify">${body}</div></div></div>`;
   const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
     const url = new URL(input instanceof Request ? input.url : input.toString());
     calls.push({ url, init });
@@ -458,27 +528,65 @@ function projectUpdateFetch(options: { duplicate?: boolean; missingProject?: boo
     if (url.pathname === '/task/task/mine') return reply(authenticatedPage);
     if (url.pathname === '/project/project/index') {
       if (options.missingProject) return reply('<table></table>');
-      const title = options.duplicate
-        ? `<table>${listing('Em elaboração').replace('<table>', '').replace('</table>', '')}${listing('Em elaboração').replace('<table>', '').replace('</table>', '').replaceAll('id=7', 'id=8').replaceAll('#7', '#8')}</table>`
-        : listing(currentStatus === 'draft' ? 'Em elaboração' : 'Não iniciado');
-      return reply(title);
+      return reply(listing(currentStatus === 'draft' ? 'Em elaboração' : 'Não iniciado'));
+    }
+    if (url.pathname === '/project/project/get-project-scopes-from-user') {
+      const managerId = url.searchParams.get('user_id');
+      const choices = managerId === '21' || managerId === '22' ? { '148': 'Banco de Projetos' } : { '2': 'GAB', '3': 'Planejamento' };
+      return reply(JSON.stringify(choices), 200, { 'content-type': 'application/json' });
     }
     if (url.pathname === '/project/project/update' && init.method !== 'POST') return reply(formPage());
     if (url.pathname === '/project/project/update' && init.method === 'POST') {
+      if (url.searchParams.get('id') !== projectId) throw new Error('Unexpected project id in update request.');
       postedFields = new URLSearchParams(String(init.body));
+      currentName = postedFields.get('Project[name]') ?? currentName;
       currentBody = postedFields.get('Project[body]') ?? currentBody;
+      currentManagerId = postedFields.get('Project[user_id]') ?? currentManagerId;
+      currentScopeId = postedFields.get('Project[scope_id]') ?? currentScopeId;
       currentStatus = postedFields.get('Project[status]') === '1' ? 'not_started' : currentStatus;
       for (const group of projectTagGroups) {
         const baseName = `TagGroup[${group.id}][inputTags]`;
         const selected = group.multiple ? postedFields.getAll(baseName + '[]').filter(Boolean) : postedFields.getAll(baseName).filter(Boolean);
         currentTags.set(group.id, selected);
       }
-      return reply('', 302, { location: '/project/project/view?id=7' });
+      return reply('', 302, { location: `/project/project/view?id=${projectId}` });
     }
-    if (url.pathname === '/project/project/view') return reply(detail());
+    if (url.pathname === '/project/project/view') {
+      const id = url.searchParams.get('id');
+      if (id === projectId) return reply(detail(projectId, currentName, currentBody));
+      if (id === options.otherProject?.id) return reply(detail(options.otherProject.id, options.otherProject.name, 'Other project description'));
+    }
+    if (url.pathname === '/attachment/upload' && init.method === 'POST') {
+      assert.equal(new Headers(init.headers).get('x-csrf-token'), 'csrf-fixture-123');
+      assert.equal(new Headers(init.headers).get('referer'), `https://imbituba.congres.com.br/project/project/update?id=${projectId}`);
+      assert(init.body instanceof FormData);
+      assert.equal(init.body.get('Attachment[target_id]'), projectId);
+      assert.equal(init.body.get('Attachment[module]'), 'project');
+      assert.equal(init.body.get('Attachment[tmp]'), 'false');
+      const uploaded = init.body.get('Attachment[files][]');
+      assert(uploaded && typeof uploaded !== 'string' && 'arrayBuffer' in uploaded);
+      const id = String(100 + fileAttachments.length);
+      fileAttachments.push({ id, name: uploaded.name, bytes: new Uint8Array(await uploaded.arrayBuffer()) });
+      return new Response(JSON.stringify({ files: 1 }), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' } });
+    }
+    if (url.pathname === '/attachment/view' && (init.method ?? 'GET') === 'GET') {
+      const file = fileAttachments.find((entry) => entry.id === url.searchParams.get('id'));
+      assert(file && url.searchParams.get('sh') === `fixture-${file.id}`);
+      const bytes = new Uint8Array(file.bytes).buffer;
+      return new Response(bytes, { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8', 'content-disposition': `attachment; filename="${file.name}"` } });
+    }
     throw new Error('Unexpected test URL: ' + url.pathname);
   };
-  return { fetcher, calls, get postedFields() { return postedFields; } };
+  return {
+    fetcher,
+    calls,
+    get postedFields() { return postedFields; },
+    get currentName() { return currentName; },
+    get currentBody() { return currentBody; },
+    get currentManagerId() { return currentManagerId; },
+    get currentScopeId() { return currentScopeId; },
+    get otherProjectName() { return options.otherProject?.name; },
+  };
 }
 
 function projectCrudFetch() {
@@ -502,12 +610,16 @@ function projectCrudFetch() {
     const content = `{ content: ${JSON.stringify(tagsHtml(tags, creation))} }`.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
     return `<div id="tagLoader_project-form" x-data="${content}"></div>`;
   };
-  const scopesFor = (manager: string) => manager === '19' ? { '2': 'GAB', '3': 'Planejamento' } : { '4': 'Obras' };
+  const scopesFor = (manager: string) => manager === '21' || manager === '22'
+    ? { '148': 'Banco de Projetos' }
+    : manager === '19' ? { '2': 'GAB', '3': 'Planejamento' } : { '4': 'Obras' };
+  const managerOptions = [['19', 'Project manager'], ['20', 'Other manager'], ['21', 'Hecson Rodovalho Faria'], ['22', 'Alberto da S. Mercado']];
+  const scopeLabels: Record<string, string> = { '2': 'GAB', '3': 'Planejamento', '4': 'Obras', '148': 'Banco de Projetos' };
   const createForm = () => `<form method="post" action="/project/project/create">
     <input type="hidden" name="_csrf" value="create-csrf"><input name="Project[name]" aria-required="true">
     <select name="Project[priority]">${priorityOptions.map(([key,id,label])=>`<option value="${id}"${key==='normal'?' selected':''}>${label}</option>`).join('')}</select>
     <input name="Project[start]" aria-required="true" data-plugin-inputmask="inputmask_date">
-    <input name="Project[value]"><select name="Project[user_id]" aria-required="true"><option value="">Selecione</option><option value="19">Project manager</option><option value="20">Other manager</option></select>
+    <input name="Project[value]"><select name="Project[user_id]" aria-required="true"><option value="">Selecione</option>${managerOptions.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>
     <select name="Project[scope_id]" aria-required="true"><option value="">Selecione</option></select>
     <select name="Project[status]" aria-required="true">${statusOptions.map(([key,id,label])=>`<option value="${id}"${key==='draft'?' selected':''}>${label}</option>`).join('')}</select>
     <input name="Project[address]"><input type="hidden" name="Project[x]"><input type="hidden" name="Project[y]">
@@ -522,8 +634,8 @@ function projectCrudFetch() {
     <input name="_csrf" value="edit-csrf"><input name="Project[name]" value="${project.name}">
     <select name="Project[status]">${statusOptions.map(([key,id,label])=>`<option value="${id}"${key===project.status?' selected':''}>${label}</option>`).join('')}</select>
     <select name="Project[priority]">${priorityOptions.map(([key,id,label])=>`<option value="${id}"${key===project.priority?' selected':''}>${label}</option>`).join('')}</select>
-    <input name="Project[start]" value="${project.start}"><input name="Project[value]" value="100"><select name="Project[user_id]"><option value="${project.manager}" selected>Project manager</option></select>
-    <select name="Project[scope_id]"><option value="${project.scope}" selected>GAB</option></select><input name="Project[address]" value="Rua do Teste"><input name="Project[x]" value="0"><input name="Project[y]" value="0">
+    <input name="Project[start]" value="${project.start}"><input name="Project[value]" value="100"><select name="Project[user_id]">${managerOptions.map(([id, label]) => `<option value="${id}"${id === project.manager ? ' selected' : ''}>${label}</option>`).join('')}</select>
+    <select name="Project[scope_id]">${Object.entries(scopeLabels).map(([id, label]) => `<option value="${id}"${id === project.scope ? ' selected' : ''}>${label}</option>`).join('')}</select><input name="Project[address]" value="Rua do Teste"><input name="Project[x]" value="0"><input name="Project[y]" value="0">
     <select name="Project[city_id]"><option value="1" selected>Imbituba</option></select><select name="Project[indicator_id]"><option value="0" selected>Sem indicador</option></select>
     <textarea name="Project[interruptedReason]"></textarea><textarea name="Project[body]">${project.body}</textarea>${tagLoader(project.tags)}
   </form>`;
@@ -563,7 +675,7 @@ function projectCrudFetch() {
     }
     if (url.pathname === '/project/project/update' && init.method === 'POST') {
       const project=projects.get(url.searchParams.get('id')??'');if(!project) return reply('<main>Not found</main>',404);
-      const fields=new URLSearchParams(String(init.body));project.body=fields.get('Project[body]')??project.body;
+      const fields=new URLSearchParams(String(init.body));project.body=fields.get('Project[body]')??project.body;project.manager=fields.get('Project[user_id]')??project.manager;project.scope=fields.get('Project[scope_id]')??project.scope;
       project.status=statusOptions.find(([,value])=>value===fields.get('Project[status]'))?.[0]??project.status;
       return reply('',302,{location:`/project/project/view?id=${project.id}`});
     }
@@ -961,13 +1073,96 @@ test('searches observed project list and maps verified status and priority label
     page: 1,
     count: 1,
     hasMore: true,
-    items: [{ id: '7', name: 'Synthetic project', year: 2025, status: 'in_progress', priority: 'high' }],
+    items: [{ id: '7', name: 'Synthetic project', year: 2025, status: 'in_progress', priority: 'high', sector: 'GAB' }],
   });
   const url = mock.calls.at(-1)!.url;
   assert.equal(url.searchParams.get('ProjectSearch[search]'), 'Synthetic');
   assert.equal(url.searchParams.get('ProjectSearch[status][]'), '2');
   assert.equal(url.searchParams.get('ProjectSearch[searchTags][]'), '123');
   assert.equal(url.searchParams.get('per-page'), '10');
+  assert.equal(result.items[0].sector, 'GAB');
+  assert.equal(JSON.stringify(result).includes('132'), false);
+});
+
+test('resolves a sector label from the live filter and combines it with project search filters', async () => {
+  const fixture = projectSectorSearchFetch();
+  const result = await new CongresClient(fixture.fetcher, env).searchProjects({
+    query: 'Synthetic', status: 'in_progress', tagId: '123', sector: ' gAb ', page: 2,
+  });
+  const [filterRead, search] = fixture.calls.filter((call) => call.url.pathname === '/project/project/index');
+  assert.equal(filterRead.url.search, '');
+  assert.equal(filterRead.init.method ?? 'GET', 'GET');
+  assert.equal(search.url.searchParams.get('ProjectSearch[scope_id][]'), '132');
+  assert.equal(search.url.searchParams.get('ProjectSearch[search]'), 'Synthetic');
+  assert.equal(search.url.searchParams.get('ProjectSearch[status][]'), '2');
+  assert.equal(search.url.searchParams.get('ProjectSearch[searchTags][]'), '123');
+  assert.equal(search.url.searchParams.get('page'), '2');
+  assert.equal(result.items[0].sector, 'GAB');
+  assert(fixture.calls.filter((call) => call.url.pathname === '/project/project/index').every((call) => (call.init.method ?? 'GET') === 'GET'));
+});
+
+test('allows sector-only project search and resolves the current label instead of exposing its id', async () => {
+  const bancoHtml = projectHtml.replace('ProjectSearch[scope_id]=132', 'ProjectSearch[scope_id]=148').replace('>GAB</a>', '>Banco de Projetos</a>');
+  const fixture = projectSectorSearchFetch(undefined, bancoHtml);
+  const result = await new CongresClient(fixture.fetcher, env).searchProjects({ sector: 'Banco de Projetos', page: 1 });
+  const search = fixture.calls.find((call) => call.url.pathname === '/project/project/index' && call.url.searchParams.has('ProjectSearch[scope_id][]'))!;
+  assert.equal(search.url.searchParams.get('ProjectSearch[scope_id][]'), '148');
+  assert.equal(search.url.searchParams.has('ProjectSearch[search]'), false);
+  assert.equal(result.items[0].sector, 'Banco de Projetos');
+  assert.equal(JSON.stringify(result).includes('148'), false);
+});
+
+test('resolves a manager label from the live project filter and sends its current id', async () => {
+  const fixture = projectSectorSearchFetch();
+  const result = await new CongresClient(fixture.fetcher, env).searchProjects({
+    query: 'Synthetic', status: 'in_progress', manager: ' Hecson Rodovalho Faria ', page: 1,
+  });
+  const search = fixture.calls.find((call) => call.url.searchParams.has('ProjectSearch[user_id][]'))!;
+  assert.equal(search.url.searchParams.get('ProjectSearch[user_id][]'), '21');
+  assert.equal(search.url.searchParams.get('ProjectSearch[search]'), 'Synthetic');
+  assert.equal(search.url.searchParams.get('ProjectSearch[status][]'), '2');
+  assert.equal(result.items[0].sector, 'GAB');
+  assert.equal(JSON.stringify(result).includes('21'), false);
+});
+
+test('combines manager and sector project filters in one read-only search', async () => {
+  const fixture = projectSectorSearchFetch();
+  await new CongresClient(fixture.fetcher, env).searchProjects({
+    sector: 'Banco de Projetos', manager: 'Alberto da S. Mercado', page: 1,
+  });
+  const search = fixture.calls.find((call) => call.url.searchParams.has('ProjectSearch[user_id][]'))!;
+  assert.equal(search.url.searchParams.get('ProjectSearch[scope_id][]'), '148');
+  assert.equal(search.url.searchParams.get('ProjectSearch[user_id][]'), '22');
+});
+
+test('rejects unavailable or ambiguous project managers before issuing a filtered search', async () => {
+  const cases = [
+    { options: '<select name="ProjectSearch[user_id][]"><option value="21">Hecson Rodovalho Faria</option><option value="22">Hecson Rodovalho Faria</option></select>', manager: 'Hecson Rodovalho Faria', expected: /ambiguous/ },
+    { options: '<select name="ProjectSearch[user_id][]"><option value="21">Hecson Rodovalho Faria</option></select>', manager: 'Unknown manager', expected: /not available/ },
+  ] as const;
+  for (const item of cases) {
+    const fixture = projectSectorSearchFetch(item.options);
+    await assert.rejects(
+      new CongresClient(fixture.fetcher, env).searchProjects({ manager: item.manager, page: 1 }),
+      item.expected,
+    );
+    assert.equal(fixture.calls.some((call) => call.url.searchParams.has('ProjectSearch[user_id][]')), false);
+  }
+});
+
+test('rejects missing or ambiguous project sectors before issuing a filtered search', async () => {
+  const cases = [
+    { options: '<select name="ProjectSearch[scope_id][]"><option value="132">GAB</option><option value="133">GAB</option></select>', sector: 'GAB', expected: /ambiguous/ },
+    { options: '<select name="ProjectSearch[scope_id][]"><option value="132">GAB</option></select>', sector: 'Unknown sector', expected: /not available/ },
+  ] as const;
+  for (const item of cases) {
+    const fixture = projectSectorSearchFetch(item.options);
+    await assert.rejects(
+      new CongresClient(fixture.fetcher, env).searchProjects({ sector: item.sector, page: 1 }),
+      item.expected,
+    );
+    assert.equal(fixture.calls.some((call) => call.url.searchParams.has('ProjectSearch[scope_id][]')), false);
+  }
 });
 
 test('reads bounded work views through fixed GET routes and omits internal record IDs', async () => {
@@ -988,6 +1183,7 @@ test('reads bounded work views through fixed GET routes and omits internal recor
     assert.equal(result.kind, item.kind);
     assert.equal(result.count, 1);
     assert.equal(result.items[0].title, item.title);
+    if (item.kind === 'projects') assert.equal(result.items[0].sector, 'GAB');
     assert.equal('id' in result.items[0], false);
     assert(fixture.calls.filter((call) => call.url.pathname === item.path).every((call) => (call.init.method ?? 'GET') === 'GET'));
   }
@@ -1049,15 +1245,112 @@ test('strips the observed project id and date suffix from the displayed title', 
   assert.equal(result.items[0].name, 'Synthetic Project - TESTE');
 });
 
-test('reads only the title and description from an observed project detail GET', async () => {
-  const mock = authenticatedFetch(projectDetailHtml, '/project/project/view');
+test('accepts zero-padded project IDs in list and detail, then resolves the exact title by search', async () => {
+  const title = 'Pavimentação da Rua Synthetic — Trecho 1';
+  const mock = projectUpdateFetch({ projectId: '85', displayedProjectId: '085', currentName: title });
+  const client = new CongresClient(mock.fetcher, env);
+
+  const search = await client.searchProjects({ query: title, page: 1 });
+  assert.equal(search.count, 1);
+  assert.equal(search.items[0].id, '85');
+  assert.equal(search.items[0].name, title);
+
+  const details = await client.getProjectDetails({ id: '85' });
+  assert.equal(details.id, '85');
+  assert.equal(details.name, title);
+
+  const fields = await client.getProjectTagFields({ projectName: title });
+  assert.equal(fields.projectName, title);
+  assert.equal(fields.groups.length, 6);
+  assert.equal(mock.calls.some(({ url, init }) => url.pathname.startsWith('/project/project/') && init.method === 'POST'), false);
+});
+
+test('reads the title, description and selected manager from project detail and edit GETs', async () => {
+  const mock = projectDetailsFetch();
   const result = await new CongresClient(mock.fetcher, env).getProjectDetails({ id: '7' });
-  assert.deepEqual(result, { id: '7', name: 'Synthetic project', description: 'Safe synthetic description First step' });
-  const request = mock.calls.at(-1)!;
-  assert.equal(request.url.pathname, '/project/project/view');
-  assert.equal(request.url.searchParams.get('id'), '7');
-  assert.equal(request.init.method ?? 'GET', 'GET');
-  assert.equal(request.init.body, undefined);
+  assert.deepEqual(result, {
+    id: '7', name: 'Synthetic project', description: 'Safe synthetic description First step',
+    descriptionHtml: '<p>Safe synthetic description</p><ol><li>First step</li></ol>', sector: 'GAB', managerName: 'Hecson Rodovalho Faria',
+  });
+  const requests = mock.calls.filter(({ url }) => ['/project/project/view', '/project/project/update'].includes(url.pathname));
+  assert.deepEqual(requests.map(({ url }) => url.pathname), ['/project/project/view', '/project/project/update']);
+  assert(requests.every(({ init }) => (init.method ?? 'GET') === 'GET' && init.body === undefined));
+});
+
+test('lists project attachment metadata and widget limits without following file links', async () => {
+  const mock = projectUpdateFetch({ fileAttachments: [{ id: '59', name: 'fixture.txt', bytes: new TextEncoder().encode('synthetic') }] });
+  const result = await new CongresClient(mock.fetcher, env).getProjectFiles({ projectId: '7' });
+  assert.deepEqual(result.files, [{ id: '59', displayName: 'fixture TXT', sizeBytes: 9, previewType: 'text' }]);
+  assert.deepEqual(result.acceptedExtensions, ['txt', 'pdf', 'png']);
+  assert.equal(result.maxFileSizeKB, 102400);
+  assert.equal(result.maxFileCount, 100);
+  assert.equal(result.mcpTransferLimitBytes, 2_500_000);
+  assert.equal(mock.calls.some(({ url }) => url.pathname === '/attachment/view'), false);
+  assert(mock.calls.filter(({ url }) => ['/project/project/view', '/project/project/update'].includes(url.pathname))
+    .every(({ init }) => (init.method ?? 'GET') === 'GET'));
+});
+
+test('downloads one validated project attachment and rejects an ID from another project', async () => {
+  const bytes = new TextEncoder().encode('synthetic project attachment');
+  const mock = projectUpdateFetch({ fileAttachments: [{ id: '59', name: 'fixture.txt', bytes }] });
+  const client = new CongresClient(mock.fetcher, env);
+  const result = await client.downloadProjectFile({ projectId: '7', fileId: '59' });
+  assert.deepEqual(Buffer.from(result.bytes), Buffer.from(bytes));
+  assert.equal(result.fileName, 'fixture.txt');
+  assert.equal(result.mimeType, 'text/plain');
+  const download = mock.calls.find(({ url }) => url.pathname === '/attachment/view');
+  assert.equal(download?.url.searchParams.get('id'), '59');
+  assert.equal(download?.url.searchParams.get('sh'), 'fixture-59');
+  const callsBeforeForeignId = mock.calls.length;
+  await assert.rejects(client.downloadProjectFile({ projectId: '7', fileId: '60' }),
+    (error: unknown) => error instanceof CongresError && error.code === 'contract');
+  assert.equal(mock.calls.slice(callsBeforeForeignId).some(({ url }) => url.pathname === '/attachment/view'), false);
+});
+
+test('uploads one allowed project file as multipart and confirms its bytes by read-back', async () => {
+  const bytes = new TextEncoder().encode('MCP file transfer test');
+  const mock = projectUpdateFetch();
+  const result = await new CongresClient(mock.fetcher, env).uploadProjectFile({
+    projectId: '7', fileName: 'mcp-file-probe.txt', contentBase64: Buffer.from(bytes).toString('base64'), mimeType: 'text/plain', confirm: true,
+  });
+  assert.deepEqual(result, { projectId: '7', projectName: updateProjectName, fileId: '100', fileName: 'mcp-file-probe.txt', displayName: 'mcp-file-probe TXT', sizeBytes: bytes.byteLength, uploaded: true, verified: true });
+  const uploadCalls = mock.calls.filter(({ url, init }) => url.pathname === '/attachment/upload' && init.method === 'POST');
+  assert.equal(uploadCalls.length, 1);
+  assert.equal(uploadCalls[0].url.origin, 'https://imbituba.congres.com.br');
+  const fileRead = mock.calls.find(({ url }) => url.pathname === '/attachment/view');
+  assert.equal(fileRead?.url.searchParams.get('id'), result.fileId);
+  assert.equal(mock.calls.some(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST'), false);
+});
+
+test('rejects duplicate attachment names and unsupported file types before upload', async () => {
+  const mock = projectUpdateFetch({ fileAttachments: [{ id: '59', name: 'existing.txt', bytes: new TextEncoder().encode('existing') }] });
+  const client = new CongresClient(mock.fetcher, env);
+  const contentBase64 = Buffer.from('synthetic').toString('base64');
+  await assert.rejects(client.uploadProjectFile({ projectId: '7', fileName: 'existing.txt', contentBase64, confirm: true }),
+    (error: unknown) => error instanceof CongresError && error.code === 'contract');
+  await assert.rejects(client.uploadProjectFile({ projectId: '7', fileName: 'unsupported.exe', contentBase64, confirm: true }),
+    (error: unknown) => error instanceof CongresError && error.code === 'contract');
+  assert.equal(mock.calls.some(({ url, init }) => url.pathname === '/attachment/upload' && init.method === 'POST'), false);
+});
+
+test('returns safe rich project HTML and strips executable elements and attributes', async () => {
+  const detailHtml = projectDetailHtml.replace(
+    '<p>Safe synthetic description</p>',
+    '<p style="color: #c00; position: fixed" onclick="run()">Red text</p><script>steal()</script>',
+  );
+  const mock = projectDetailsFetch(detailHtml);
+  const result = await new CongresClient(mock.fetcher, env).getProjectDetails({ id: '7' });
+  assert.equal(result.description, 'Red text First step');
+  assert.equal(result.descriptionHtml, '<p style="color: #c00">Red text</p><ol><li>First step</li></ol>');
+  assert.equal(result.managerName, 'Hecson Rodovalho Faria');
+});
+
+test('rejects a project detail page whose displayed id differs from the requested id', async () => {
+  const mock = authenticatedFetch(projectDetailHtml.replace('(#7)', '(#125)'), '/project/project/view');
+  await assert.rejects(
+    new CongresClient(mock.fetcher, env).getProjectDetails({ id: '7' }),
+    (error: unknown) => error instanceof CongresError && error.code === 'contract',
+  );
 });
 
 test('rejects project IDs that could become a route or enumeration payload', async () => {
@@ -1084,6 +1377,7 @@ test('updates one exact project title, preserves the form, and verifies its deta
   const repeated = await client.updateProject(changes);
 
   assert.deepEqual(result, {
+    projectId: '7',
     projectName: updateProjectName,
     status: 'not_started',
     verified: true,
@@ -1116,6 +1410,115 @@ test('updates one exact project title, preserves the form, and verifies its deta
   assert.doesNotMatch(fields.get('Project[body]')!, /180m|Paes Leme|EM ELABORAÇÃO/);
   assert(mock.calls.some(({ url, init }) => url.pathname === '/project/project/view' && (init.method ?? 'GET') === 'GET'));
   assert(mock.calls.some(({ url }) => url.pathname === '/project/project/index'));
+});
+
+test('changes a Banco de Projetos manager by ID and verifies the assignment and unchanged scope', async () => {
+  const mock = projectUpdateFetch({ projectId: '148', currentName: 'Banco de Projetos - Synthetic', currentManagerId: '22', currentScopeId: '148' });
+  const result = await new CongresClient(mock.fetcher, env).updateProject({ projectId: '148', manager: 'Hecson Rodovalho Faria' });
+  assert.equal(result.verified, true);
+  assert.deepEqual(result.updatedFields, ['manager']);
+  assert.equal(mock.postedFields?.get('Project[user_id]'), '21');
+  assert.equal(mock.postedFields?.get('Project[scope_id]'), '148');
+  assert.equal(mock.currentManagerId, '21');
+  assert.equal(mock.currentScopeId, '148');
+  const details = await new CongresClient(mock.fetcher, env).getProjectDetails({ id: '148' });
+  assert.equal(details.managerName, 'Hecson Rodovalho Faria');
+});
+
+test('transfers a project to Banco de Projetos with Hecson by ID and preserves the submitted form data', async () => {
+  const mock = projectUpdateFetch({ projectId: '85', currentName: 'Rua Marcelino - Synthetic' });
+  const result = await new CongresClient(mock.fetcher, env).updateProject({
+    projectId: '85', manager: 'Hecson Rodovalho Faria', scope: 'Banco de Projetos',
+  });
+  assert.deepEqual(result, {
+    projectId: '85', projectName: 'Rua Marcelino - Synthetic', status: 'draft', verified: true,
+    updatedFields: ['manager', 'scope'],
+  });
+  assert.equal(mock.currentManagerId, '21');
+  assert.equal(mock.currentScopeId, '148');
+  assert.equal(mock.postedFields?.get('Project[user_id]'), '21');
+  assert.equal(mock.postedFields?.get('Project[scope_id]'), '148');
+  assert.equal(mock.postedFields?.get('Project[body]'), originalProjectBody);
+  assert.equal(mock.postedFields?.get('Project[priority]'), '1');
+  assert.equal(mock.postedFields?.get('Project[address]'), 'Rua João Matta de Souza');
+  assert.equal(mock.postedFields?.has('Attachment[files][]'), false);
+  assert.equal(mock.postedFields?.get('TagGroup[5][inputTags]'), '89');
+  assert.equal(mock.postedFields?.get('TagGroup[4][inputTags]'), '291');
+  assert.deepEqual(mock.postedFields?.getAll('TagGroup[7][inputTags][]'), ['91']);
+  assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST').length, 1);
+  assert.equal(mock.calls.some(({ url }) => /document|attachment|task\/task\/(?:update|delete)/.test(url.pathname)), false);
+});
+
+test('changes only the project scope when the current manager is permitted and verifies both assignment fields', async () => {
+  const mock = projectUpdateFetch({ currentManagerId: '19', currentScopeId: '2' });
+  const result = await new CongresClient(mock.fetcher, env).updateProject({ projectId: '7', scope: 'Planejamento' });
+  assert.deepEqual(result.updatedFields, ['scope']);
+  assert.equal(result.verified, true);
+  assert.equal(mock.currentManagerId, '19');
+  assert.equal(mock.currentScopeId, '3');
+  assert.equal(mock.postedFields?.get('Project[user_id]'), '19');
+  assert.equal(mock.postedFields?.get('Project[scope_id]'), '3');
+});
+
+test('rejects unavailable scopes and enforces Hecson for the Banco destination before POST', async () => {
+  const unavailable = projectUpdateFetch({ currentManagerId: '19', currentScopeId: '2' });
+  await assert.rejects(
+    new CongresClient(unavailable.fetcher, env).updateProject({ projectId: '7', scope: 'Banco de Projetos' }),
+    /requested scope is not one unique option/,
+  );
+  assert.equal(unavailable.calls.some(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST'), false);
+
+  const wrongBankManager = projectUpdateFetch({ currentManagerId: '22', currentScopeId: '148' });
+  await assert.rejects(
+    new CongresClient(wrongBankManager.fetcher, env).updateProject({ projectId: '7', scope: 'Banco de Projetos' }),
+    /must use Hecson Rodovalho Faria/,
+  );
+  assert.equal(wrongBankManager.calls.some(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST'), false);
+});
+
+test('enforces Hecson and the current scope when changing Banco de Projetos managers', async () => {
+  const albertoFixture = projectUpdateFetch({ currentManagerId: '21', currentScopeId: '148' });
+  await assert.rejects(
+    new CongresClient(albertoFixture.fetcher, env).updateProject({ projectId: '7', manager: 'Alberto da S. Mercado' }),
+    /must use Hecson Rodovalho Faria/,
+  );
+  assert.equal(albertoFixture.calls.some(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST'), false);
+
+  const scopeFixture = projectUpdateFetch({ currentManagerId: '19', currentScopeId: '2' });
+  await assert.rejects(
+    new CongresClient(scopeFixture.fetcher, env).updateProject({ projectId: '7', manager: 'Hecson Rodovalho Faria' }),
+    /requested scope|not one unique option/,
+  );
+  assert.equal(scopeFixture.calls.some(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST'), false);
+});
+
+test('renames a project by id and verifies it when the new title already belongs to another project', async () => {
+  const mock = projectUpdateFetch({
+    projectId: '148',
+    currentName: 'Banco de Projetos - Rua São Sebastião',
+    otherProject: { id: '125', name: 'Rua São Sebastião' },
+  });
+  const client = new CongresClient(mock.fetcher, env);
+  const change = { projectId: '148', newName: 'Rua São Sebastião' };
+  const result = await client.updateProject(change);
+  const repeated = await client.updateProject(change);
+
+  assert.deepEqual(result, {
+    projectId: '148',
+    projectName: 'Rua São Sebastião',
+    status: 'draft',
+    verified: true,
+    updatedFields: ['name'],
+  });
+  assert.deepEqual(repeated, result);
+  assert.equal(mock.currentName, 'Rua São Sebastião');
+  assert.equal(mock.otherProjectName, 'Rua São Sebastião');
+  assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST').length, 1);
+  const post = mock.calls.find(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST')!;
+  assert.equal(post.url.searchParams.get('id'), '148');
+  assert.equal(mock.postedFields?.get('Project[name]'), 'Rua São Sebastião');
+  assert.equal(mock.calls.filter(({ url }) => url.pathname === '/project/project/index').length, 0);
+  assert(mock.calls.filter(({ url }) => url.pathname === '/project/project/view' && url.searchParams.get('id') === '148').length >= 4);
 });
 
 test('updates the neighborhood in the observed edit-form address order with city first', async () => {
@@ -1259,6 +1662,110 @@ test('creates, edits, clones, and deletes one exact synthetic project through ob
   assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/project/project/delete' && init.method === 'POST').length, 2);
 });
 
+test('requires Hecson as the manager for every new Banco de Projetos type', async () => {
+  const rejected = projectCrudFetch();
+  await assert.rejects(
+    new CongresClient(rejected.fetcher, env).createProject({
+      projectName: 'Synthetic Banco project - rejected', description: 'Description', startDate: '2026-11-27',
+      manager: 'Alberto da S. Mercado', scope: 'Banco de Projetos', status: 'draft', priority: 'normal',
+      groups: [{ group: 'Tipo', tags: ['Pavimentação'] }], confirm: true,
+    }),
+    /must use Hecson Rodovalho Faria/,
+  );
+  assert.equal(rejected.calls.some(({ url, init }) => url.pathname === '/project/project/create' && init.method === 'POST'), false);
+
+  const accepted = projectCrudFetch();
+  const result = await new CongresClient(accepted.fetcher, env).createProject({
+    projectName: 'Synthetic Banco project - accepted', description: 'Description', startDate: '2026-11-27',
+    manager: 'Hecson Rodovalho Faria', scope: 'Banco de Projetos', status: 'draft', priority: 'normal',
+    groups: [{ group: 'Tipo', tags: ['Edificação'] }], confirm: true,
+  });
+  assert.equal(result.verified, true);
+  assert.equal(accepted.createPost?.get('Project[user_id]'), '21');
+  assert.equal(accepted.createPost?.get('Project[scope_id]'), '148');
+  assert.deepEqual(accepted.createPost?.getAll('TagGroup[4][inputTags]'), ['290']);
+});
+
+test('creates a project with formatted HTML while retaining safe colors, spacing and list structure', async () => {
+  const mock = projectCrudFetch();
+  const rich = '<h3 style="color: #123456; margin-bottom: 8px">Escopo do projeto</h3><p><strong>Rua Exemplo</strong> <span style="background-color: #ffe066; color: #c00; position: fixed" onclick="run()">destacada</span></p><ol><li>Extensão: 100m</li></ol><hr><script>steal()</script>';
+  const result = await new CongresClient(mock.fetcher, env).createProject({
+    projectName: 'Rich HTML project',
+    descriptionHtml: rich,
+    startDate: '2026-11-27',
+    manager: 'Project manager',
+    scope: 'GAB',
+    status: 'draft',
+    priority: 'normal',
+    confirm: true,
+  });
+  const saved = mock.createPost?.get('Project[body]') ?? '';
+  assert.equal(result.verified, true);
+  assert.match(saved, /<h3 style="color: #123456; margin-bottom: 8px">Escopo do projeto<\/h3>/);
+  assert.match(saved, /<span style="background-color: #ffe066; color: #c00">destacada<\/span>/);
+  assert.match(saved, /<ol><li>Extensão: 100m<\/li><\/ol><hr>/);
+  assert.match(saved, /<p>Status: Em elaboração<\/p>$/);
+  assert.doesNotMatch(saved, /<script|onclick|position:|steal\(\)/);
+  assert.equal(mock.projects.get('701')?.body, saved);
+});
+
+test('replaces and verifies formatted project HTML even when only its styles change', async () => {
+  const mock = projectUpdateFetch({ originalBody: '<p style="color: #000">Same text</p>' });
+  const result = await new CongresClient(mock.fetcher, env).updateProject({
+    projectId: '7',
+    descriptionHtml: '<p style="color: rgb(255, 0, 0); margin-top: 12px">Same text</p>',
+  });
+  assert.deepEqual(result.updatedFields, ['description']);
+  assert.equal(result.verified, true);
+  assert.equal(mock.postedFields?.get('Project[body]'), '<p style="color: rgb(255, 0, 0); margin-top: 12px">Same text</p><p>Status: Em elaboração</p>');
+  assert.equal(mock.currentBody, mock.postedFields?.get('Project[body]'));
+  assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST').length, 1);
+  assert(mock.calls.some(({ url, init }) => url.pathname === '/project/project/update' && (init.method ?? 'GET') === 'GET' && url.searchParams.get('id') === '7'));
+});
+
+test('preserves existing rich description markup when updating only the project title', async () => {
+  const body = '<p style="color: #c00; margin-bottom: 8px"><strong>Existing</strong> body</p>';
+  const mock = projectUpdateFetch({ originalBody: body });
+  const result = await new CongresClient(mock.fetcher, env).updateProject({ projectId: '7', newName: 'Renamed rich project' });
+  assert.deepEqual(result.updatedFields, ['name']);
+  assert.equal(mock.postedFields?.get('Project[name]'), 'Renamed rich project');
+  assert.equal(mock.postedFields?.get('Project[body]'), body);
+  assert.equal(mock.currentBody, body);
+});
+
+test('keeps project status consistent when replacing the description with formatted HTML', async () => {
+  const mock = projectUpdateFetch();
+  const result = await new CongresClient(mock.fetcher, env).updateProject({
+    projectId: '7', status: 'not_started', descriptionHtml: '<p><strong>Nova descrição</strong></p>',
+  });
+  assert.equal(result.status, 'not_started');
+  assert.match(mock.postedFields?.get('Project[body]') ?? '', /<p>Status: Não iniciado<\/p>$/);
+  assert.equal(mock.postedFields?.get('Project[status]'), '1');
+});
+
+test('keeps the current status line when replacing the formatted description without a status change', async () => {
+  const mock = projectUpdateFetch();
+  const result = await new CongresClient(mock.fetcher, env).updateProject({ projectId: '7', descriptionHtml: '<p>Nova descrição</p>' });
+  assert.equal(result.status, 'draft');
+  assert.match(mock.currentBody, /<p>Status: Em elaboração<\/p>$/);
+});
+
+test('verifies formatted descriptions longer than the plain-text details limit', async () => {
+  const description = `<p>${'Descrição rica extensa '.repeat(650)}</p>`;
+  const createMock = projectCrudFetch();
+  const created = await new CongresClient(createMock.fetcher, env).createProject({
+    projectName: 'Long rich HTML project', descriptionHtml: description,
+    startDate: '2026-11-27', manager: 'Project manager', scope: 'GAB',
+    status: 'draft', priority: 'normal', confirm: true,
+  });
+  assert.equal(created.verified, true);
+
+  const updateMock = projectUpdateFetch({ originalBody: '<p>Existing</p>' });
+  const updated = await new CongresClient(updateMock.fetcher, env).updateProject({ projectId: '7', descriptionHtml: description });
+  assert.equal(updated.verified, true);
+  assert.equal(updateMock.currentBody, `${description}<p>Status: Em elaboração</p>`);
+});
+
 test('rejects unavailable or invalid dynamic tags before sending the project update POST', async () => {
   for (const groups of [
     [{ group: 'Unknown', tags: ['Missing'] }],
@@ -1294,6 +1801,25 @@ test('refuses missing, duplicate, or mismatched project titles before submitting
     );
     assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST').length, 0);
   }
+});
+
+test('rejects an unsafe project id or an id/title mismatch before posting', async () => {
+  let calls = 0;
+  const uncalled = new CongresClient(async () => { calls++; return reply(); }, env);
+  await assert.rejects(
+    uncalled.updateProject({ projectId: '../148', newName: 'Rua São Sebastião' }),
+    (error: unknown) => error instanceof CongresError && error.code === 'contract',
+  );
+  assert.equal(calls, 0);
+
+  const mock = projectUpdateFetch({ projectId: '148', currentName: 'Banco de Projetos - Rua São Sebastião' });
+  await assert.rejects(
+    new CongresClient(mock.fetcher, env).updateProject({
+      projectId: '148', projectName: 'Rua São Sebastião', newName: 'Título novo',
+    }),
+    (error: unknown) => error instanceof CongresError && error.code === 'contract',
+  );
+  assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST').length, 0);
 });
 
 test('rejects markup in project description values before authenticating', async () => {
@@ -1420,14 +1946,15 @@ test('discovers the authenticated visible menu without calling any observed acti
     { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 22, executableOperations: 10 },
     { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 25 },
     { group: 'search', modules: ['search'], operationCount: 1, executableOperations: 1 },
-    { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 38, executableOperations: 23 },
+    { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 42, executableOperations: 26 },
   ]);
   assert.deepEqual(mock.calls.map(({ url, init }) => [url.pathname, init.method ?? 'GET']), [
     ['/auth/login', 'GET'], ['/auth/login', 'POST'], ['/auth/router', 'GET'], ['/task/task/mine', 'GET'], ['/task/task/mine', 'GET'],
   ]);
-  assert.equal(OBSERVED_OPERATIONS.filter((operation) => operation.mcpEnabled).length, 62);
+  assert.equal(OBSERVED_OPERATIONS.filter((operation) => operation.mcpEnabled).length, 65);
   const enabledPostPaths = OBSERVED_OPERATIONS.filter((operation) => operation.method === 'POST' && operation.mcpEnabled).map((operation) => operation.path).sort();
   assert.deepEqual(enabledPostPaths, [
+    '/attachment/upload',
     '/client/create-event-type', '/client/create-person-role', '/client/delete-event-type', '/client/delete-person-role',
     '/client/update-event-type', '/client/update-person-role',
     '/mail-template/task', '/project/project/clone', '/project/project/create', '/project/project/dashboard', '/project/project/delete', '/project/project/update',
@@ -1439,7 +1966,7 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert(OBSERVED_OPERATIONS.some((operation) => operation.path === '/tag/delete' && operation.method === 'POST' && operation.evidence === 'script' && operation.mcpEnabled && operation.responseEvidence === 'not_observed'));
   assert(OBSERVED_OPERATIONS.some((operation) => operation.path === '/task/routine/clone' && operation.method === 'GET' && !operation.mcpEnabled));
   const operations = getObservedOperations();
-  assert.equal(operations.length, 100);
+  assert.equal(operations.length, 104);
   assert.equal(new Set(operations.map((operation) => `${operation.module}.${operation.operation}|${operation.method}|${operation.path}`)).size, operations.length);
   const groupCounts = operations.reduce<Record<string, number>>((counts, operation) => {
     counts[operation.capabilityGroup] = (counts[operation.capabilityGroup] ?? 0) + 1;
@@ -1451,12 +1978,12 @@ test('discovers the authenticated visible menu without calling any observed acti
     identity_access: 22,
     planning_reference: 30,
     search: 1,
-    work_management: 38,
+    work_management: 42,
   });
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 62);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 65);
   assert(operations.every((operation) => ['mcp_output_contract_validated', 'http_200_schema_unknown', 'json_empty_shape_only', 'not_observed'].includes(operation.responseEvidence)));
-  assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 34);
-  assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 3);
+  assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 37);
+  assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 4);
   assert.equal(operations.filter((operation) => operation.responseEvidence === 'not_observed').length, 63);
   const scopeFilters = operations.filter((operation) => operation.module === 'session' && operation.operation === 'select_scope_filter');
   assert.equal(scopeFilters.length, 7);
@@ -1464,6 +1991,11 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.equal(operations.find((operation) => operation.path === '/project/project/view')?.responseEvidence, 'mcp_output_contract_validated');
   assert.equal(operations.find((operation) => operation.path === '/site/search')?.responseEvidence, 'mcp_output_contract_validated');
   assert.equal(operations.find((operation) => operation.module === 'projects' && operation.operation === 'update')?.accessEvidence, 'write_readback_verified');
+  assert.deepEqual(operations.find((operation) => operation.module === 'projects' && operation.operation === 'delete_attachment'), {
+    capabilityGroup: 'work_management', module: 'projects', operation: 'delete_attachment', method: 'POST', path: '/attachment/delete',
+    evidence: 'form', accessEvidence: 'write_http_200', responseEvidence: 'http_200_schema_unknown', mcpEnabled: false,
+    queryParameters: ['id'], bodyFields: ['key'],
+  });
   assert.equal(operations.find((operation) => operation.path === '/project/project/create')?.responseEvidence, 'mcp_output_contract_validated');
   const planning = await new CongresClient(mock.fetcher, env).accessibleCapabilities(undefined, 'planning_reference');
   assert.equal(planning.observedOperations.length, 30);

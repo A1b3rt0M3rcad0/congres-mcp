@@ -3,9 +3,13 @@ import { parse, parseFragment, serialize, type DefaultTreeAdapterTypes } from 'p
 const ORIGIN = 'https://imbituba.congres.com.br';
 const MAX_RESPONSE_BYTES = 1_500_000;
 const MAX_MODEL_DASHBOARD_RESPONSE_BYTES = 4_000_000;
+const MAX_PROJECT_DESCRIPTION_CHARS = 30_000;
+const MAX_PROJECT_FILE_TRANSFER_BYTES = 2_500_000;
 const MAX_VISIBLE_MENU_ROUTES = 200;
 const REQUEST_TIMEOUT_MS = 8_000;
 const OPERATION_TIMEOUT_MS = 24_000;
+const BANCO_PROJETOS_SECTOR = 'Banco de Projetos';
+const BANCO_PROJETOS_MANAGER = 'Hecson Rodovalho Faria';
 
 export const TASK_STATUSES = [
   'not_started', 'in_progress', 'pending', 'ready_for_acceptance', 'accepted', 'archived', 'discontinued',
@@ -82,10 +86,15 @@ export type OwnProfileUpdateInput = {
   confirm: true;
 };
 export type OwnProfileUpdateResult = { updatedFields: Array<keyof Omit<OwnProfileUpdateInput, 'confirm'>>; verified: true };
-export type Project = { id: string; name: string; year: number | null; status: ProjectStatus | null; priority: ProjectPriority | null };
-export type ProjectDetails = { id: string; name: string; description: string | null };
+export type Project = { id: string; name: string; year: number | null; status: ProjectStatus | null; priority: ProjectPriority | null; sector: string | null };
+export type ProjectDetails = { id: string; name: string; description: string | null; descriptionHtml: string | null; sector: string | null; managerName: string | null };
 export type ProjectUpdateInput = {
-  projectName: string;
+  projectId?: string;
+  projectName?: string;
+  newName?: string;
+  manager?: string;
+  scope?: string;
+  descriptionHtml?: string;
   status?: ProjectStatus;
   extensionMeters?: number;
   pistaMeters?: number;
@@ -95,6 +104,7 @@ export type ProjectUpdateInput = {
   designer?: string;
 };
 export type ProjectUpdateResult = {
+  projectId: string;
   projectName: string;
   status: ProjectStatus | null;
   verified: true;
@@ -107,6 +117,41 @@ export type ProjectTagGroup = {
   selected: string[];
 };
 export type ProjectTagFields = { projectName: string; groups: ProjectTagGroup[] };
+export type ProjectFile = { id: string; displayName: string; sizeBytes: number | null; previewType: string | null };
+export type ProjectFiles = {
+  projectId: string;
+  projectName: string;
+  files: ProjectFile[];
+  acceptedExtensions: string[];
+  maxFileSizeKB: number;
+  maxFileCount: number;
+  mcpTransferLimitBytes: number;
+};
+export type ProjectFileUploadInput = {
+  projectId: string;
+  fileName: string;
+  contentBase64: string;
+  mimeType?: string;
+  confirm: true;
+};
+export type ProjectFileUploadResult = {
+  projectId: string;
+  projectName: string;
+  fileId: string;
+  fileName: string;
+  displayName: string;
+  sizeBytes: number;
+  uploaded: true;
+  verified: true;
+};
+export type ProjectFileDownload = {
+  projectId: string;
+  fileId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  bytes: Uint8Array;
+};
 export type TagCatalogModule = 'project' | 'project_task';
 export type TagCatalogGroup = {
   name: string;
@@ -143,7 +188,7 @@ export type WorkViewResult = {
   page: number;
   count: number;
   hasMore: boolean;
-  items: Array<{ title: string; status: TaskStatus | ProjectStatus | null; priority: ProjectPriority | null }>;
+  items: Array<{ title: string; status: TaskStatus | ProjectStatus | null; priority: ProjectPriority | null; sector?: string | null }>;
 };
 export type PageStructureKind = 'calendars' | 'panels' | 'user_calendar' | 'user_directory' | 'user_performance' | 'routine_view' | 'model_performance';
 export type PageStructure = {
@@ -213,7 +258,8 @@ export type ProjectCreateFields = {
 };
 export type ProjectCreateInput = {
   projectName: string;
-  description: string;
+  description?: string;
+  descriptionHtml?: string;
   startDate: string;
   manager: string;
   scope: string;
@@ -253,7 +299,7 @@ export type ObservedOperation = {
   path: string;
   evidence: 'menu' | 'form' | 'action' | 'script';
   mcpEnabled: boolean;
-  accessEvidence?: 'read_http_200' | 'route_http_200' | 'route_visible_uninspected' | 'form_visible' | 'control_visible' | 'script_reference' | 'write_readback_verified';
+  accessEvidence?: 'read_http_200' | 'route_http_200' | 'route_visible_uninspected' | 'form_visible' | 'control_visible' | 'script_reference' | 'write_http_200' | 'write_readback_verified';
   responseEvidence?: ResponseEvidence;
   queryParameters?: string[];
   bodyFields?: string[];
@@ -336,6 +382,10 @@ export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'projects', operation: 'list_data', method: 'unknown', path: '/project/project/list', evidence: 'action', mcpEnabled: false },
   { module: 'projects', operation: 'open_detail', method: 'GET', path: '/project/project/view', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id'] },
   { module: 'projects', operation: 'open_update_form', method: 'GET', path: '/project/project/update', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id'] },
+  { module: 'projects', operation: 'list_attachments', method: 'GET', path: '/project/project/update', evidence: 'form', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id'], responseEvidence: 'mcp_output_contract_validated' },
+  { module: 'projects', operation: 'download_attachment', method: 'GET', path: '/attachment/view', evidence: 'form', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id', 'sh'], responseEvidence: 'mcp_output_contract_validated' },
+  { module: 'projects', operation: 'upload_attachment', method: 'POST', path: '/attachment/upload', evidence: 'form', mcpEnabled: true, accessEvidence: 'write_readback_verified', responseEvidence: 'mcp_output_contract_validated' },
+  { module: 'projects', operation: 'delete_attachment', method: 'POST', path: '/attachment/delete', evidence: 'form', mcpEnabled: false, accessEvidence: 'write_http_200', queryParameters: ['id'], bodyFields: ['key'], responseEvidence: 'http_200_schema_unknown' },
   { module: 'tasks', operation: 'list_data', method: 'unknown', path: '/task/task/list', evidence: 'action', mcpEnabled: false },
   { module: 'tasks', operation: 'open_detail', method: 'GET', path: '/task/task/view', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id'] },
   { module: 'users', operation: 'open_detail', method: 'GET', path: '/user/view', evidence: 'action', mcpEnabled: false },
@@ -430,6 +480,8 @@ const OBSERVED_REQUEST_FIELDS: Record<string, { queryParameters?: string[]; body
   'projects.delete_step': { queryParameters: ['id'] },
   'projects.reorder_steps': { queryParameters: ['id'], bodyFields: ['order'] },
   'projects.delete_item': { queryParameters: ['id'] },
+  'projects.download_attachment': { queryParameters: ['id', 'sh'] },
+  'projects.upload_attachment': { bodyFields: ['Attachment[target_id]', 'Attachment[module]', 'Attachment[tmp]', 'Attachment[files][]'] },
   'search.site_search': { queryParameters: ['search'] },
   'tags.create': { queryParameters: ['group_id'], bodyFields: ['name'] },
   'tags.create_group': { queryParameters: ['module', 'scope'] },
@@ -664,13 +716,67 @@ function rowQueryId(row: HtmlNode, path: string): string | null {
 }
 
 function cleanProjectName(value: string, id: string): string {
-  const listMetadata = new RegExp(`\\s*\\|\\s*#${id}\\s*\\|\\s*\\d{2}/\\d{2}/\\d{4}\\s+-\\s+\\d{2}/\\d{2}/\\d{4}\\s*$`);
-  const detailMetadata = new RegExp(`\\s*\\(#${id}\\)\\s*$`);
+  const displayedId = `0*${canonicalProjectId(id)}`;
+  const listMetadata = new RegExp(`\\s*\\|\\s*#${displayedId}\\s*\\|\\s*\\d{2}/\\d{2}/\\d{4}\\s+-\\s+\\d{2}/\\d{2}/\\d{4}\\s*$`);
+  const detailMetadata = new RegExp(`\\s*\\(#${displayedId}\\)\\s*$`);
   return bounded(value.replace(listMetadata, '').replace(detailMetadata, '').replace(/\s+-\s+\(\d{1,3}%\)\s*$/, ''), 300);
+}
+
+function canonicalProjectId(id: string): string {
+  return id.replace(/^0+/, '') || '0';
+}
+
+function sameProjectId(left: string, right: string): boolean {
+  return canonicalProjectId(left) === canonicalProjectId(right);
 }
 
 function projectName(link: HtmlNode, id: string): string {
   return cleanProjectName(text(link), id);
+}
+
+function projectSectorFromLinks(root: HtmlNode): string | null {
+  const sectors = new Map<string, string>();
+  const links = walk(root).filter((node) => node.tagName === 'a');
+  for (const link of links) {
+    const href = attr(link, 'href');
+    if (!href) continue;
+    try {
+      const url = new URL(href, ORIGIN);
+      if (url.origin !== ORIGIN || url.protocol !== 'https:' || url.pathname !== '/project/project/index') continue;
+      const scopeIds = [
+        ...url.searchParams.getAll('ProjectSearch[scope_id]'),
+        ...url.searchParams.getAll('ProjectSearch[scope_id][]'),
+      ];
+      if (scopeIds.length !== 1 || !/^\d{1,12}$/.test(scopeIds[0])) continue;
+      const label = bounded(text(link), 160);
+      if (label) sectors.set(`${scopeIds[0]}\u0000${normalizedLabel(label)}`, label);
+    } catch { /* Ignore malformed or external links in upstream HTML. */ }
+  }
+  return sectors.size === 1 ? [...sectors.values()][0] : null;
+}
+
+function projectFilterOptionIdFromSearchForm(html: string, fieldName: string, label: string, filter: string): string {
+  const root = parse(html) as unknown as HtmlNode;
+  const selects = walk(root).filter((node) => node.tagName === 'select' && attr(node, 'name') === fieldName);
+  if (selects.length !== 1) throw new CongresError(`The observed project ${filter} filter changed; no filtered search was sent.`, 'contract');
+  const options = projectSelectOptions(selects[0]).filter((option) => /^\d{1,12}$/.test(option.id));
+  if (!options.length || options.length > 500) throw new CongresError(`Project ${filter} choices are unavailable; no filtered search was sent.`, 'contract');
+  const matches = new Map<string, string>();
+  for (const option of options) {
+    if (normalizedLabel(option.label) === normalizedLabel(label)) matches.set(option.id, option.label);
+  }
+  if (matches.size !== 1) throw new CongresError(matches.size
+    ? `The requested project ${filter} label is ambiguous; no filtered search was sent.`
+    : `The requested project ${filter} is not available to this Congres account.`, 'contract');
+  return [...matches.keys()][0];
+}
+
+function projectSectorIdFromSearchForm(html: string, sector: string): string {
+  return projectFilterOptionIdFromSearchForm(html, 'ProjectSearch[scope_id][]', sector, 'sector');
+}
+
+function projectManagerIdFromSearchForm(html: string, manager: string): string {
+  return projectFilterOptionIdFromSearchForm(html, 'ProjectSearch[user_id][]', manager, 'manager');
 }
 
 function hasNextPage(root: HtmlNode, path: string, page: number): boolean {
@@ -1033,6 +1139,7 @@ function projectPage(html: string, page: number, statusFilter?: ProjectStatus, l
       year: yearCell ? Number(yearCell) : null,
       status: (rowStatus(row, PROJECT_STATUS_LABELS) as ProjectStatus | null) ?? statusFilter ?? null,
       priority: priority as ProjectPriority | null,
+      sector: projectSectorFromLinks(row),
     });
   }
   const pageItems = items.slice(0, limit);
@@ -1047,11 +1154,29 @@ function projectDetails(html: string, id: string): ProjectDetails {
     const classes = (attr(node, 'class') ?? '').split(/\s+/);
     return node.tagName === 'h2' && classes.includes('mb-0') && classes.includes('text-justify');
   });
-  const name = title ? cleanProjectName(text(title), id) : '';
+  const titleText = title ? text(title) : '';
+  const displayedId = titleText.match(/\(#(\d{1,12})\)\s*$/)?.[1];
+  if (!displayedId || !sameProjectId(displayedId, id)) throw new CongresError('The observed project detail page returned a different or missing id.', 'contract');
+  const name = cleanProjectName(titleText, displayedId);
   if (!name) throw new CongresError('The observed project detail page no longer contains its validated title field.', 'contract');
   const body = walk(main).find((node) => node.tagName === 'div' &&
     ['col-12', 'mb-3', 'text-justify'].every((token) => (attr(node, 'class') ?? '').split(/\s+/).includes(token)));
-  return { id, name, description: body ? bounded(text(body), 12_000) || null : null };
+  const breadcrumb = walk(main).find((node) => node.tagName === 'ul' && (attr(node, 'class') ?? '').split(/\s+/).includes('breadcrumb'));
+  const descriptionMarkup = body ? serialize(body as unknown as DefaultTreeAdapterTypes.ParentNode) : '';
+  return {
+    id,
+    name,
+    description: body ? bounded(text(body), 12_000) || null : null,
+    descriptionHtml: body ? sanitizeProjectDescriptionHtml(descriptionMarkup) || null : null,
+    sector: breadcrumb ? projectSectorFromLinks(breadcrumb) : null,
+    managerName: null,
+  };
+}
+
+function requireProjectId(value: string): string {
+  const id = value?.trim();
+  if (!/^\d{1,12}$/.test(id)) throw new CongresError('Project id must be a numeric id returned by an authorized Congres list.', 'contract');
+  return id;
 }
 
 function normalizedLabel(value: string): string {
@@ -1075,6 +1200,176 @@ function projectDescriptionWithStatus(description: string, status: ProjectStatus
     return description;
   }
   return `${description}\nStatus: ${expectedStatus}`;
+}
+
+const PROJECT_DESCRIPTION_TAGS = new Set([
+  'p', 'br', 'hr', 'div', 'section', 'article', 'header', 'footer', 'main', 'aside',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'u', 's', 'del',
+  'sub', 'sup', 'span', 'mark', 'small', 'blockquote', 'pre', 'code', 'ul', 'ol', 'li',
+  'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th',
+]);
+const PROJECT_DESCRIPTION_DROP_TAGS = new Set([
+  'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'noscript',
+  'form', 'input', 'button', 'select', 'textarea', 'video', 'audio', 'source', 'img', 'picture',
+]);
+const PROJECT_DESCRIPTION_BLOCK_TAGS = new Set([
+  'p', 'hr', 'div', 'section', 'article', 'header', 'footer', 'main', 'aside',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'ul', 'ol', 'li', 'table', 'tr',
+]);
+
+function safeProjectColor(value: string): boolean {
+  return /^(?:#[\da-f]{3,4}|#[\da-f]{6}|#[\da-f]{8}|[a-z]{1,32}|(?:rgb|rgba|hsl|hsla)\(\s*[\d.%\s,+/-]+\s*\))$/i.test(value);
+}
+
+function safeProjectLength(value: string, max = 1000): boolean {
+  if (value === '0') return true;
+  const match = value.match(/^(\d{1,4}(?:\.\d{1,3})?)(px|pt|pc|em|rem|%|vh|vw|ch|ex)$/i);
+  return Boolean(match && Number(match[1]) > 0 && Number(match[1]) <= max);
+}
+
+function safeProjectCssValue(property: string, value: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  const lengths = normalized.split(/\s+/);
+  switch (property) {
+    case 'color':
+    case 'background-color':
+    case 'border-color':
+      return safeProjectColor(normalized);
+    case 'font-weight':
+      return /^(?:normal|bold|bolder|lighter|[1-9]00)$/.test(normalized);
+    case 'font-style':
+      return /^(?:normal|italic|oblique)$/.test(normalized);
+    case 'font-family':
+      return value.length <= 120 && /^[a-z\d _,'"-]+$/i.test(value.trim());
+    case 'font-size':
+      return /^(?:xx-small|x-small|small|medium|large|x-large|xx-large|smaller|larger)$/.test(normalized)
+        || safeProjectLength(normalized, 256);
+    case 'line-height':
+      return normalized === 'normal' || /^(?:\d+(?:\.\d+)?)$/.test(normalized) && Number(normalized) >= 0.5 && Number(normalized) <= 5
+        || safeProjectLength(normalized, 256);
+    case 'text-align':
+      return /^(?:left|right|center|justify|start|end)$/.test(normalized);
+    case 'text-decoration':
+      return /^(?:(?:none|underline|overline|line-through)(?:\s+(?:none|underline|overline|line-through))*)$/.test(normalized);
+    case 'list-style-type':
+      return /^(?:none|disc|circle|square|decimal|decimal-leading-zero|lower-roman|upper-roman|lower-alpha|upper-alpha|lower-greek)$/.test(normalized);
+    case 'list-style-position':
+      return /^(?:inside|outside)$/.test(normalized);
+    case 'vertical-align':
+      return /^(?:baseline|sub|super|top|text-top|middle|bottom|text-bottom)$/.test(normalized) || safeProjectLength(normalized, 256);
+    case 'white-space':
+      return /^(?:normal|nowrap|pre|pre-wrap|pre-line|break-spaces)$/.test(normalized);
+    case 'margin':
+      return lengths.length <= 4 && lengths.every((part) => part === 'auto' || safeProjectLength(part));
+    case 'padding':
+      return lengths.length <= 4 && lengths.every((part) => safeProjectLength(part));
+    case 'margin-top':
+    case 'margin-right':
+    case 'margin-bottom':
+    case 'margin-left':
+      return normalized === 'auto' || safeProjectLength(normalized);
+    case 'padding-top':
+    case 'padding-right':
+    case 'padding-bottom':
+    case 'padding-left':
+    case 'text-indent':
+    case 'letter-spacing':
+    case 'word-spacing':
+    case 'width':
+    case 'height':
+      return property === 'width' && normalized === 'auto' || safeProjectLength(normalized);
+    case 'border-width':
+      return safeProjectLength(normalized, 20);
+    case 'border-style':
+      return /^(?:none|solid|dashed|dotted|double)$/.test(normalized);
+    default:
+      return false;
+  }
+}
+
+function safeProjectStyle(value: string): string {
+  if (value.length > 2_000) return '';
+  const styles = new Map<string, string>();
+  for (const declaration of value.split(';')) {
+    const colon = declaration.indexOf(':');
+    if (colon <= 0) continue;
+    const property = declaration.slice(0, colon).trim().toLowerCase();
+    const styleValue = declaration.slice(colon + 1).trim().replace(/\s+/g, ' ');
+    if (styleValue && safeProjectCssValue(property, styleValue)) styles.set(property, styleValue);
+  }
+  return [...styles.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([property, styleValue]) => `${property}: ${styleValue}`).join('; ');
+}
+
+function sanitizeProjectDescriptionHtml(value: string): string {
+  if (value.length > MAX_PROJECT_DESCRIPTION_CHARS) throw new CongresError('Project description HTML exceeds the 30,000-character limit.', 'contract');
+  const root = parseFragment(value) as unknown as HtmlNode;
+  const sanitize = (node: HtmlNode): HtmlNode[] => {
+    if (node.nodeName === '#text') {
+      node.value = (node.value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '');
+      return [node];
+    }
+    if (!node.tagName || PROJECT_DESCRIPTION_DROP_TAGS.has(node.tagName)) return [];
+    const safeChildren = children(node).flatMap(sanitize);
+    if (!PROJECT_DESCRIPTION_TAGS.has(node.tagName)) return safeChildren;
+    const original = node.attrs ?? [];
+    const style = safeProjectStyle(original.find((item) => item.name === 'style')?.value ?? '');
+    const safeAttrs: NonNullable<HtmlNode['attrs']> = [];
+    if (style) safeAttrs.push({ name: 'style', value: style });
+    for (const name of ['start', 'value', 'colspan', 'rowspan'] as const) {
+      const raw = original.find((item) => item.name === name)?.value;
+      if (raw && /^(?:[1-9]\d{0,3}|0)$/.test(raw) && (name === 'start' && node.tagName === 'ol'
+        || name === 'value' && node.tagName === 'li' || ['colspan', 'rowspan'].includes(name) && ['td', 'th'].includes(node.tagName))) {
+        safeAttrs.push({ name, value: raw });
+      }
+    }
+    node.attrs = safeAttrs.sort((left, right) => left.name.localeCompare(right.name));
+    node.childNodes = safeChildren;
+    return [node];
+  };
+  root.childNodes = children(root).flatMap(sanitize);
+  return serialize(root as unknown as DefaultTreeAdapterTypes.ParentNode);
+}
+
+function canonicalProjectBody(value: string): string {
+  return serialize(parseFragment(value) as unknown as DefaultTreeAdapterTypes.ParentNode);
+}
+
+function projectDescriptionLines(html: string): string[] {
+  const root = parseFragment(html) as unknown as HtmlNode;
+  let output = '';
+  const visit = (node: HtmlNode) => {
+    if (node.nodeName === '#text') {
+      output += node.value ?? '';
+      return;
+    }
+    const block = PROJECT_DESCRIPTION_BLOCK_TAGS.has(node.tagName ?? '');
+    if (block || node.tagName === 'br') output += '\n';
+    for (const child of children(node)) visit(child);
+    if (block) output += '\n';
+  };
+  for (const child of children(root)) visit(child);
+  return output.split(/\r?\n/).map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
+}
+
+function projectDescriptionText(html: string): string {
+  return text(parseFragment(html) as unknown as HtmlNode);
+}
+
+function projectDescriptionHtmlWithStatus(value: string, status: ProjectStatus): string {
+  let description = sanitizeProjectDescriptionHtml(value);
+  if (!projectDescriptionLines(description).some(Boolean)) throw new CongresError('Project description HTML must contain visible text.', 'contract');
+  const statusLines = projectDescriptionLines(description).filter((line) => /^Status\s*:/i.test(line));
+  const expectedStatus = projectStatusLabel(status);
+  if (statusLines.length > 1) throw new CongresError('Project description can contain only one Status line.', 'contract');
+  if (statusLines.length === 1) {
+    const currentStatus = statusLines[0].replace(/^Status\s*:\s*/i, '').replace(/\s+-\s+Prazo de entrega:.*$/i, '').trim();
+    if (normalizedLabel(currentStatus) !== normalizedLabel(expectedStatus)) {
+      throw new CongresError('Project description Status line must match the selected project status.', 'contract');
+    }
+  } else {
+    description += `<p>Status: ${expectedStatus}</p>`;
+  }
+  return description;
 }
 
 function rawText(node: HtmlNode): string {
@@ -1602,6 +1897,15 @@ function projectSelectOptions(select: HtmlNode): ProjectSelectOption[] {
     .filter((option) => option.id && option.label);
 }
 
+function selectedProjectOption(select: HtmlNode, field: string): ProjectSelectOption {
+  const option = selectedOption(select);
+  const selected = { id: optionValue(option).trim(), label: bounded(text(option), 160) };
+  if (!/^\d{1,12}$/.test(selected.id) || !selected.label) {
+    throw new CongresError(`The selected project ${field} is missing or outside the observed form contract.`, 'contract');
+  }
+  return selected;
+}
+
 function selectForForm(form: HtmlNode, name: string): HtmlNode {
   const matches = walk(form).filter((node) => node.tagName === 'select' && attr(node, 'name') === name);
   if (matches.length !== 1) throw new CongresError('A required project form selection changed; no write was sent.', 'contract');
@@ -1791,7 +2095,15 @@ function setProjectTagAssignments(fields: URLSearchParams, assignments: Array<{ 
   }
 }
 
-function parseProjectUpdateForm(html: string, id: string, expectedName: string): { fields: URLSearchParams; status: ProjectStatus; statusSelect: HtmlNode; tagGroups: ParsedProjectTagGroup[] } {
+function parseProjectUpdateForm(html: string, id: string, expectedName: string): {
+  fields: URLSearchParams;
+  status: ProjectStatus;
+  statusSelect: HtmlNode;
+  manager: ProjectSelectOption;
+  managerSelect: HtmlNode;
+  scope: ProjectSelectOption;
+  tagGroups: ParsedProjectTagGroup[];
+} {
   const root = parse(html) as unknown as HtmlNode;
   const forms = walk(root).filter((node) => node.tagName === 'form' && /project\/project\/update/.test(attr(node, 'action') ?? ''));
   if (forms.length !== 1) throw new CongresError('The observed project update form changed; no update was sent.', 'contract');
@@ -1812,6 +2124,28 @@ function parseProjectUpdateForm(html: string, id: string, expectedName: string):
   const selected = selectedOption(statusSelect);
   const currentStatus = statusFromText(text(selected), PROJECT_STATUS_LABELS) as ProjectStatus | null;
   if (!currentStatus) throw new CongresError('The selected project status changed outside the observed form contract; no update was sent.', 'contract');
+  const managerSelect = selectForForm(form, 'Project[user_id]');
+  const managerOptions = projectSelectOptions(managerSelect);
+  if (attr(managerSelect, 'multiple') !== undefined || !managerOptions.length || managerOptions.length > 500
+    || managerOptions.some((option) => !/^\d{1,12}$/.test(option.id))) {
+    throw new CongresError('Project manager choices are unavailable or changed; no update was sent.', 'contract');
+  }
+  const manager = selectedProjectOption(managerSelect, 'manager');
+  const scopeSelect = selectForForm(form, 'Project[scope_id]');
+  const scopeOptions = projectSelectOptions(scopeSelect);
+  const scope = selectedProjectOption(scopeSelect, 'sector');
+  const scopeValues = fields.getAll('Project[scope_id]');
+  if (!scopeOptions.length || scopeOptions.length > 500
+    || scopeOptions.some((option) => !/^\d{1,12}$/.test(option.id))
+    || new Set(scopeOptions.map((option) => normalizedLabel(option.label))).size !== scopeOptions.length
+    || !scopeOptions.some((option) => option.id === scope.id)
+    || scopeValues.length !== 1 || scopeValues[0] !== scope.id) {
+    throw new CongresError('Project scope choices or their selected form value are unavailable or ambiguous; no update was sent.', 'contract');
+  }
+  const managerValues = fields.getAll('Project[user_id]');
+  if (managerValues.length !== 1 || managerValues[0] !== manager.id) {
+    throw new CongresError('The selected project manager does not match the submitted form field; no update was sent.', 'contract');
+  }
   const tagGroups = parseProjectTagGroups(form);
   for (const group of tagGroups) {
     const baseName = `TagGroup[${group.id}][inputTags]`;
@@ -1828,7 +2162,173 @@ function parseProjectUpdateForm(html: string, id: string, expectedName: string):
   if ([...fields.keys()].some((name) => !allowed.has(name) && !/^TagGroup\[\d{1,12}\]\[inputTags\](?:\[\])?$/.test(name))) {
     throw new CongresError('The project update form contains an unreviewed field; no update was sent.', 'contract');
   }
-  return { fields, status: currentStatus, statusSelect, tagGroups };
+  return { fields, status: currentStatus, statusSelect, manager, managerSelect, scope, tagGroups };
+}
+
+function parseProjectAttachmentWidget(html: string, projectId: string): {
+  files: ProjectFile[];
+  downloadUrls: Map<string, URL>;
+  uploadUrl: URL;
+  uploadFieldName: string;
+  acceptedExtensions: string[];
+  maxFileSizeKB: number;
+  maxFileCount: number;
+} {
+  const root = parse(html) as unknown as HtmlNode;
+  const forms = walk(root).filter((node) => node.tagName === 'form' && /project\/project\/update/.test(attr(node, 'action') ?? ''));
+  if (forms.length !== 1) throw new CongresError('The observed project file form changed; file operations are unavailable.', 'contract');
+  const form = forms[0];
+  const action = new URL(attr(form, 'action') ?? '', ORIGIN);
+  if (action.origin !== ORIGIN || action.pathname !== '/project/project/update' || action.searchParams.get('id') !== projectId
+    || (attr(form, 'method') ?? 'get').toLowerCase() !== 'post') {
+    throw new CongresError('The project file form no longer matches the requested project.', 'contract');
+  }
+  const fileInputs = walk(form).filter((node) => node.tagName === 'input' && attr(node, 'type') === 'file'
+    && attr(node, 'name') === 'Attachment[files][]');
+  if (fileInputs.length !== 1 || attr(fileInputs[0], 'multiple') === undefined) {
+    throw new CongresError('The project file picker changed; file operations are unavailable.', 'contract');
+  }
+  const variable = attr(fileInputs[0], 'data-krajee-fileinput');
+  if (!variable || !/^[A-Za-z_$][A-Za-z0-9_$]{0,100}$/.test(variable)) {
+    throw new CongresError('The project file widget configuration changed; file operations are unavailable.', 'contract');
+  }
+  const escapedVariable = variable.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const configPattern = new RegExp(`(?:window\\.)?${escapedVariable}\\s*=\\s*(\\{[\\s\\S]*?\\});`);
+  const inlineScripts = walk(root).filter((node) => node.tagName === 'script' && attr(node, 'src') === undefined)
+    .map((node) => children(node).map((child) => child.value ?? '').join(''));
+  let config: Record<string, unknown> | undefined;
+  for (const script of inlineScripts) {
+    const match = script.match(configPattern);
+    if (!match) continue;
+    try {
+      const value = JSON.parse(match[1]);
+      if (value && typeof value === 'object' && !Array.isArray(value)) config = value as Record<string, unknown>;
+    } catch { /* Continue only if another exact widget assignment exists. */ }
+    if (config) break;
+  }
+  if (!config) throw new CongresError('The project file widget configuration is not valid JSON; file operations are unavailable.', 'contract');
+
+  const uploadUrl = typeof config.uploadUrl === 'string' ? new URL(config.uploadUrl, ORIGIN) : null;
+  const extra = config.uploadExtraData;
+  const extensions = config.allowedFileExtensions;
+  const maxFileSizeKB = config.maxFileSize;
+  const maxFileCount = config.maxFileCount;
+  if (!uploadUrl || uploadUrl.origin !== ORIGIN || uploadUrl.protocol !== 'https:' || uploadUrl.pathname !== '/attachment/upload'
+    || uploadUrl.search || config.uploadAsync !== false || !Array.isArray(extensions) || extensions.length < 1 || extensions.length > 100
+    || extensions.some((value) => typeof value !== 'string' || !/^[a-z0-9]{1,12}$/.test(value))
+    || new Set(extensions).size !== extensions.length || !Number.isSafeInteger(maxFileSizeKB) || (maxFileSizeKB as number) < 1 || (maxFileSizeKB as number) > 102400
+    || !Number.isSafeInteger(maxFileCount) || (maxFileCount as number) < 1 || (maxFileCount as number) > 100
+    || !extra || typeof extra !== 'object' || Array.isArray(extra)
+    || String((extra as Record<string, unknown>)['Attachment[target_id]']) !== projectId
+    || (extra as Record<string, unknown>)['Attachment[module]'] !== 'project'
+    || (extra as Record<string, unknown>)['Attachment[tmp]'] !== false) {
+    throw new CongresError('The project file upload contract changed; file operations are unavailable.', 'contract');
+  }
+
+  const previews = config.initialPreview;
+  const previewConfigs = config.initialPreviewConfig;
+  if (!Array.isArray(previews) || !Array.isArray(previewConfigs) || previews.length !== previewConfigs.length || previews.length > (maxFileCount as number)) {
+    throw new CongresError('The project file listing changed; no file metadata was returned.', 'contract');
+  }
+  const files: ProjectFile[] = [];
+  const downloadUrls = new Map<string, URL>();
+  for (const item of previewConfigs) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new CongresError('A project file entry has an unexpected shape.', 'contract');
+    const entry = item as Record<string, unknown>;
+    const rawDownloadUrl = entry.downloadUrl;
+    if (typeof rawDownloadUrl !== 'string') throw new CongresError('A project file has no validated download link.', 'contract');
+    let downloadUrl: URL;
+    try { downloadUrl = new URL(rawDownloadUrl, ORIGIN); }
+    catch { throw new CongresError('A project file download link is malformed.', 'contract'); }
+    const fileId = downloadUrl.searchParams.get('id');
+    const signature = downloadUrl.searchParams.get('sh');
+    if (downloadUrl.origin !== ORIGIN || downloadUrl.protocol !== 'https:' || downloadUrl.pathname !== '/attachment/view'
+      || !fileId || !/^\d{1,12}$/.test(fileId) || !downloadUrl.searchParams.has('sh') || signature === null || signature.length > 256 || downloadUrl.searchParams.size !== 2
+      || downloadUrls.has(fileId)) {
+      throw new CongresError('A project file download link does not match the observed Congres route.', 'contract');
+    }
+    const caption = entry.caption;
+    if (typeof caption !== 'string' || caption.length > 300) throw new CongresError('A project file name exceeds the supported format.', 'contract');
+    const displayName = bounded(text(parseFragment(caption) as unknown as HtmlNode).replace(/[\u0000-\u001f\u007f]/g, '').trim(), 200);
+    const sizeBytes = entry.size === undefined || entry.size === null ? null : entry.size;
+    if (!displayName || sizeBytes !== null && (!Number.isSafeInteger(sizeBytes) || (sizeBytes as number) < 0)) {
+      throw new CongresError('A project file entry contains invalid metadata.', 'contract');
+    }
+    const previewType = entry.type === undefined || entry.type === null ? null
+      : typeof entry.type === 'string' && /^[a-z0-9._+-]{1,40}$/i.test(entry.type) ? entry.type : null;
+    if (entry.type !== undefined && entry.type !== null && previewType === null) {
+      throw new CongresError('A project file preview type is malformed.', 'contract');
+    }
+    files.push({ id: fileId, displayName, sizeBytes: sizeBytes as number | null, previewType });
+    downloadUrls.set(fileId, downloadUrl);
+  }
+  const uploadFieldName = typeof config.uploadFileAttr === 'string' ? config.uploadFileAttr : attr(fileInputs[0], 'name');
+  if (!uploadFieldName || uploadFieldName.length > 100 || /[\u0000-\u001f\u007f]/.test(uploadFieldName)) {
+    throw new CongresError('The project file field name changed; file operations are unavailable.', 'contract');
+  }
+  return { files, downloadUrls, uploadUrl, uploadFieldName, acceptedExtensions: extensions as string[], maxFileSizeKB: maxFileSizeKB as number, maxFileCount: maxFileCount as number };
+}
+
+function attachmentFileName(contentDisposition: string | null, fallback: string): string {
+  const encoded = contentDisposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  const plain = contentDisposition?.match(/filename\s*=\s*"?([^";]+)"?/i)?.[1];
+  let candidate = plain ?? fallback;
+  if (encoded) {
+    try { candidate = decodeURIComponent(encoded); }
+    catch { candidate = fallback; }
+  }
+  candidate = candidate.split(/[\\/]/).at(-1) ?? '';
+  candidate = candidate.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  if (!candidate || candidate.length > 200 || candidate === '.' || candidate === '..') return fallback;
+  return candidate;
+}
+
+function attachmentDisplayName(fileName: string): string {
+  const separator = fileName.lastIndexOf('.');
+  const extension = fileName.slice(separator + 1);
+  return `${fileName.slice(0, separator)} ${extension.toUpperCase()}`;
+}
+
+function attachmentNameMatches(file: ProjectFile, fileName: string): boolean {
+  const displayName = normalizedLabel(file.displayName);
+  return displayName === normalizedLabel(fileName) || displayName === normalizedLabel(attachmentDisplayName(fileName));
+}
+
+function decodeProjectFileInput(input: ProjectFileUploadInput): { fileName: string; bytes: Uint8Array; mimeType: string } {
+  if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before uploading a project file.', 'contract');
+  const fileName = input.fileName?.trim();
+  if (!fileName || fileName.length > 200 || /[\\/\u0000-\u001f\u007f]/.test(fileName) || fileName === '.' || fileName === '..') {
+    throw new CongresError('Provide one plain filename without a path (maximum 200 characters).', 'contract');
+  }
+  const extension = fileName.split('.').at(-1)?.toLowerCase();
+  if (!extension || extension === fileName.toLowerCase()) throw new CongresError('The filename must have an extension accepted by the current Congres form.', 'contract');
+  const contentBase64 = input.contentBase64;
+  const maximumBase64Length = Math.ceil(MAX_PROJECT_FILE_TRANSFER_BYTES / 3) * 4;
+  if (typeof contentBase64 !== 'string' || contentBase64.length < 4 || contentBase64.length > maximumBase64Length
+    || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(contentBase64)) {
+    throw new CongresError('Provide canonical standard Base64 content of at most 2,500,000 bytes.', 'contract');
+  }
+  const bytes = Buffer.from(contentBase64, 'base64');
+  if (bytes.byteLength < 1 || bytes.byteLength > MAX_PROJECT_FILE_TRANSFER_BYTES || bytes.toString('base64') !== contentBase64) {
+    throw new CongresError('The decoded file is empty, malformed, or larger than the 2,500,000-byte MCP transfer limit.', 'contract');
+  }
+  const mimeType = input.mimeType?.trim() || 'application/octet-stream';
+  if (mimeType.length > 127 || !/^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i.test(mimeType)) {
+    throw new CongresError('Provide a valid MIME type, for example text/plain or application/pdf.', 'contract');
+  }
+  return { fileName, bytes, mimeType };
+}
+
+type ProjectFileWidget = ReturnType<typeof parseProjectAttachmentWidget>;
+async function readProjectFileState(request: UpstreamRequest, projectId: string): Promise<{ detail: ProjectDetails; widget: ProjectFileWidget; csrfToken: string }> {
+  const detail = await readProjectDetailsById(request, projectId, ORIGIN + '/project/project/index');
+  const updateUrl = new URL('/project/project/update', ORIGIN);
+  updateUrl.searchParams.set('id', projectId);
+  const update = await request(updateUrl, { headers: { referer: ORIGIN + '/project/project/view?id=' + encodeURIComponent(projectId) } });
+  assertAuthenticatedPage(update, '/project/project/update', 'project file metadata');
+  const form = parseProjectUpdateForm(update.html, projectId, detail.name);
+  const csrfToken = csrfMetaToken(update.html);
+  return { detail, widget: parseProjectAttachmentWidget(update.html, projectId), csrfToken };
 }
 
 function projectStatusOption(select: HtmlNode, status: ProjectStatus): HtmlNode {
@@ -1846,7 +2346,7 @@ function assertAuthenticatedPage(result: { response: Response; url: URL; html: s
   }
 }
 
-type UpstreamRequest = (url: URL, init?: RequestInit, expectedType?: 'html' | 'json', maxResponseBytes?: number) => Promise<{ response: Response; url: URL; html: string }>;
+type UpstreamRequest = (url: URL, init?: RequestInit, expectedType?: 'html' | 'json' | 'binary', maxResponseBytes?: number) => Promise<{ response: Response; url: URL; html: string; bytes?: Uint8Array }>;
 
 function projectIndexPath(projectName: string, page: number, status?: ProjectStatus): string {
   const params = new URLSearchParams({ page: String(page), 'per-page': '10', 'ProjectSearch[search]': projectName });
@@ -1872,6 +2372,15 @@ async function findUniqueProject(request: UpstreamRequest, projectName: string):
   if (matches.length > 1) throw new CongresError('More than one project has that exact title; no write was sent.', 'contract');
   if (matches.length === 0) throw new CongresError('No visible project has that exact title; no write was sent.', 'contract');
   return matches[0];
+}
+
+async function readProjectDetailsById(request: UpstreamRequest, id: string, referer: string): Promise<ProjectDetails> {
+  const url = new URL('/project/project/view', ORIGIN);
+  url.searchParams.set('id', id);
+  const result = await request(url, { headers: { referer } });
+  assertAuthenticatedPage(result, '/project/project/view', 'project detail');
+  if (result.url.searchParams.get('id') !== id) throw new CongresError('Project detail resolved to another id; no update was sent.', 'contract');
+  return projectDetails(result.html, id);
 }
 
 function parseGlobalSearch(raw: string, query: string): GlobalSearchResult {
@@ -2239,13 +2748,35 @@ export class CongresClient {
     });
   }
 
-  async searchProjects(input: { query?: string; status?: ProjectStatus; tagId?: string; page: number }, signal?: AbortSignal): Promise<SearchPage<Project>> {
-    const params = new URLSearchParams({ page: String(input.page), 'per-page': '10' });
-    if (input.query) params.set('ProjectSearch[search]', input.query);
-    if (input.status) params.append('ProjectSearch[status][]', String(PROJECT_STATUSES.indexOf(input.status)));
-    if (input.tagId) params.append('ProjectSearch[searchTags][]', input.tagId);
-    const html = await this.getList('/project/project/index?' + params.toString(), signal);
-    return projectPage(html, input.page, input.status);
+  async searchProjects(input: { query?: string; status?: ProjectStatus; tagId?: string; sector?: string; manager?: string; page: number }, signal?: AbortSignal): Promise<SearchPage<Project>> {
+    const manager = input.manager?.trim();
+    if (input.manager !== undefined && (!manager || manager.length > 160 || /[\u0000-\u001f\u007f]/.test(manager))) {
+      throw new CongresError('Provide the exact visible project manager label.', 'contract');
+    }
+    const makeParams = (scopeId?: string, managerId?: string) => {
+      const params = new URLSearchParams({ page: String(input.page), 'per-page': '10' });
+      if (input.query) params.set('ProjectSearch[search]', input.query);
+      if (input.status) params.append('ProjectSearch[status][]', String(PROJECT_STATUSES.indexOf(input.status)));
+      if (input.tagId) params.append('ProjectSearch[searchTags][]', input.tagId);
+      if (scopeId) params.append('ProjectSearch[scope_id][]', scopeId);
+      if (managerId) params.append('ProjectSearch[user_id][]', managerId);
+      return params;
+    };
+    if (!input.sector && !manager) {
+      const html = await this.getList('/project/project/index?' + makeParams().toString(), signal);
+      return projectPage(html, input.page, input.status);
+    }
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const filterUrl = new URL('/project/project/index', ORIGIN);
+      const filterPage = await request(filterUrl, { headers: { referer: filterUrl.href } });
+      assertAuthenticatedPage(filterPage, '/project/project/index', 'project filters');
+      const scopeId = input.sector ? projectSectorIdFromSearchForm(filterPage.html, input.sector) : undefined;
+      const managerId = manager ? projectManagerIdFromSearchForm(filterPage.html, manager) : undefined;
+      const searchUrl = new URL('/project/project/index?' + makeParams(scopeId, managerId).toString(), ORIGIN);
+      const result = await request(searchUrl, { headers: { referer: filterUrl.href } });
+      assertAuthenticatedPage(result, '/project/project/index', 'project search');
+      return projectPage(result.html, input.page, input.status);
+    });
   }
 
   async getWorkView(input: { view: WorkViewName; limit: number }, signal?: AbortSignal): Promise<WorkViewResult> {
@@ -2272,14 +2803,124 @@ export class CongresClient {
       page: result.page,
       count: result.count,
       hasMore: result.hasMore,
-      items: result.items.map((item) => ({ title: item.name, status: item.status, priority: item.priority })),
+      items: result.items.map((item) => ({ title: item.name, status: item.status, priority: item.priority, sector: item.sector })),
     };
   }
 
   async getProjectDetails(input: { id: string }, signal?: AbortSignal): Promise<ProjectDetails> {
-    if (!/^\d{1,12}$/.test(input.id)) throw new CongresError('Project id must be a numeric id returned by an authorized Congres list.', 'contract');
-    const html = await this.getList('/project/project/view?id=' + encodeURIComponent(input.id), signal);
-    return projectDetails(html, input.id);
+    const id = requireProjectId(input.id);
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const detail = await readProjectDetailsById(request, id, ORIGIN + '/project/project/index');
+      const formUrl = new URL('/project/project/update?id=' + encodeURIComponent(id), ORIGIN);
+      const result = await request(formUrl, { headers: { referer: ORIGIN + '/project/project/view?id=' + encodeURIComponent(id) } });
+      assertAuthenticatedPage(result, '/project/project/update', 'project manager details');
+      const form = parseProjectUpdateForm(result.html, id, detail.name);
+      return { ...detail, managerName: form.manager.label };
+    });
+  }
+
+  async getProjectFiles(input: { projectId: string }, signal?: AbortSignal): Promise<ProjectFiles> {
+    const projectId = requireProjectId(input.projectId);
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const { detail, widget } = await readProjectFileState(request, projectId);
+      return {
+        projectId,
+        projectName: detail.name,
+        files: widget.files,
+        acceptedExtensions: widget.acceptedExtensions,
+        maxFileSizeKB: widget.maxFileSizeKB,
+        maxFileCount: widget.maxFileCount,
+        mcpTransferLimitBytes: MAX_PROJECT_FILE_TRANSFER_BYTES,
+      };
+    });
+  }
+
+  async downloadProjectFile(input: { projectId: string; fileId: string }, signal?: AbortSignal): Promise<ProjectFileDownload> {
+    const projectId = requireProjectId(input.projectId);
+    const fileId = input.fileId?.trim();
+    if (!/^\d{1,12}$/.test(fileId)) throw new CongresError('File id must be returned by congres_get_project_files for the selected project.', 'contract');
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const { widget } = await readProjectFileState(request, projectId);
+      const file = widget.files.find((item) => item.id === fileId);
+      const downloadUrl = widget.downloadUrls.get(fileId);
+      if (!file || !downloadUrl) throw new CongresError('That file is not attached to this project; no download was made.', 'contract');
+      const result = await request(downloadUrl, {
+        headers: { referer: ORIGIN + '/project/project/update?id=' + encodeURIComponent(projectId) },
+      }, 'binary', MAX_PROJECT_FILE_TRANSFER_BYTES);
+      if (result.response.status !== 200 || result.url.pathname !== '/attachment/view'
+        || result.url.searchParams.get('id') !== fileId || result.url.searchParams.get('sh') !== downloadUrl.searchParams.get('sh')
+        || !result.bytes || result.bytes.byteLength > MAX_PROJECT_FILE_TRANSFER_BYTES) {
+        throw new CongresError('The project file download did not match the validated attachment; inspect the project before retrying.', 'unavailable');
+      }
+      const receivedType = (result.response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+      const mimeType = ['image/svg+xml', 'application/xhtml+xml'].includes(receivedType) ? 'application/octet-stream' : receivedType;
+      const fileName = attachmentFileName(result.response.headers.get('content-disposition'), file.displayName || `project-${projectId}-file-${fileId}`);
+      return { projectId, fileId, fileName, mimeType, sizeBytes: result.bytes.byteLength, bytes: result.bytes };
+    });
+  }
+
+  async uploadProjectFile(input: ProjectFileUploadInput, signal?: AbortSignal): Promise<ProjectFileUploadResult> {
+    const projectId = requireProjectId(input.projectId);
+    const file = decodeProjectFileInput(input);
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const before = await readProjectFileState(request, projectId);
+      if (!before.widget.acceptedExtensions.includes(file.fileName.split('.').at(-1)!.toLowerCase())) {
+        throw new CongresError('That extension is not accepted by the current project file form; no upload was sent.', 'contract');
+      }
+      if (file.bytes.byteLength > Math.min(MAX_PROJECT_FILE_TRANSFER_BYTES, before.widget.maxFileSizeKB * 1024)) {
+        throw new CongresError('That file exceeds the current Congres per-file limit or the 2,500,000-byte MCP transfer limit; no upload was sent.', 'contract');
+      }
+      if (before.widget.files.length >= before.widget.maxFileCount) {
+        throw new CongresError('The project has reached the current attachment count limit; no upload was sent.', 'contract');
+      }
+      if (before.widget.files.some((entry) => attachmentNameMatches(entry, file.fileName))) {
+        throw new CongresError('A file with that name is already attached to this project; no upload was sent.', 'contract');
+      }
+      const formData = new FormData();
+      formData.append('Attachment[target_id]', projectId);
+      formData.append('Attachment[module]', 'project');
+      formData.append('Attachment[tmp]', 'false');
+      const uploadBuffer = new ArrayBuffer(file.bytes.byteLength);
+      new Uint8Array(uploadBuffer).set(file.bytes);
+      formData.append(before.widget.uploadFieldName, new Blob([uploadBuffer], { type: file.mimeType }), file.fileName);
+      const referer = ORIGIN + '/project/project/update?id=' + encodeURIComponent(projectId);
+      try {
+        const upload = await request(before.widget.uploadUrl, { method: 'POST', body: formData, headers: { 'x-csrf-token': before.csrfToken, referer } }, 'json');
+        if (upload.response.status !== 200 || upload.url.pathname !== '/attachment/upload') {
+          throw new CongresError('Congres did not acknowledge the project file upload; read the project before retrying.', 'unavailable');
+        }
+      } catch (error) {
+        if (signal?.aborted) throw signal.reason;
+        // An upload may complete before an unexpected response. Read back once; never resend automatically.
+      }
+
+      let after: { detail: ProjectDetails; widget: ProjectFileWidget };
+      try { after = await readProjectFileState(request, projectId); }
+      catch { throw new CongresError('The file upload result is uncertain; inspect the project files before retrying.', 'unavailable'); }
+      const previousIds = new Set(before.widget.files.map((entry) => entry.id));
+      const added = after.widget.files.filter((entry) => !previousIds.has(entry.id));
+      if (added.length !== 1) throw new CongresError('Congres did not confirm exactly one new file with that name. Inspect the project before retrying.', 'unavailable');
+      const fileId = added[0].id;
+      const downloadUrl = after.widget.downloadUrls.get(fileId);
+      if (!downloadUrl) throw new CongresError('The uploaded file has no validated read-back URL. Inspect the project before retrying.', 'unavailable');
+      const readBack = await request(downloadUrl, { headers: { referer } }, 'binary', MAX_PROJECT_FILE_TRANSFER_BYTES);
+      if (readBack.response.status !== 200 || readBack.url.pathname !== '/attachment/view'
+        || readBack.url.searchParams.get('id') !== fileId || readBack.url.searchParams.get('sh') !== downloadUrl.searchParams.get('sh')
+        || !readBack.bytes || readBack.bytes.byteLength !== file.bytes.byteLength
+        || Buffer.compare(Buffer.from(readBack.bytes), Buffer.from(file.bytes)) !== 0) {
+        throw new CongresError('The uploaded file did not match its byte-for-byte read-back. Inspect the project before retrying.', 'unavailable');
+      }
+      return {
+        projectId,
+        projectName: after.detail.name,
+        fileId,
+        fileName: file.fileName,
+        displayName: added[0].displayName,
+        sizeBytes: file.bytes.byteLength,
+        uploaded: true,
+        verified: true,
+      };
+    });
   }
 
   async getProjectTagFields(input: { projectName: string }, signal?: AbortSignal): Promise<ProjectTagFields> {
@@ -2858,14 +3499,26 @@ export class CongresClient {
     if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before creating a project.', 'contract');
     const projectName = input.projectName?.trim();
     const descriptionInput = input.description?.trim();
+    if ((input.description === undefined) === (input.descriptionHtml === undefined)) {
+      throw new CongresError('Provide exactly one project description: plain-text description or formatted descriptionHtml.', 'contract');
+    }
     if (!projectName || projectName.length < 2 || projectName.length > 200 || /[\u0000-\u001f\u007f]/.test(projectName)) {
       throw new CongresError('Provide a new project title (2–200 plain-text characters).', 'contract');
     }
-    if (!descriptionInput || descriptionInput.length > 12_000 || /[<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(descriptionInput)) {
+    if (input.descriptionHtml !== undefined && (input.descriptionHtml.length > MAX_PROJECT_DESCRIPTION_CHARS
+      || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(input.descriptionHtml))) {
+      throw new CongresError('Formatted project description must be at most 30,000 characters and contain no control characters.', 'contract');
+    }
+    if (input.description !== undefined && (!descriptionInput || descriptionInput.length > 12_000
+      || /[<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(descriptionInput))) {
       throw new CongresError('Project description must be non-empty bounded plain text, without HTML markup.', 'contract');
     }
-    const description = projectDescriptionWithStatus(descriptionInput, input.status);
-    if (description.length > 12_000) throw new CongresError('Project description plus its status line exceeds the supported size.', 'contract');
+    const description = input.descriptionHtml !== undefined
+      ? projectDescriptionHtmlWithStatus(input.descriptionHtml, input.status)
+      : projectDescriptionWithStatus(descriptionInput!, input.status);
+    if (description.length > (input.descriptionHtml !== undefined ? MAX_PROJECT_DESCRIPTION_CHARS : 12_000)) {
+      throw new CongresError('Project description exceeds the supported size after adding its status line.', 'contract');
+    }
     if (!input.manager?.trim() || input.manager.length > 160 || /[\u0000-\u001f\u007f]/.test(input.manager)
       || !input.scope?.trim() || input.scope.length > 160 || /[\u0000-\u001f\u007f]/.test(input.scope)) {
       throw new CongresError('Choose a project manager and scope from the current creation form.', 'contract');
@@ -2886,6 +3539,10 @@ export class CongresClient {
       const scopeResult = await request(scopeUrl, { headers: { referer: createUrl.href } }, 'json');
       if (scopeResult.url.searchParams.get('user_id') !== manager.id) throw new CongresError('Project scope options resolved for another manager; no project was created.', 'contract');
       const scope = optionForLabel(projectScopesFromResponse(scopeResult), input.scope, 'scope');
+      if (normalizedLabel(scope.label) === normalizedLabel(BANCO_PROJETOS_SECTOR)
+        && normalizedLabel(manager.label) !== normalizedLabel(BANCO_PROJETOS_MANAGER)) {
+        throw new CongresError(`Projects in ${BANCO_PROJETOS_SECTOR} must use ${BANCO_PROJETOS_MANAGER} as manager, regardless of project type; no project was created.`, 'contract');
+      }
       const status = projectStatusOptions(form.statusSelect).find((option) => option.status === input.status);
       const priority = projectPriorityOptions(form.prioritySelect).find((option) => option.priority === input.priority);
       if (!status || !priority) throw new CongresError('The requested project status or priority is not available in the current form.', 'contract');
@@ -2915,14 +3572,18 @@ export class CongresClient {
         const detailResult = await request(new URL('/project/project/view?id=' + encodeURIComponent(created.id), ORIGIN), { headers: { referer: createUrl.href } });
         assertAuthenticatedPage(detailResult, '/project/project/view', 'project creation read-back');
         const detail = projectDetails(detailResult.html, created.id);
-        if (normalizedLabel(detail.name) !== normalizedLabel(projectName) || normalizedLabel(detail.description ?? '') !== normalizedLabel(description)) {
+        const expectedDescriptionText = text(parseFragment(description) as unknown as HtmlNode);
+        if (normalizedLabel(detail.name) !== normalizedLabel(projectName)
+          || normalizedLabel(projectDescriptionText(detail.descriptionHtml ?? '')) !== normalizedLabel(expectedDescriptionText)) {
           throw new Error('The created title or description did not match.');
         }
         const verifyUrl = new URL('/project/project/update?id=' + encodeURIComponent(created.id), ORIGIN);
         const verifyResult = await request(verifyUrl, { headers: { referer: detailResult.url.href } });
         assertAuthenticatedPage(verifyResult, '/project/project/update', 'project creation form read-back');
         const verified = parseProjectUpdateForm(verifyResult.html, created.id, created.name);
-        if (verified.status !== input.status || verified.fields.get('Project[priority]') !== priority.id
+        if (verified.status !== input.status || verified.fields.get('Project[body]') === null
+          || canonicalProjectBody(verified.fields.get('Project[body]')!) !== canonicalProjectBody(description)
+          || verified.fields.get('Project[priority]') !== priority.id
           || verified.fields.get('Project[start]') !== startDate || verified.fields.get('Project[user_id]') !== manager.id
           || verified.fields.get('Project[scope_id]') !== scope.id) throw new Error('The created project fields did not match.');
         const assignmentsByGroup = new Map(assignments.map(({ group, selected }) => [
@@ -2944,12 +3605,37 @@ export class CongresClient {
   }
 
   async updateProject(input: ProjectUpdateInput, signal?: AbortSignal): Promise<ProjectUpdateResult> {
+    const projectId = input.projectId === undefined ? undefined : requireProjectId(input.projectId);
     const projectName = input.projectName?.trim();
-    if (!projectName || projectName.length < 2 || projectName.length > 200 || /[\u0000-\u001f\u007f]/.test(projectName)) {
+    if (input.projectName !== undefined && (!projectName || projectName.length < 2 || projectName.length > 200 || /[\u0000-\u001f\u007f]/.test(projectName))) {
       throw new CongresError('Provide the exact visible project title (2–200 characters).', 'contract');
     }
-    const changeNames = ['status', 'extensionMeters', 'pistaMeters', 'sidewalkMeters', 'pavingType', 'neighborhood', 'designer'] as const;
+    if (!projectId && !projectName) throw new CongresError('Provide a project id or an exact visible project title.', 'contract');
+    const newName = input.newName?.trim();
+    if (input.newName !== undefined && (!newName || newName.length < 2 || newName.length > 200 || /[<>\u0000-\u001f\u007f]/.test(newName))) {
+      throw new CongresError('The new project title must be 2–200 characters of plain text without markup or control characters.', 'contract');
+    }
+    const managerName = input.manager?.trim();
+    if (input.manager !== undefined && (!managerName || managerName.length > 160 || /[<>\u0000-\u001f\u007f]/.test(managerName))) {
+      throw new CongresError('Provide the exact visible project manager label, without markup or control characters.', 'contract');
+    }
+    const scopeName = input.scope?.trim();
+    if (input.scope !== undefined && (!scopeName || scopeName.length > 160 || /[<>\u0000-\u001f\u007f]/.test(scopeName))) {
+      throw new CongresError('Provide the exact visible project scope label, without markup or control characters.', 'contract');
+    }
+    if (input.descriptionHtml !== undefined && (input.descriptionHtml.length > MAX_PROJECT_DESCRIPTION_CHARS
+      || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(input.descriptionHtml))) {
+      throw new CongresError('Formatted project description must be at most 30,000 characters and contain no control characters.', 'contract');
+    }
+    const changeNames = ['newName', 'manager', 'scope', 'descriptionHtml', 'status', 'extensionMeters', 'pistaMeters', 'sidewalkMeters', 'pavingType', 'neighborhood', 'designer'] as const;
     if (!changeNames.some((key) => input[key] !== undefined)) throw new CongresError('Provide at least one supported project change.', 'contract');
+    let formattedDescription: string | undefined;
+    if (input.descriptionHtml !== undefined) {
+      formattedDescription = sanitizeProjectDescriptionHtml(input.descriptionHtml);
+      if (!projectDescriptionLines(formattedDescription).some(Boolean)) {
+        throw new CongresError('Formatted project description must contain visible text.', 'contract');
+      }
+    }
     for (const key of ['pavingType', 'neighborhood', 'designer'] as const) {
       const value = input[key];
       if (value !== undefined && (typeof value !== 'string' || !value.trim() || value.length > 120 || /[<>\u0000-\u001f\u007f]/.test(value))) {
@@ -2964,22 +3650,67 @@ export class CongresClient {
     }
 
     return this.withAuthenticatedSession(signal, async (request) => {
-      const project = await findUniqueProject(request, projectName);
+      const project = projectId
+        ? await readProjectDetailsById(request, projectId, ORIGIN + '/project/project/index')
+        : await findUniqueProject(request, projectName!);
+      if (projectName && normalizedLabel(project.name) !== normalizedLabel(projectName)) {
+        throw new CongresError('The provided project id and title do not identify the same project; no update was sent.', 'contract');
+      }
       const formUrl = new URL('/project/project/update?id=' + encodeURIComponent(project.id), ORIGIN);
       const formResult = await request(formUrl, { headers: { referer: ORIGIN + '/project/project/view?id=' + encodeURIComponent(project.id) } });
       assertAuthenticatedPage(formResult, '/project/project/update', 'project update form');
       const form = parseProjectUpdateForm(formResult.html, project.id, project.name);
+      const targetName = newName ?? project.name;
+      const targetManager = managerName === undefined
+        ? form.manager
+        : optionForLabel(projectSelectOptions(form.managerSelect), managerName, 'manager');
+      let targetScope = form.scope;
+      if (managerName !== undefined || scopeName !== undefined) {
+        const scopesUrl = new URL('/project/project/get-project-scopes-from-user', ORIGIN);
+        scopesUrl.searchParams.set('user_id', targetManager.id);
+        const scopesResult = await request(scopesUrl, { headers: { referer: formUrl.href } }, 'json');
+        if (scopesResult.url.searchParams.get('user_id') !== targetManager.id) {
+          throw new CongresError('Project scope choices resolved for another manager; no update was sent.', 'contract');
+        }
+        const permittedScopes = projectScopesFromResponse(scopesResult);
+        targetScope = optionForLabel(permittedScopes, scopeName ?? form.scope.label, 'scope');
+        if (scopeName === undefined && targetScope.id !== form.scope.id) {
+          throw new CongresError('The target manager does not have the current project scope; no update was sent.', 'contract');
+        }
+      }
+      if ((managerName !== undefined || scopeName !== undefined) && normalizedLabel(targetScope.label) === normalizedLabel(BANCO_PROJETOS_SECTOR)
+        && normalizedLabel(targetManager.label) !== normalizedLabel(BANCO_PROJETOS_MANAGER)) {
+        throw new CongresError(`Projects in ${BANCO_PROJETOS_SECTOR} must use ${BANCO_PROJETOS_MANAGER} as manager, regardless of project type.`, 'contract');
+      }
+      form.fields.set('Project[name]', targetName);
+      if (managerName !== undefined) form.fields.set('Project[user_id]', targetManager.id);
+      if (scopeName !== undefined) form.fields.set('Project[scope_id]', targetScope.id);
       const oldBody = form.fields.get('Project[body]')!;
       const currentStatusLabel = projectStatusLabel(form.status);
-      const newBody = updateProjectDescription(oldBody, input, currentStatusLabel);
+      const hasStructuredDescriptionChanges = input.status !== undefined || input.extensionMeters !== undefined
+        || input.pistaMeters !== undefined || input.sidewalkMeters !== undefined || input.pavingType !== undefined
+        || input.neighborhood !== undefined || input.designer !== undefined;
+      let newBody = oldBody;
+      if (formattedDescription !== undefined) {
+        newBody = projectDescriptionHtmlWithStatus(formattedDescription, input.status ?? form.status);
+      }
+      if (hasStructuredDescriptionChanges && (formattedDescription === undefined
+        || input.extensionMeters !== undefined || input.pistaMeters !== undefined || input.sidewalkMeters !== undefined
+        || input.pavingType !== undefined || input.neighborhood !== undefined || input.designer !== undefined)) {
+        newBody = updateProjectDescription(newBody, {
+          ...input,
+          ...(formattedDescription !== undefined ? { status: undefined } : {}),
+        }, currentStatusLabel);
+      }
       form.fields.set('Project[body]', newBody);
       if (input.status !== undefined) form.fields.set('Project[status]', optionValue(projectStatusOption(form.statusSelect, input.status)));
 
-      const previousBodyText = text(parseFragment(oldBody) as unknown as HtmlNode).replace(/\s+/g, ' ').trim();
-      const updatedBodyText = text(parseFragment(newBody) as unknown as HtmlNode).replace(/\s+/g, ' ').trim();
+      const nameChanged = targetName !== project.name;
+      const managerChanged = managerName !== undefined && targetManager.id !== form.manager.id;
+      const scopeChanged = scopeName !== undefined && targetScope.id !== form.scope.id;
       const statusChanged = input.status !== undefined && input.status !== form.status;
-      const bodyChanged = previousBodyText !== updatedBodyText;
-      if (statusChanged || bodyChanged) {
+      const bodyChanged = canonicalProjectBody(oldBody) !== canonicalProjectBody(newBody);
+      if (nameChanged || managerChanged || scopeChanged || statusChanged || bodyChanged) {
         try {
           await request(formUrl, { method: 'POST', body: form.fields, headers: { referer: formUrl.href } });
         } catch {
@@ -2997,25 +3728,36 @@ export class CongresClient {
       if (input.status !== undefined) expectedDescription.push(`Status: ${projectStatusLabel(input.status).toLocaleUpperCase('pt-BR')}`);
 
       try {
-        const detailResult = await request(new URL('/project/project/view?id=' + encodeURIComponent(project.id), ORIGIN), { headers: { referer: formUrl.href } });
-        assertAuthenticatedPage(detailResult, '/project/project/view', 'project detail');
-        const detail = projectDetails(detailResult.html, project.id);
-        if (normalizedLabel(detail.name) !== normalizedLabel(projectName) || !detail.description
-          || expectedDescription.some((value) => !normalizedLabel(detail.description!).includes(normalizedLabel(value)))) {
+        const detail = await readProjectDetailsById(request, project.id, formUrl.href);
+        const detailDescriptionText = projectDescriptionText(detail.descriptionHtml ?? '');
+        if (detail.name !== targetName || (expectedDescription.length > 0
+          && (!detailDescriptionText || expectedDescription.some((value) => !normalizedLabel(detailDescriptionText).includes(normalizedLabel(value)))))
+          || input.descriptionHtml !== undefined && normalizedLabel(detailDescriptionText) !== normalizedLabel(projectDescriptionText(newBody))) {
           throw new Error('Project detail read-back did not match the requested fields.');
         }
 
-        const verifiedProject = await findUniqueProject(request, projectName);
-        let verifiedStatus = verifiedProject.status;
-        if (input.status !== undefined) {
-          if (verifiedProject.status !== null && verifiedProject.status !== input.status) throw new Error('Project list status read-back did not match.');
+        let verifiedStatus = form.status;
+        if (input.status !== undefined || managerName !== undefined || scopeName !== undefined || bodyChanged) {
           const statusFormResult = await request(formUrl, { headers: { referer: ORIGIN + '/project/project/view?id=' + encodeURIComponent(project.id) } });
           assertAuthenticatedPage(statusFormResult, '/project/project/update', 'project status read-back form');
-          const statusForm = parseProjectUpdateForm(statusFormResult.html, project.id, project.name);
-          if (statusForm.status !== input.status) throw new Error('Project form status read-back did not match.');
+          const statusForm = parseProjectUpdateForm(statusFormResult.html, project.id, targetName);
+          if (input.status !== undefined && statusForm.status !== input.status) throw new Error('Project form status read-back did not match.');
+          if (managerName !== undefined && normalizedLabel(statusForm.manager.label) !== normalizedLabel(targetManager.label)) {
+            throw new Error('Project manager read-back did not match.');
+          }
+          if (managerName === undefined && statusForm.manager.id !== form.manager.id) throw new Error('Project manager changed unexpectedly.');
+          if (scopeName !== undefined && statusForm.scope.id !== targetScope.id) throw new Error('Project scope read-back did not match.');
+          if (scopeName === undefined && statusForm.scope.id !== form.scope.id) throw new Error('Project scope changed unexpectedly.');
+          if (canonicalProjectBody(statusForm.fields.get('Project[body]') ?? '') !== canonicalProjectBody(newBody)) {
+            throw new Error('Project description HTML read-back did not match.');
+          }
           verifiedStatus = statusForm.status;
         }
         const updatedFields = [
+          ...(input.newName !== undefined ? ['name'] : []),
+          ...(managerName !== undefined ? ['manager'] : []),
+          ...(scopeName !== undefined ? ['scope'] : []),
+          ...(input.descriptionHtml !== undefined ? ['description'] : []),
           ...(input.status !== undefined ? ['status', 'description.status'] : []),
           ...(input.extensionMeters !== undefined ? ['description.extension'] : []),
           ...(input.pistaMeters !== undefined ? ['description.pista'] : []),
@@ -3024,7 +3766,7 @@ export class CongresClient {
           ...(input.neighborhood !== undefined ? ['description.neighborhood'] : []),
           ...(input.designer !== undefined ? ['description.designer'] : []),
         ];
-        return { projectName: verifiedProject.name, status: verifiedStatus, verified: true, updatedFields };
+        return { projectId: project.id, projectName: detail.name, status: verifiedStatus, verified: true, updatedFields };
       } catch {
         throw new CongresError('Congres did not confirm the requested project update by independent read-back. Read the current project before retrying.', 'unavailable');
       }
@@ -3270,14 +4012,14 @@ export class CongresClient {
       for (let redirects = 0; redirects <= 3; redirects++) {
         if (currentUrl.origin !== ORIGIN || currentUrl.protocol !== 'https:') throw new CongresError('Congres redirected outside the configured origin; the observed contract must be reviewed.', 'contract');
         const headers = new Headers(init.headers);
-        headers.set('accept', expectedType === 'json' ? 'application/json' : 'text/html,application/xhtml+xml');
+        headers.set('accept', expectedType === 'json' ? 'application/json' : expectedType === 'binary' ? '*/*' : 'text/html,application/xhtml+xml');
         headers.set('user-agent', 'congres-mcp/0.1.0');
         const cookie = jar.header(currentUrl.pathname);
         if (cookie) headers.set('cookie', cookie);
         if (currentMethod === 'POST') {
           headers.set('origin', ORIGIN);
           if (!headers.has('referer')) headers.set('referer', ORIGIN + '/auth/login');
-          if (currentBody !== undefined && !headers.has('content-type')) headers.set('content-type', 'application/x-www-form-urlencoded');
+          if (currentBody instanceof URLSearchParams && !headers.has('content-type')) headers.set('content-type', 'application/x-www-form-urlencoded');
         }
         let response: Response;
         try {
@@ -3308,7 +4050,13 @@ export class CongresClient {
           continue;
         }
         const contentType = response.headers.get('content-type') ?? '';
-        if (!(expectedType === 'json' ? contentType.toLowerCase().includes('application/json') : contentType.toLowerCase().includes('text/html'))) {
+        const normalizedContentType = contentType.toLowerCase().split(';')[0].trim();
+        const contentTypeMatches = expectedType === 'json'
+          ? normalizedContentType === 'application/json' || normalizedContentType.endsWith('+json')
+          : expectedType === 'binary'
+            ? Boolean(normalizedContentType) && normalizedContentType !== 'text/html' && normalizedContentType !== 'application/json'
+            : normalizedContentType === 'text/html' || normalizedContentType === 'application/xhtml+xml';
+        if (!contentTypeMatches) {
           await response.body?.cancel();
           throw new CongresError('Congres returned a response type outside the verified contract.', 'contract');
         }
@@ -3327,7 +4075,8 @@ export class CongresClient {
             chunks.push(value);
           }
         }
-        return { response, url: currentUrl, html: new TextDecoder().decode(Buffer.concat(chunks)) };
+        const bytes = Buffer.concat(chunks);
+        return { response, url: currentUrl, html: expectedType === 'binary' ? '' : new TextDecoder().decode(bytes), ...(expectedType === 'binary' ? { bytes } : {}) };
       }
       throw new CongresError('Congres returned too many redirects. Review the observed login flow.', 'contract');
     };

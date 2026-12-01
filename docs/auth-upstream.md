@@ -10,6 +10,12 @@ Status: validada com o formulário normal de login do host autorizado, em 2026-1
 - TLS permaneceu verificado no replay local. O proxy da execução exigiu a configuração de proxy do runtime Node; não há desativação de validação TLS no cliente.
 - MFA, CAPTCHA ou mudança de formulário não são contornados. Se aparecerem, a operação falha e exige atualização autorizada do fluxo.
 
-O usuário forneceu as credenciais por canal seguro e pediu acesso ao Congres. Não foi possível verificar independentemente se a conta é institucional ou individual. Por isso, o endpoint continua limitado a um único operador com bearer MCP; não deve ser compartilhado com terceiros sem autorização institucional, OAuth e isolamento por identidade.
+O usuário forneceu as credenciais Congres por canal seguro. Elas permanecem somente na configuração do servidor e autenticam a conta upstream; não são usadas no login ChatGPT.
 
-Para atualizar ou revogar acesso, altere/remova o par de credenciais no ambiente seguro. Se os nomes canônicos e aliases estiverem configurados juntos, os canônicos têm precedência. Não use cookies do navegador, copie segredo para `.env` versionável, ou encaminhe o bearer MCP para o Congres. Se o login mudar, atualize a evidência e os testes antes de declarar a integração operacional.
+## Autenticação MCP por OAuth
+
+O endpoint MCP usa Auth0 como authorization server e valida tokens de acesso RS256 por issuer, audience, `azp` ou `client_id` do Client ID autorizado, validade e scope `mcp:access`. O resource URI deve ser igual ao API Identifier no Auth0. O login MCP deve ficar limitado ao operador autorizado; desative cadastro público e outras conexões que não sejam necessárias. A autenticação Auth0 não cria identidade individual no Congres: as Tools continuam operando com a conta upstream configurada no servidor.
+
+O Client Secret exibido no screenshot do Auth0 deve ser considerado comprometido e rotacionado. O app SPA usa PKCE e não precisa armazenar Client Secret no servidor MCP. Não copie qualquer segredo para código, Git, documentação, logs ou chat.
+
+Para atualizar ou revogar o acesso ao Congres, altere/remova o par de credenciais upstream no ambiente seguro. Se os nomes canônicos e aliases estiverem configurados juntos, os canônicos têm precedência. Não use cookies do navegador, copie segredo para `.env` versionável, ou encaminhe o token OAuth MCP para o Congres. Se o login mudar, atualize a evidência antes de declarar a integração operacional.

@@ -1,11 +1,124 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CongresClient, CongresError, getObservedOperations, getVisibleMenuRoutes, OBSERVED_OPERATIONS } from '../src/congres.ts';
+import { CongresClient, CongresError, credentialsConfigured, getObservedOperations, getVisibleMenuRoutes, OBSERVED_OPERATIONS, type ProjectTagCatalogMutationInput } from '../src/congres.ts';
 
 const env = { USUARIO_CONGRES: '111.111.111-11', PASSWORD_CONGRES: 'dummy-password-for-tests' };
 const loginPage = '<form><input name="_csrf" value="csrf-fixture"><input name="LoginForm[username]"><input name="LoginForm[password]"></form>';
 const authenticatedPage = '<main><a href="/auth/logout">Sair</a></main>';
+const tagRoleOptions = [
+  'Módulo de Projetos - 3 - Editor',
+  'Módulo de Projetos - 2 - Gestor',
+  'Módulo de Projetos - 1 - Administrador',
+];
+function tagCatalogFixture(groups: Array<Record<string, unknown>>): string {
+  const roleButtons = tagRoleOptions.map((role) => `<button data-title="Nível mínimo de preenchimento" @click="group.min_role = &quot;${role}&quot;"></button>`).join('');
+  return `<meta name="csrf-token" content="csrf-fixture-123"><div x-data="tags"></div><template>${roleButtons}</template><script>Alpine.data("tags", () => ({ groups: ${JSON.stringify(groups)}, async createTag(){ await postData("/tag/create?group_id=", {}); } }));</script>`;
+}
+function tagGroupFixture(id: string, name: string, tags: Array<{ id: string; name: string; tag_group_id: number }> = [], order = 0) {
+  return { id, module: 'project', scope_id: null, name, order, required: 0, min_role: tagRoleOptions[0], multiple: 0, recursive: 0, tags };
+}
+function tagCatalogFetch() {
+  const groups: Array<Record<string, unknown>> = [tagGroupFixture('5', 'Área', [{ id: '41', name: 'Infraestrutura', tag_group_id: 5 }])];
+  const calls: Array<{ url: URL; init: RequestInit }> = [];
+  let nextGroup = 16;
+  let nextTag = 42;
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    calls.push({ url, init });
+    if (url.pathname === '/auth/login' && init.method !== 'POST') return reply(loginPage, 200, { 'set-cookie': '_csrf=csrf-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/login' && init.method === 'POST') return reply('', 302, { location: '/auth/router', 'set-cookie': 'PHPSESSID=session-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/router') return reply('', 302, { location: '/task/task/mine' });
+    if (url.pathname === '/task/task/mine') return reply(authenticatedPage);
+    if (url.pathname === '/tag/project-index' && (init.method ?? 'GET') === 'GET') return reply(tagCatalogFixture(groups));
+    if (url.pathname === '/tag/project-task-index' && (init.method ?? 'GET') === 'GET') return reply(tagCatalogFixture([]));
+    if ((init.method ?? 'GET') === 'POST') {
+      const headers = new Headers(init.headers);
+      assert.equal(headers.get('x-csrf-token'), 'csrf-fixture-123');
+      assert.equal(headers.get('content-type'), 'application/json');
+      const body = init.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {};
+      const id = url.searchParams.get('id');
+      const groupId = url.searchParams.get('group_id');
+      let data: Record<string, unknown> = { status: 200 };
+      if (url.pathname === '/tag/create-group') {
+        const group = tagGroupFixture(String(nextGroup++), '', [], groups.length);
+        groups.push(group);
+        data = { status: 200, group };
+      } else if (url.pathname === '/tag/create') {
+        const group = groups.find((entry) => String(entry.id) === groupId)!;
+        const tags = group.tags as Array<Record<string, unknown>>;
+        const tag = { id: String(nextTag++), name: body.name, tag_group_id: Number(groupId) };
+        tags.push(tag);
+        data = { status: 200, tag };
+      } else if (url.pathname === '/tag/update') {
+        for (const group of groups) for (const tag of group.tags as Array<Record<string, unknown>>) if (String(tag.id) === id) tag.name = body.name;
+      } else if (url.pathname === '/tag/delete') {
+        for (const group of groups) group.tags = (group.tags as Array<Record<string, unknown>>).filter((tag) => String(tag.id) !== id);
+      } else if (url.pathname === '/tag/update-group') {
+        const group = groups.find((entry) => String(entry.id) === id)!;
+        group.name = body.name;
+        group.multiple = body.multiple;
+        group.required = body.required;
+        group.min_role = body.min_role;
+        group.recursive = body.recursive;
+      } else if (url.pathname === '/tag/delete-group') {
+        const index = groups.findIndex((entry) => String(entry.id) === id);
+        groups.splice(index, 1);
+      } else if (url.pathname === '/tag/re-order') {
+        const order = body.order as string[];
+        order.forEach((groupId, index) => { const group = groups.find((entry) => String(entry.id) === groupId); if (group) group.order = index; });
+      } else throw new Error('Unexpected mock tag endpoint: ' + url.pathname);
+      return new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' } });
+    }
+    throw new Error('Unexpected test URL: ' + url.pathname);
+  };
+  return { fetcher, calls, groups };
+}
+function referenceCatalogFetch(catalog: 'event_types' | 'person_roles') {
+  const endpoint = catalog === 'event_types' ? 'event-type' : 'person-role';
+  const path = catalog === 'event_types' ? '/client/list-event-types' : '/client/list-person-roles';
+  const items: Array<{ id: number; name: string; count: number; tag?: null }> = [
+    { id: 3, name: 'Reunião sintética', count: 0 },
+    { id: 4, name: 'Evento em uso', count: 1 },
+  ];
+  const originalItems = structuredClone(items);
+  const calls: Array<{ url: URL; init: RequestInit }> = [];
+  let nextId = 5;
+  const home = '<meta name="csrf-token" content="csrf-fixture-123"><main><a href="/task/task/mine">Home</a></main>';
+  const page = () => `<script>Alpine.data('list', () => ({ items: ${JSON.stringify(items)}, update(item) { postData("/client/update-${endpoint}?id=" + item.id, { name: item.name }); } }));</script>`;
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    calls.push({ url, init });
+    if (url.pathname === '/auth/login' && init.method !== 'POST') return reply(loginPage, 200, { 'set-cookie': '_csrf=csrf-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/login' && init.method === 'POST') return reply('', 302, { location: '/auth/router', 'set-cookie': 'PHPSESSID=session-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/router') return reply('', 302, { location: '/task/task/mine' });
+    if (url.pathname === '/task/task/mine') return reply(home);
+    if (url.pathname === path && (init.method ?? 'GET') === 'GET') return reply(page());
+    if (url.pathname === `/client/create-${endpoint}` && init.method === 'POST') {
+      assert.equal(new Headers(init.headers).get('x-csrf-token'), 'csrf-fixture-123');
+      const body = JSON.parse(String(init.body)) as { name: string };
+      const item = { id: nextId++, name: body.name, count: 0 };
+      items.push(item);
+      return new Response(JSON.stringify({ model: item }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (url.pathname === `/client/update-${endpoint}` && init.method === 'POST') {
+      assert.equal(new Headers(init.headers).get('x-csrf-token'), 'csrf-fixture-123');
+      const item = items.find((entry) => entry.id === Number(url.searchParams.get('id')))!;
+      item.name = (JSON.parse(String(init.body)) as { name: string }).name;
+      return new Response(JSON.stringify({ model: item }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (url.pathname === `/client/delete-${endpoint}` && init.method === 'POST') {
+      assert.equal(new Headers(init.headers).get('x-csrf-token'), 'csrf-fixture-123');
+      const index = items.findIndex((entry) => entry.id === Number(url.searchParams.get('id')));
+      items.splice(index, 1);
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    throw new Error('Unexpected synthetic reference request: ' + url.pathname);
+  };
+  const restore = () => { items.splice(0, items.length, ...structuredClone(originalItems)); };
+  return { fetcher, calls, items, restore };
+}
 const taskHtml = '<table><tr><td><a data-url="/task/task/view?id=42">Synthetic task</a></td><td>Project</td><td>Em andamento</td><td><a href="/project/project/view?id=7">Project</a></td></tr></table><a href="/task/task/index?page=2&amp;per-page=1">2</a>';
+const taskDetailsListHtml = taskHtml.replace(/<a href="\/task\/task\/index\?page=2&amp;per-page=1">2<\/a>/, '');
 const projectHtml = '<table><tr><td><a href="/project/project/view?id=7">Synthetic project | #7 | 01/01/2025 - 31/12/2025</a></td><td>2025</td><td>Em andamento</td><td>Alta</td></tr></table><a href="/project/project/index?page=2">2</a>';
 const projectDetailHtml = '<div class="main-content"><div class="card-header"><div class="row"><div class="col-12 col-md"><h2 class="mb-0 text-justify">Synthetic project (#7)</h2></div></div></div><div class="card-body"><div class="col-12 mb-3 text-justify"><p>Safe synthetic description</p><ol><li>First step</li></ol></div></div><section><h2 class="mb-0">Gantt - Linha do tempo</h2></section></div>';
 const updateProjectName = 'Synthetic project - TESTE';
@@ -23,7 +136,7 @@ function reply(body = '', status = 200, headers: Record<string, string> = {}): R
   return new Response(body, { status, headers: { ...(status === 200 ? { 'content-type': 'text/html; charset=utf-8' } : {}), ...headers } });
 }
 
-function authenticatedFetch(listHtml: string, listPath: string, options: { redirectList?: string; loginFailure?: boolean; homePage?: string; listContentType?: string } = {}) {
+function authenticatedFetch(listHtml: string, listPath: string, options: { redirectList?: string; loginFailure?: boolean; homePage?: string; listContentType?: string; extraPages?: Record<string, string>; username?: string } = {}) {
   const calls: Array<{ url: URL; init: RequestInit }> = [];
   const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
     const url = new URL(input instanceof Request ? input.url : input.toString());
@@ -32,7 +145,7 @@ function authenticatedFetch(listHtml: string, listPath: string, options: { redir
     if (url.pathname === '/auth/login' && init.method === 'POST') {
       const form = new URLSearchParams(String(init.body));
       assert.equal(form.get('_csrf'), 'csrf-fixture');
-      assert.equal(form.get('LoginForm[username]'), '11111111111');
+      assert.equal(form.get('LoginForm[username]'), options.username ?? '11111111111');
       assert.equal(form.get('LoginForm[password]'), env.PASSWORD_CONGRES);
       assert.equal(form.get('LoginForm[rememberMe]'), '0');
       assert.match(new Headers(init.headers).get('cookie') ?? '', /_csrf=csrf-fixture/);
@@ -44,9 +157,256 @@ function authenticatedFetch(listHtml: string, listPath: string, options: { redir
       if (options.redirectList) return reply('', 302, { location: options.redirectList });
       return reply(listHtml, 200, options.listContentType ? { 'content-type': options.listContentType } : {});
     }
+    if (options.extraPages?.[url.pathname]) return reply(options.extraPages[url.pathname]);
     throw new Error('Unexpected test URL: ' + url.pathname);
   };
   return { fetcher, calls };
+}
+
+function ownProfileFetch() {
+  const original = {
+    'User[name]': 'Synthetic profile user',
+    'User[email]': 'synthetic@example.invalid',
+    'User[username]': 'synthetic-user',
+    'User[scope_id]': '8',
+    'Person[phone]': '100-200',
+    'Person[cellphone]': '300-400',
+    'Person[role_id]': '3',
+    'Person[role_extra]': '',
+    'Person[city_id]': '2',
+    'Person[birthday]': '2000-01-01',
+    'Person[advisor_name]': 'Synthetic advisor',
+    'Person[advisor_email]': 'advisor@example.invalid',
+    'Person[advisor_cellphone]': '500-600',
+    'Person[obs]': 'Original synthetic notes',
+  };
+  const state = structuredClone(original);
+  const calls: Array<{ url: URL; init: RequestInit }> = [];
+  const profilePage = () => `<form action="/user/me" method="post" enctype="application/x-www-form-urlencoded">
+    <input type="hidden" name="_csrf" value="profile-csrf-fixture">
+    <input name="User[name]" value="${state['User[name]']}"><input name="User[email]" value="${state['User[email]']}"><input name="User[username]" value="${state['User[username]']}">
+    <select name="User[scope_id]"><option value="8" selected>Synthetic scope</option></select>
+    <input name="Person[phone]" value="${state['Person[phone]']}"><input name="Person[cellphone]" value="${state['Person[cellphone]']}">
+    <select name="Person[role_id]"><option value="3" selected>Synthetic role</option></select><input name="Person[role_extra]" value="${state['Person[role_extra]']}">
+    <select name="Person[city_id]"><option value="2" selected>Synthetic city</option></select>
+    <input name="Person[birthday]" value="${state['Person[birthday]']}"><input name="Person[advisor_name]" value="${state['Person[advisor_name]']}">
+    <input name="Person[advisor_email]" value="${state['Person[advisor_email]']}"><input name="Person[advisor_cellphone]" value="${state['Person[advisor_cellphone]']}">
+    <textarea name="Person[obs]">${state['Person[obs]']}</textarea>
+    <input type="password" name="User[password_old]" value=""><input type="password" name="User[password_raw]" value=""><input type="password" name="User[password_confirm]" value="">
+    <input type="file" name="Person[avatarUpload]"><button type="submit">Save</button>
+  </form>`;
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    calls.push({ url, init });
+    if (url.pathname === '/auth/login' && init.method !== 'POST') return reply(loginPage, 200, { 'set-cookie': '_csrf=csrf-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/login' && init.method === 'POST') return reply('', 302, { location: '/auth/router', 'set-cookie': 'PHPSESSID=session-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/router') return reply('', 302, { location: '/task/task/mine' });
+    if (url.pathname === '/task/task/mine') return reply(authenticatedPage);
+    if (url.pathname === '/user/me' && (init.method ?? 'GET') === 'GET') return reply(profilePage());
+    if (url.pathname === '/user/me' && init.method === 'POST') {
+      const headers = new Headers(init.headers);
+      assert.equal(headers.get('content-type'), 'application/x-www-form-urlencoded');
+      assert.equal(headers.get('x-csrf-token'), null);
+      const fields = new URLSearchParams(String(init.body));
+      assert.equal(fields.get('_csrf'), 'profile-csrf-fixture');
+      for (const passwordField of ['User[password_old]', 'User[password_raw]', 'User[password_confirm]']) assert.equal(fields.has(passwordField), false);
+      for (const key of Object.keys(state) as Array<keyof typeof state>) if (fields.has(key)) state[key] = fields.get(key)!;
+      return reply('', 302, { location: '/user/me' });
+    }
+    throw new Error('Unexpected synthetic own-profile request: ' + url.pathname);
+  };
+  const restore = () => Object.assign(state, structuredClone(original));
+  return { fetcher, calls, state, original, restore };
+}
+
+function scopeFilterFetch(path: string) {
+  const original = '0';
+  let selectedScope = original;
+  const calls: Array<{ url: URL; init: RequestInit }> = [];
+  const page = () => `<form action="${path}" method="post" enctype="application/x-www-form-urlencoded">
+    <input type="hidden" name="_csrf" value="scope-csrf-fixture">
+    <select name="scopeSelected"><option value="0"${selectedScope === '0' ? ' selected' : ''}>Todos</option>
+      <option value="17"${selectedScope === '17' ? ' selected' : ''}>Escopo sintético</option></select>
+  </form>`;
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    calls.push({ url, init });
+    if (url.pathname === '/auth/login' && init.method !== 'POST') return reply(loginPage, 200, { 'set-cookie': '_csrf=csrf-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/login' && init.method === 'POST') return reply('', 302, { location: '/auth/router', 'set-cookie': 'PHPSESSID=session-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/router') return reply('', 302, { location: '/task/task/mine' });
+    if (url.pathname === '/task/task/mine') return reply(authenticatedPage);
+    if (url.pathname === path && (init.method ?? 'GET') === 'GET') return reply(page());
+    if (url.pathname === path && init.method === 'POST') {
+      assert.equal(new Headers(init.headers).get('content-type'), 'application/x-www-form-urlencoded');
+      const fields = new URLSearchParams(String(init.body));
+      assert.equal(fields.get('_csrf'), 'scope-csrf-fixture');
+      assert.equal(fields.getAll('scopeSelected').length, 1);
+      assert.deepEqual([...fields.keys()].sort(), ['_csrf', 'scopeSelected']);
+      selectedScope = fields.get('scopeSelected')!;
+      return reply('', 302, { location: path });
+    }
+    throw new Error('Unexpected synthetic scope filter request: ' + url.pathname);
+  };
+  const restore = () => { selectedScope = original; };
+  return { fetcher, calls, get selectedScope() { return selectedScope; }, original, restore };
+}
+
+function routineFetch() {
+  const original = [{ id: '71', name: 'Synthetic routine', active: 1, shared: 0, items: [], users: [] }];
+  const routines = structuredClone(original);
+  const calls: Array<{ url: URL; init: RequestInit }> = [];
+  let nextId = 72;
+  const routinePage = () => `<meta name="csrf-token" content="routine-csrf-fixture"><script>Alpine.data("routines", () => ({ routines: ${JSON.stringify(routines)}, async createRoutine(){ await postData("/task/routine/create?scope_id=123"); } }));</script>`;
+  const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' } });
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    calls.push({ url, init });
+    if (url.pathname === '/auth/login' && init.method !== 'POST') return reply(loginPage, 200, { 'set-cookie': '_csrf=csrf-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/login' && init.method === 'POST') return reply('', 302, { location: '/auth/router', 'set-cookie': 'PHPSESSID=session-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/router') return reply('', 302, { location: '/task/task/mine' });
+    if (url.pathname === '/task/task/mine') return reply(authenticatedPage);
+    if (url.pathname === '/task/routine/index' && (init.method ?? 'GET') === 'GET') return reply(routinePage());
+    if ((init.method ?? 'GET') === 'POST' && ['/task/routine/create', '/task/routine/update', '/task/routine/delete'].includes(url.pathname)) {
+      assert.equal(new Headers(init.headers).get('x-csrf-token'), 'routine-csrf-fixture');
+      assert.equal(new Headers(init.headers).get('content-type'), 'application/json');
+      const body = init.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {};
+      const id = url.searchParams.get('id');
+      if (url.pathname === '/task/routine/create') {
+        const routine = { id: String(nextId++), name: '', active: 1, shared: 0, items: [], users: [] };
+        routines.push(routine);
+        return json({ status: 200, data: { routine } });
+      }
+      const target = routines.find((routine) => routine.id === id);
+      if (url.pathname === '/task/routine/update' && target) Object.assign(target, body);
+      if (url.pathname === '/task/routine/delete' && target) routines.splice(routines.indexOf(target), 1);
+      return json({ status: 200 });
+    }
+    throw new Error('Unexpected synthetic routine request: ' + url.pathname);
+  };
+  const restore = () => routines.splice(0, routines.length, ...structuredClone(original));
+  return { fetcher, calls, routines, original, restore };
+}
+
+function taskCreateFetch() {
+  const calls: Array<{ url: URL; init: RequestInit }> = [];
+  let created: { id: string; title: string; description: string; deadline: string; priority: string; status: string } | undefined;
+  let postedFields: URLSearchParams | undefined;
+  const taskForm = () => `<form method="post" action="/task/task/create" enctype="application/x-www-form-urlencoded">
+    <input type="hidden" name="_csrf" value="task-csrf-fixture">
+    <input name="Task[name]" aria-required="true"><textarea name="Task[description]"></textarea>
+    <select name="Task[panel_id]" aria-required="true"><option value="">Select</option><option value="8">Panel A</option></select>
+    <input type="hidden" name="Task[to_panel_id]" value="">
+    <select multiple name="Task[to_panel_id][]" aria-required="true"><option value="9">Panel B</option><option value="9">Panel B</option><option value="10">Panel C</option></select>
+    <input name="Task[deadline]"><select name="Task[recurrence]"><option value="0" selected>Sem recorrência</option><option value="2">Semanal</option></select>
+    <input name="Task[recurrenceDate]"><select name="Task[priority]" aria-required="true"><option value="0">Baixa</option><option value="1">Normal</option><option value="2">Alta</option></select>
+    <select name="Task[status]" aria-required="true"><option value="0">Não iniciada</option><option value="1">Em andamento</option><option value="2">Pendente</option><option value="3">Pronta para homologação</option></select>
+    <input type="file" name="Attachment[files][]"><input type="hidden" name="tmpId" value="">
+  </form>`;
+  const personalTaskForm = () => `<form method="post" action="/task/task/create-personal-task">
+    <input type="hidden" name="_csrf" value="personal-task-csrf"><label><input name="Task[name]" required></label>
+  </form>`;
+  const list = () => created
+    ? `<table><tr><td><a data-url="/task/task/view?id=${created.id}">${created.title}</a></td><td>${created.status}</td></tr></table>`
+    : '<table></table>';
+  const edit = () => created && `<form method="post" action="/task/task/update?id=${created.id}">
+    <input type="hidden" name="_csrf" value="task-update-csrf">
+    <input name="Task[name]" value="${created.title}"><textarea name="Task[description]">${created.description}</textarea>
+    <input name="Task[deadline]" value="${created.deadline}">
+    <select name="Task[priority]"><option value="0">Baixa</option><option value="1">Normal</option><option value="2" selected>${created.priority}</option></select>
+    <select name="Task[status]"><option value="0">Não iniciada</option><option value="1" selected>${created.status}</option><option value="2">Pendente</option></select>
+  </form>`;
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    calls.push({ url, init });
+    if (url.pathname === '/auth/login' && init.method !== 'POST') return reply(loginPage, 200, { 'set-cookie': '_csrf=csrf-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/login' && init.method === 'POST') return reply('', 302, { location: '/auth/router', 'set-cookie': 'PHPSESSID=session-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/router') return reply('', 302, { location: '/task/task/mine' });
+    if (url.pathname === '/task/task/mine') return reply(authenticatedPage);
+    if (url.pathname === '/task/task/create' && (init.method ?? 'GET') === 'GET') return reply(taskForm());
+    if (url.pathname === '/task/task/create-personal-task' && (init.method ?? 'GET') === 'GET') return reply(personalTaskForm());
+    if (url.pathname === '/task/task/index') return reply(list());
+    if (url.pathname === '/task/task/create-personal-task' && init.method === 'POST') {
+      postedFields = new URLSearchParams(String(init.body));
+      assert.equal(postedFields.get('_csrf'), 'personal-task-csrf');
+      assert.deepEqual([...postedFields.keys()].sort(), ['_csrf', 'Task[name]'].sort());
+      created = { id: '902', title: postedFields.get('Task[name]') ?? '', description: '', deadline: '', priority: 'Normal', status: 'Não iniciada' };
+      return reply('', 302, { location: '/task/task/mine' });
+    }
+    if (url.pathname === '/task/task/create' && init.method === 'POST') {
+      postedFields = new URLSearchParams(String(init.body));
+      created = {
+        id: '901',
+        title: postedFields.get('Task[name]') ?? '',
+        description: postedFields.get('Task[description]') ?? '',
+        deadline: postedFields.get('Task[deadline]') ?? '',
+        priority: postedFields.get('Task[priority]') === '2' ? 'Alta' : 'Normal',
+        status: postedFields.get('Task[status]') === '1' ? 'Em andamento' : 'Não iniciada',
+      };
+      return reply('', 302, { location: '/task/task/view?id=901' });
+    }
+    if (url.pathname === '/task/task/view' && created) return reply('<div>synthetic task view</div>');
+    if (url.pathname === '/task/task/update' && created) return reply(edit()!);
+    throw new Error('Unexpected test URL: ' + url.pathname);
+  };
+  return {
+    fetcher,
+    calls,
+    get postedFields() { return postedFields; },
+    get createdTask() { return created; },
+    clearCreated() { created = undefined; postedFields = undefined; },
+  };
+}
+
+function taskUpdateFetch() {
+  const calls: Array<{ url: URL; init: RequestInit }> = [];
+  const statuses: Array<[string, string]> = [
+    ['not_started', 'Não iniciada'], ['in_progress', 'Em andamento'], ['pending', 'Pendente'],
+    ['ready_for_acceptance', 'Pronta para homologação'], ['accepted', 'Homologada'], ['archived', 'Arquivada'], ['discontinued', 'Descontinuada'],
+  ];
+  const priorities: Array<[string, string]> = [['low', 'Baixa'], ['normal', 'Normal'], ['high', 'Alta']];
+  const original = { id: '902', title: 'Synthetic editable task', description: 'Original description', deadline: '01/12/2026', status: 'not_started', priority: 'normal' };
+  let current = { ...original };
+  let postedFields: URLSearchParams | undefined;
+  const list = () => `<table><tr><td><a data-url="/task/task/view?id=${current.id}">${current.title}</a></td><td>${statuses.find(([key]) => key === current.status)?.[1]}</td><td><a href="/project/project/view?id=7">Project</a></td></tr></table>`;
+  const form = () => `<form method="post" action="/task/task/update?id=${current.id}">
+    <input type="hidden" name="_csrf" value="task-update-csrf"><input name="Task[name]" value="${current.title}">
+    <textarea name="Task[description]">${current.description}</textarea><input name="Task[deadline]" value="${current.deadline}">
+    <select name="Task[priority]">${priorities.map(([key, label], index) => `<option value="${index}"${key === current.priority ? ' selected' : ''}>${label}</option>`).join('')}</select>
+    <select name="Task[status]">${statuses.map(([key, label], index) => `<option value="${index}"${key === current.status ? ' selected' : ''}>${label}</option>`).join('')}</select>
+  </form>`;
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    calls.push({ url, init });
+    if (url.pathname === '/auth/login' && init.method !== 'POST') return reply(loginPage, 200, { 'set-cookie': '_csrf=csrf-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/login' && init.method === 'POST') return reply('', 302, { location: '/auth/router', 'set-cookie': 'PHPSESSID=session-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/router') return reply('', 302, { location: '/task/task/mine' });
+    if (url.pathname === '/task/task/mine') return reply(authenticatedPage);
+    if (url.pathname === '/task/task/index') return reply(list());
+    if (url.pathname === '/task/task/update' && (init.method ?? 'GET') === 'GET') return reply(form());
+    if (url.pathname === '/task/task/update' && init.method === 'POST') {
+      postedFields = new URLSearchParams(String(init.body));
+      assert.equal(postedFields.get('_csrf'), 'task-update-csrf');
+      const statusIndex = Number(postedFields.get('Task[status]'));
+      const priorityIndex = Number(postedFields.get('Task[priority]'));
+      current = {
+        ...current,
+        status: statuses[statusIndex]?.[0] ?? current.status,
+        priority: priorities[priorityIndex]?.[0] ?? current.priority,
+        description: postedFields.get('Task[description]') ?? current.description,
+        deadline: postedFields.get('Task[deadline]') ?? current.deadline,
+      };
+      return reply('', 302, { location: `/task/task/view?id=${current.id}` });
+    }
+    throw new Error('Unexpected task update fixture URL: ' + url.pathname);
+  };
+  return {
+    fetcher,
+    calls,
+    get postedFields() { return postedFields; },
+    get task() { return { ...current }; },
+    reset() { current = { ...original }; postedFields = undefined; },
+    original,
+  };
 }
 
 function projectUpdateFetch(options: { duplicate?: boolean; missingProject?: boolean; wrongFormTitle?: boolean; originalBody?: string; hideStatusFromList?: boolean } = {}) {
@@ -121,6 +481,112 @@ function projectUpdateFetch(options: { duplicate?: boolean; missingProject?: boo
   return { fetcher, calls, get postedFields() { return postedFields; } };
 }
 
+function projectCrudFetch() {
+  type FixtureProject = { id: string; name: string; body: string; status: string; priority: string; start: string; manager: string; scope: string; tags: Map<string, string[]> };
+  const calls: Array<{ url: URL; init: RequestInit }> = [];
+  const projects = new Map<string, FixtureProject>();
+  let nextId = 701;
+  let createPost: URLSearchParams | undefined;
+  let clonePost: URLSearchParams | undefined;
+  const jsonReply = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' } });
+  const statusOptions = [['draft', '0', 'Em elaboração'], ['not_started', '1', 'Não iniciado'], ['in_progress', '2', 'Em andamento'], ['interrupted', '3', 'Interrompido'], ['finished', '4', 'Finalizado'], ['archived', '5', 'Arquivado']];
+  const priorityOptions = [['low', '0', 'Baixa'], ['normal', '1', 'Normal'], ['high', '2', 'Alta']];
+  const tagsHtml = (tags: Map<string, string[]>, creation = false) => projectTagGroups.map((group) => {
+    const selected = tags.get(group.id) ?? [];
+    const baseName = `TagGroup[${group.id}][inputTags]`;
+    const options = group.options.map(([id, label]) => `<option value="${id}"${selected.includes(id) ? ' selected' : ''}>${label}</option>`).join('');
+    if (group.multiple) return `<div class="field-taggroup-${group.id}-inputtags"><label>${group.name}</label><input type="hidden" name="${baseName}" value=""><select multiple name="${baseName}[]">${options}</select></div>`;
+    return `<div class="field-taggroup-${group.id}-inputtags"><label>${group.name}</label><select name="${baseName}">${creation || !selected.length ? '<option value="" selected>Selecione as tags</option>' : ''}${options}</select></div>`;
+  }).join('');
+  const tagLoader = (tags: Map<string, string[]>, creation = false) => {
+    const content = `{ content: ${JSON.stringify(tagsHtml(tags, creation))} }`.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+    return `<div id="tagLoader_project-form" x-data="${content}"></div>`;
+  };
+  const scopesFor = (manager: string) => manager === '19' ? { '2': 'GAB', '3': 'Planejamento' } : { '4': 'Obras' };
+  const createForm = () => `<form method="post" action="/project/project/create">
+    <input type="hidden" name="_csrf" value="create-csrf"><input name="Project[name]" aria-required="true">
+    <select name="Project[priority]">${priorityOptions.map(([key,id,label])=>`<option value="${id}"${key==='normal'?' selected':''}>${label}</option>`).join('')}</select>
+    <input name="Project[start]" aria-required="true" data-plugin-inputmask="inputmask_date">
+    <input name="Project[value]"><select name="Project[user_id]" aria-required="true"><option value="">Selecione</option><option value="19">Project manager</option><option value="20">Other manager</option></select>
+    <select name="Project[scope_id]" aria-required="true"><option value="">Selecione</option></select>
+    <select name="Project[status]" aria-required="true">${statusOptions.map(([key,id,label])=>`<option value="${id}"${key==='draft'?' selected':''}>${label}</option>`).join('')}</select>
+    <input name="Project[address]"><input type="hidden" name="Project[x]"><input type="hidden" name="Project[y]">
+    <select name="Project[city_id]"><option value="1" selected>Imbituba</option></select><select name="Project[indicator_id]"><option value="0" selected>Sem indicador</option></select>
+    <textarea name="Project[interruptedReason]"></textarea><textarea name="Project[body]"></textarea>${tagLoader(new Map(), true)}</form>`;
+  const listPage = (query: string) => {
+    const found = [...projects.values()].filter(project => !query || project.name.toLowerCase().includes(query.toLowerCase()));
+    const rows = found.map(project => `<div class="row border-bottom"><td><a href="/project/project/view?id=${project.id}">${project.name} | #${project.id} | 27/11/2026 - 27/11/2026</a></td><td>2026</td><td>${statusOptions.find(([key])=>key===project.status)?.[2]}</td><td>${priorityOptions.find(([key])=>key===project.priority)?.[2]}</td><a data-action="delete" data-url="/project/project/delete?id=${project.id}"></a></div>`).join('');
+    return `<html><head><meta name="csrf-param" content="_csrf"><meta name="csrf-token" content="delete-csrf"></head>${rows}</html>`;
+  };
+  const formPage = (project: FixtureProject) => `<form method="post" action="/project/project/update?id=${project.id}">
+    <input name="_csrf" value="edit-csrf"><input name="Project[name]" value="${project.name}">
+    <select name="Project[status]">${statusOptions.map(([key,id,label])=>`<option value="${id}"${key===project.status?' selected':''}>${label}</option>`).join('')}</select>
+    <select name="Project[priority]">${priorityOptions.map(([key,id,label])=>`<option value="${id}"${key===project.priority?' selected':''}>${label}</option>`).join('')}</select>
+    <input name="Project[start]" value="${project.start}"><input name="Project[value]" value="100"><select name="Project[user_id]"><option value="${project.manager}" selected>Project manager</option></select>
+    <select name="Project[scope_id]"><option value="${project.scope}" selected>GAB</option></select><input name="Project[address]" value="Rua do Teste"><input name="Project[x]" value="0"><input name="Project[y]" value="0">
+    <select name="Project[city_id]"><option value="1" selected>Imbituba</option></select><select name="Project[indicator_id]"><option value="0" selected>Sem indicador</option></select>
+    <textarea name="Project[interruptedReason]"></textarea><textarea name="Project[body]">${project.body}</textarea>${tagLoader(project.tags)}
+  </form>`;
+  const cloneForm = (project: FixtureProject) => `<form method="post" action="/project/project/clone?id=${project.id}">
+    <input name="_csrf" value="clone-csrf"><select name="CloneForm[scope_id]"><option value="${project.scope}" selected>GAB</option></select>
+    <input name="CloneForm[name]" value="${project.name} (cópia)"><input name="CloneForm[start]" value="${project.start}">
+    ${['withAttachments','withTaskAttachments','withTaskWeight','withTaskToPanel'].map(name=>`<input type="hidden" name="CloneForm[${name}]" value="0"><input type="checkbox" name="CloneForm[${name}]" value="1" checked>`).join('')}
+  </form>`;
+  const detail = (project: FixtureProject) => `<div class="main-content"><h2 class="mb-0 text-justify">${project.name} (#${project.id})</h2><div class="col-12 mb-3 text-justify">${project.body}</div></div>`;
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    calls.push({ url, init });
+    if (url.pathname === '/auth/login' && init.method !== 'POST') return reply(loginPage, 200, { 'set-cookie': '_csrf=csrf-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/login' && init.method === 'POST') return reply('', 302, { location: '/auth/router', 'set-cookie': 'PHPSESSID=session-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/router') return reply('', 302, { location: '/task/task/mine' });
+    if (url.pathname === '/task/task/mine') return reply(authenticatedPage);
+    if (url.pathname === '/project/project/index' && (init.method ?? 'GET') === 'GET') return reply(listPage(url.searchParams.get('ProjectSearch[search]') ?? ''));
+    if (url.pathname === '/project/project/create' && (init.method ?? 'GET') === 'GET') return reply(createForm());
+    if (url.pathname === '/project/project/get-project-scopes-from-user' && (init.method ?? 'GET') === 'GET') {
+      return jsonReply(scopesFor(url.searchParams.get('user_id') ?? ''));
+    }
+    if (url.pathname === '/project/project/create' && init.method === 'POST') {
+      createPost = new URLSearchParams(String(init.body));
+      const id = String(nextId++);
+      const tags = new Map<string,string[]>();
+      for (const group of projectTagGroups) {
+        const field = `TagGroup[${group.id}][inputTags]`;
+        tags.set(group.id, group.multiple ? createPost.getAll(field+'[]').filter(Boolean) : createPost.getAll(field).filter(Boolean));
+      }
+      const status = statusOptions.find(([,value])=>value===createPost!.get('Project[status]'))?.[0] ?? 'draft';
+      const priority = priorityOptions.find(([,value])=>value===createPost!.get('Project[priority]'))?.[0] ?? 'normal';
+      projects.set(id,{id,name:createPost.get('Project[name]')!,body:createPost.get('Project[body]')!,status,priority,start:createPost.get('Project[start]')!,manager:createPost.get('Project[user_id]')!,scope:createPost.get('Project[scope_id]')!,tags});
+      return reply('',302,{location:'/project/project/index'});
+    }
+    if (url.pathname === '/project/project/update' && (init.method ?? 'GET') === 'GET') {
+      const project=projects.get(url.searchParams.get('id')??'');return project?reply(formPage(project)):reply('<main>Not found</main>',404);
+    }
+    if (url.pathname === '/project/project/update' && init.method === 'POST') {
+      const project=projects.get(url.searchParams.get('id')??'');if(!project) return reply('<main>Not found</main>',404);
+      const fields=new URLSearchParams(String(init.body));project.body=fields.get('Project[body]')??project.body;
+      project.status=statusOptions.find(([,value])=>value===fields.get('Project[status]'))?.[0]??project.status;
+      return reply('',302,{location:`/project/project/view?id=${project.id}`});
+    }
+    if (url.pathname === '/project/project/view') {
+      const project=projects.get(url.searchParams.get('id')??'');return project?reply(detail(project)):reply('<main>Not found</main>',404);
+    }
+    if (url.pathname === '/project/project/clone' && (init.method ?? 'GET') === 'GET') {
+      const project=projects.get(url.searchParams.get('id')??'');return project?reply(cloneForm(project)):reply('<main>Not found</main>',404);
+    }
+    if (url.pathname === '/project/project/clone' && init.method === 'POST') {
+      clonePost=new URLSearchParams(String(init.body));const source=projects.get(url.searchParams.get('id')??'');if(!source)return reply('<main>Not found</main>',404);
+      const id=String(nextId++);projects.set(id,{...source,id,name:clonePost.get('CloneForm[name]')!,start:clonePost.get('CloneForm[start]')!,scope:clonePost.get('CloneForm[scope_id]')!,tags:new Map([...source.tags].map(([key,values])=>[key,[...values]]))});
+      return reply('',302,{location:'/project/project/index'});
+    }
+    if (url.pathname === '/project/project/delete' && init.method === 'POST') {
+      assert.equal(new Headers(init.headers).get('X-CSRF-Token'),'delete-csrf');assert.equal(init.body,undefined);
+      projects.delete(url.searchParams.get('id')??'');return jsonReply({success:true});
+    }
+    throw new Error('Unexpected test URL: '+url.pathname);
+  };
+  return {fetcher,calls,projects,get createPost(){return createPost},get clonePost(){return clonePost}};
+}
+
 test('searches observed task list with CSRF login, status filter and bounded output', async () => {
   const mock = authenticatedFetch(taskHtml, '/task/task/index');
   const result = await new CongresClient(mock.fetcher, env).searchTasks({ status: 'in_progress', page: 1, limit: 1 });
@@ -137,6 +603,357 @@ test('searches observed task list with CSRF login, status filter and bounded out
   assert.equal(mock.calls.length, 5);
 });
 
+test('strips the observed task detail id suffix so exact-title lookup uses the actual task name', async () => {
+  const html = '<table><tr><td><a href="/task/task/view?id=42">Synthetic task (#42)</a></td><td>Project</td><td>Em andamento</td><td><a href="/project/project/view?id=7">Project</a></td></tr></table>';
+  const mock = authenticatedFetch(html, '/task/task/index');
+  const result = await new CongresClient(mock.fetcher, env).searchTasks({ query: 'Synthetic task', page: 1, limit: 10 });
+  assert.deepEqual(result.items, [{ id: '42', title: 'Synthetic task', status: 'in_progress', projectId: '7' }]);
+});
+
+test('reads task detail fields by unique exact title and never posts the edit form', async () => {
+  const updateForm = `<form method="post" action="/task/task/update?id=42">
+    <input name="_csrf" value="synthetic-csrf"><input name="Task[name]" value="Synthetic task">
+    <textarea name="Task[description]">Safe synthetic task description</textarea>
+    <input name="Task[deadline]" value="2026-11-27">
+    <select name="Task[priority]"><option>Baixa</option><option selected>Normal</option><option>Alta</option></select>
+    <select name="Task[status]"><option>Não iniciada</option><option selected>Em andamento</option><option>Pendente</option><option>Pronta para homologação</option></select>
+    <input name="Task[value]" value="100"><select name="Task[dependent_id]"><option value="0">None</option></select>
+  </form>`;
+  const mock = authenticatedFetch(taskDetailsListHtml, '/task/task/index', {
+    extraPages: {
+      '/task/task/view': '<h2 class="modal-title">Synthetic task</h2>',
+      '/task/task/update': updateForm,
+    },
+  });
+  const result = await new CongresClient(mock.fetcher, env).getTaskDetails({ taskName: 'Synthetic task' });
+  assert.deepEqual(result, {
+    id: '42', title: 'Synthetic task', description: 'Safe synthetic task description', deadline: '2026-11-27',
+    priority: 'normal', status: 'in_progress', projectId: '7',
+  });
+  const upstreamCalls = mock.calls.filter(({ url }) => url.pathname !== '/auth/login' && url.pathname !== '/auth/router' && url.pathname !== '/task/task/mine');
+  assert.deepEqual(upstreamCalls.map(({ url, init }) => [url.pathname, init.method ?? 'GET']), [
+    ['/task/task/index', 'GET'], ['/task/task/view', 'GET'], ['/task/task/update', 'GET'],
+  ]);
+  assert.equal(upstreamCalls[0].url.searchParams.get('Task[name]'), 'Synthetic task');
+  assert.equal(upstreamCalls[1].url.searchParams.get('id'), '42');
+  assert.equal(upstreamCalls[2].url.searchParams.get('id'), '42');
+});
+
+test('updates only requested fields on one exact task and verifies them by GET read-back', async () => {
+  const setup = taskUpdateFetch();
+  const original = setup.task;
+  try {
+    const result = await new CongresClient(setup.fetcher, env).updateTask({
+      taskName: 'Synthetic editable task',
+      status: 'pending',
+      priority: 'high',
+      description: 'Updated synthetic description',
+      deadline: '15/12/2026',
+      confirm: true,
+    });
+    assert.deepEqual(result, {
+      taskName: 'Synthetic editable task', status: 'pending', priority: 'high', verified: true,
+      updatedFields: ['status', 'priority', 'description', 'deadline'],
+    });
+    assert.deepEqual(setup.task, {
+      ...original, status: 'pending', priority: 'high', description: 'Updated synthetic description', deadline: '15/12/2026',
+    });
+    assert.equal(setup.postedFields?.get('_csrf'), 'task-update-csrf');
+    assert.equal(setup.postedFields?.get('Task[name]'), original.title);
+    assert.equal(setup.postedFields?.get('Task[status]'), '2');
+    assert.equal(setup.postedFields?.get('Task[priority]'), '2');
+    assert.equal(setup.calls.filter((call) => call.url.pathname === '/task/task/update' && call.init.method === 'POST').length, 1);
+    assert.equal(setup.calls.filter((call) => call.url.pathname === '/task/task/update' && (call.init.method ?? 'GET') === 'GET').length, 2);
+  } finally {
+    setup.reset();
+  }
+  assert.deepEqual(setup.task, original, 'The synthetic task fixture was not restored after the update test');
+});
+
+test('requires explicit approval and at least one field before task update requests', async () => {
+  const setup = taskUpdateFetch();
+  const client = new CongresClient(setup.fetcher, env);
+  await assert.rejects(client.updateTask({ taskName: 'Synthetic editable task', status: 'pending', confirm: false } as never), CongresError);
+  await assert.rejects(client.updateTask({ taskName: 'Synthetic editable task', confirm: true } as never), /at least one task field/);
+  assert.equal(setup.calls.length, 0);
+  assert.deepEqual(setup.task, setup.original);
+});
+
+test('updates only descriptive own-profile fields, omits passwords and restores the synthetic fixture', async () => {
+  const setup = ownProfileFetch();
+  const original = structuredClone(setup.original);
+  try {
+    const result = await new CongresClient(setup.fetcher, env).updateOwnProfile({
+      phone: '700-800',
+      notes: 'Updated synthetic notes',
+      confirm: true,
+    });
+    assert.deepEqual(result, { updatedFields: ['phone', 'notes'], verified: true });
+    assert.equal(setup.state['Person[phone]'], '700-800');
+    assert.equal(setup.state['Person[obs]'], 'Updated synthetic notes');
+    assert.equal(setup.state['User[username]'], original['User[username]']);
+    assert.equal(setup.state['User[scope_id]'], original['User[scope_id]']);
+    const post = setup.calls.find((call) => call.url.pathname === '/user/me' && call.init.method === 'POST');
+    assert(post);
+    const fields = new URLSearchParams(String(post.init.body));
+    assert.equal(fields.get('Person[phone]'), '700-800');
+    assert.equal(fields.get('Person[obs]'), 'Updated synthetic notes');
+    for (const passwordField of ['User[password_old]', 'User[password_raw]', 'User[password_confirm]']) assert.equal(fields.has(passwordField), false);
+    assert.equal(fields.has('Person[avatarUpload]'), false);
+    assert.equal(new Headers(post.init.headers).get('referer'), 'https://imbituba.congres.com.br/user/me');
+    assert.equal(setup.calls.filter((call) => call.url.pathname === '/user/me' && call.init.method === 'POST').length, 1);
+  } finally {
+    setup.restore();
+  }
+  assert.deepEqual(setup.state, original, 'The synthetic profile fixture was not restored after the update test');
+});
+
+test('profile update requires confirmation, a supported field and plain text before authentication', async () => {
+  const setup = ownProfileFetch();
+  const client = new CongresClient(setup.fetcher, env);
+  await assert.rejects(client.updateOwnProfile({ phone: '700-800', confirm: false } as never), CongresError);
+  await assert.rejects(client.updateOwnProfile({ confirm: true } as never), /at least one supported own-profile field/);
+  await assert.rejects(client.updateOwnProfile({ name: '<script>', confirm: true }), /valid bounded plain text/);
+  assert.equal(setup.calls.length, 0);
+  assert.deepEqual(setup.state, setup.original);
+});
+
+test('changes only a named scope filter, verifies it by GET, and restores the synthetic fixture', async () => {
+  const path = '/project/project/dashboard';
+  const setup = scopeFilterFetch(path);
+  try {
+    const result = await new CongresClient(setup.fetcher, env).setScopeFilter({
+      page: 'project_dashboard', scope: 'Escopo sintético', confirm: true,
+    });
+    assert.deepEqual(result, { page: 'project_dashboard', scope: 'Escopo sintético', changed: true, verified: true });
+    assert.equal(setup.selectedScope, '17');
+    assert.equal(setup.calls.filter((call) => call.url.pathname === path && call.init.method === 'POST').length, 1);
+    assert.equal(setup.calls.filter((call) => call.url.pathname === path && (call.init.method ?? 'GET') === 'GET').length, 3);
+  } finally {
+    setup.restore();
+  }
+  assert.equal(setup.selectedScope, setup.original, 'The synthetic scope filter fixture was not restored after the update test');
+});
+
+test('scope filter requires confirmation, a fixed page and a visible exact option before authentication', async () => {
+  const setup = scopeFilterFetch('/project/project/dashboard');
+  const client = new CongresClient(setup.fetcher, env);
+  await assert.rejects(client.setScopeFilter({ page: 'project_dashboard', scope: 'Escopo sintético', confirm: false } as never), CongresError);
+  await assert.rejects(client.setScopeFilter({ page: 'unknown', scope: 'Escopo sintético', confirm: true } as never), CongresError);
+  await assert.rejects(client.setScopeFilter({ page: 'project_dashboard', scope: '<script>', confirm: true }), /bounded plain-text/);
+  assert.equal(setup.calls.length, 0);
+  assert.equal(setup.selectedScope, setup.original);
+});
+
+test('reads task creation choices without exposing option identifiers', async () => {
+  const setup = taskCreateFetch();
+  const fields = await new CongresClient(setup.fetcher, env).getTaskCreateFields();
+  assert.deepEqual(fields.statuses, ['not_started', 'in_progress', 'pending', 'ready_for_acceptance']);
+  assert.deepEqual(fields.priorities, ['low', 'normal', 'high']);
+  assert.deepEqual(fields.panels, ['Panel A']);
+  assert.deepEqual(fields.recipientPanels, ['Panel B', 'Panel C']);
+  assert.deepEqual(fields.recurrenceOptions, ['Sem recorrência', 'Semanal']);
+  assert.equal(setup.calls.some((call) => call.init.method === 'POST' && call.url.pathname === '/task/task/create'), false);
+});
+
+test('creates one synthetic task from current form choices and reports fields not verifiable by read-back', async () => {
+  const setup = taskCreateFetch();
+  try {
+    const result = await new CongresClient(setup.fetcher, env).createTask({
+      taskName: 'Synthetic task',
+      description: 'Synthetic task description',
+      panel: 'Panel A',
+      recipientPanels: ['Panel C'],
+      deadline: '30/11/2026',
+      recurrence: 'Semanal',
+      recurrenceDate: '07/12/2026',
+      status: 'in_progress',
+      priority: 'high',
+      confirm: true,
+    });
+    assert.deepEqual(result, {
+      taskName: 'Synthetic task',
+      created: true,
+      status: 'in_progress',
+      priority: 'high',
+      verifiedFields: ['title', 'status', 'priority', 'description', 'deadline'],
+      unverifiedFields: ['panel', 'recipientPanels', 'recurrence', 'recurrenceDate'],
+    });
+    assert.equal(setup.postedFields?.get('Task[name]'), 'Synthetic task');
+    assert.equal(setup.postedFields?.get('Task[panel_id]'), '8');
+    assert.deepEqual(setup.postedFields?.getAll('Task[to_panel_id][]'), ['10']);
+    assert.equal(setup.postedFields?.get('Task[recurrence]'), '2');
+    assert.equal(setup.postedFields?.has('Attachment[files][]'), false);
+    assert.equal(setup.calls.filter((call) => call.url.pathname === '/task/task/create' && call.init.method === 'POST').length, 1);
+  } finally {
+    setup.clearCreated();
+  }
+  assert.equal(setup.createdTask, undefined);
+  assert.equal(setup.postedFields, undefined);
+});
+
+test('requires explicit approval before task creation and sends no request without it', async () => {
+  const setup = taskCreateFetch();
+  const client = new CongresClient(setup.fetcher, env);
+  await assert.rejects(client.createTask({ taskName: 'Synthetic task', panel: 'Panel A', status: 'not_started', priority: 'normal', confirm: false } as never), CongresError);
+  assert.equal(setup.calls.length, 0);
+});
+
+test('creates one synthetic personal task, verifies its unique title, and restores fixture state', async () => {
+  const setup = taskCreateFetch();
+  try {
+    const result = await new CongresClient(setup.fetcher, env).createPersonalTask({ taskName: 'Synthetic personal task', confirm: true });
+    assert.deepEqual(result, { taskName: 'Synthetic personal task', created: true, verified: true });
+    assert.equal(setup.postedFields?.get('Task[name]'), 'Synthetic personal task');
+    assert.equal(setup.calls.filter((call) => call.url.pathname === '/task/task/create-personal-task' && call.init.method === 'POST').length, 1);
+  } finally {
+    setup.clearCreated();
+  }
+  assert.equal(setup.createdTask, undefined);
+  assert.equal(setup.postedFields, undefined);
+});
+
+test('requires explicit approval before creating a personal task', async () => {
+  const setup = taskCreateFetch();
+  await assert.rejects(new CongresClient(setup.fetcher, env).createPersonalTask({ taskName: 'Synthetic personal task', confirm: false } as never), CongresError);
+  assert.equal(setup.calls.length, 0);
+});
+
+test('reads both dynamic tag catalogs with labels and permission choices but no internal IDs', async () => {
+  const mock = tagCatalogFetch();
+  const client = new CongresClient(mock.fetcher, env);
+  const project = await client.getTagCatalog({ module: 'project' });
+  assert.deepEqual(project.groups, [{
+    name: 'Área', order: 0, required: false, minRole: tagRoleOptions[0], multiple: false, recursive: false,
+    tags: [{ name: 'Infraestrutura', order: 0 }],
+  }]);
+  assert.deepEqual(project.minRoleOptions, tagRoleOptions);
+  assert(!('id' in project.groups[0]));
+  const tasks = await client.getTagCatalog({ module: 'project_task' });
+  assert.deepEqual(tasks, { module: 'project_task', minRoleOptions: tagRoleOptions, groups: [] });
+  const reads = mock.calls.filter(({ url }) => url.pathname.startsWith('/tag/'));
+  assert.deepEqual(reads.map(({ url, init }) => [url.pathname, init.method ?? 'GET']), [
+    ['/tag/project-index', 'GET'], ['/tag/project-task-index', 'GET'],
+  ]);
+});
+
+test('reads and manages both reference catalogs through synthetic reversible mutations', async () => {
+  for (const catalog of ['event_types', 'person_roles'] as const) {
+    const setup = referenceCatalogFetch(catalog);
+    const client = new CongresClient(setup.fetcher, env);
+    try {
+      const listed = await client.getReferenceCatalog({ catalog });
+      assert.deepEqual(listed, { catalog, items: ['Reunião sintética', 'Evento em uso'] });
+
+      const created = await client.manageReferenceCatalog({ action: 'create', catalog, name: 'Temporary reference', confirm: true });
+      assert.deepEqual(created, { action: 'create', catalog, name: 'Temporary reference', verified: true });
+      const renamed = await client.manageReferenceCatalog({ action: 'rename', catalog, name: 'Temporary reference', newName: 'Temporary renamed reference', confirm: true });
+      assert.deepEqual(renamed, { action: 'rename', catalog, name: 'Temporary renamed reference', verified: true });
+      await assert.rejects(() => client.manageReferenceCatalog({ action: 'delete', catalog, name: 'Evento em uso', confirm: true }), /currently in use/);
+      const deleted = await client.manageReferenceCatalog({ action: 'delete', catalog, name: 'Temporary renamed reference', confirm: true });
+      assert.deepEqual(deleted, { action: 'delete', catalog, name: 'Temporary renamed reference', verified: true });
+
+      const renamedOriginal = await client.manageReferenceCatalog({ action: 'rename', catalog, name: 'Reunião sintética', newName: 'Temporary renamed original', confirm: true });
+      assert.deepEqual(renamedOriginal, { action: 'rename', catalog, name: 'Temporary renamed original', verified: true });
+      await client.manageReferenceCatalog({ action: 'rename', catalog, name: 'Temporary renamed original', newName: 'Reunião sintética', confirm: true });
+    } finally {
+      setup.restore();
+    }
+    assert.deepEqual(setup.items.map(({ id, name, count }) => ({ id, name, count })), [
+      { id: 3, name: 'Reunião sintética', count: 0 },
+      { id: 4, name: 'Evento em uso', count: 1 },
+    ]);
+  }
+});
+
+test('reference catalog changes require explicit confirmation before authentication or writes', async () => {
+  const setup = referenceCatalogFetch('event_types');
+  await assert.rejects(() => new CongresClient(setup.fetcher, env).manageReferenceCatalog({
+    action: 'create', catalog: 'event_types', name: 'No approval', confirm: false,
+  } as never), CongresError);
+  assert.equal(setup.calls.length, 0);
+});
+
+test('reads a minimized routine catalog and applies reversible fixture-only routine mutations', async () => {
+  const mock = routineFetch();
+  const client = new CongresClient(mock.fetcher, env);
+  try {
+    assert.deepEqual(await client.getRoutines(), {
+      routines: [{ name: 'Synthetic routine', active: true, shared: false, itemCount: 0, assigneeCount: 0 }],
+    });
+    const created = await client.manageRoutines({ action: 'create', routineName: 'Synthetic routine created', confirm: true });
+    assert.deepEqual(created, { action: 'create', routineName: 'Synthetic routine created', verified: true, updatedFields: ['name'] });
+    const renamed = await client.manageRoutines({ action: 'update', routineName: 'Synthetic routine', newName: 'Synthetic routine renamed', active: false, shared: true, confirm: true });
+    assert.deepEqual(renamed, { action: 'update', routineName: 'Synthetic routine renamed', verified: true, updatedFields: ['name', 'active', 'shared'] });
+    const deleted = await client.manageRoutines({ action: 'delete', routineName: 'Synthetic routine renamed', confirm: true });
+    assert.deepEqual(deleted, { action: 'delete', routineName: 'Synthetic routine renamed', verified: true, updatedFields: [] });
+    assert.deepEqual(mock.routines.map(({ name }) => name), ['Synthetic routine created']);
+    const createdPost = mock.calls.find(({ url, init }) => url.pathname === '/task/routine/create' && init.method === 'POST');
+    assert(createdPost);
+    assert.equal(createdPost.url.searchParams.get('scope_id'), '123');
+    assert.equal(createdPost.init.body, '{}');
+  } finally {
+    mock.restore();
+  }
+  assert.deepEqual(mock.routines, mock.original);
+});
+
+test('routine mutations require explicit confirmation before authentication or writes', async () => {
+  const mock = routineFetch();
+  await assert.rejects(() => new CongresClient(mock.fetcher, env).manageRoutines({
+    action: 'delete', routineName: 'Synthetic routine', confirm: false as never,
+  }));
+  assert.equal(mock.calls.length, 0);
+  assert.deepEqual(mock.routines, mock.original);
+});
+
+test('maps all seven observed global project tag actions with exact names and post-write read-back', async (t) => {
+  const cases: Array<{ name: string; input: ProjectTagCatalogMutationInput; expected: string[] }> = [
+    { name: 'create_group', input: { action: 'create_group', groupName: 'Novo Grupo', required: false, multiple: false, minRole: tagRoleOptions[0], recursive: false, confirm: true }, expected: ['/tag/create-group', '/tag/update-group'] },
+    { name: 'update_group', input: { action: 'update_group', groupName: 'Área', required: true, multiple: true, minRole: tagRoleOptions[1], recursive: true, confirm: true }, expected: ['/tag/update-group'] },
+    { name: 'delete_group', input: { action: 'delete_group', groupName: 'Área', confirm: true }, expected: ['/tag/delete-group'] },
+    { name: 'reorder_group', input: { action: 'reorder_group', groupName: 'Área', orderedGroupNames: ['Área'], confirm: true }, expected: ['/tag/re-order'] },
+    { name: 'create_tag', input: { action: 'create_tag', groupName: 'Área', tagName: 'Nova opção', confirm: true }, expected: ['/tag/create'] },
+    { name: 'update_tag', input: { action: 'update_tag', groupName: 'Área', tagName: 'Infraestrutura', newName: 'Infraestrutura nova', confirm: true }, expected: ['/tag/update'] },
+    { name: 'delete_tag', input: { action: 'delete_tag', groupName: 'Área', tagName: 'Infraestrutura', confirm: true }, expected: ['/tag/delete'] },
+  ];
+  for (const item of cases) await t.test(item.name, async () => {
+    const mock = tagCatalogFetch();
+    const result = await new CongresClient(mock.fetcher, env).manageProjectTagCatalog(item.input);
+    assert.equal(result.action, item.input.action);
+    assert.equal(result.verified, true);
+    const writes = mock.calls.filter(({ url, init }) => url.pathname.startsWith('/tag/') && init.method === 'POST');
+    assert.deepEqual(writes.map(({ url }) => url.pathname), item.expected);
+    assert(writes.every(({ init }) => new Headers(init.headers).get('x-csrf-token') === 'csrf-fixture-123'));
+  });
+});
+
+test('requires explicit confirmation before any tag catalog mutation request', async () => {
+  const mock = tagCatalogFetch();
+  await assert.rejects(() => new CongresClient(mock.fetcher, env).manageProjectTagCatalog({
+    action: 'delete_tag', groupName: 'Área', tagName: 'Infraestrutura', confirm: false as never,
+  }));
+  assert.equal(mock.calls.filter(({ url, init }) => url.pathname.startsWith('/tag/') && init.method === 'POST').length, 0);
+});
+
+test('rejects ambiguous, missing or mismatched task titles before exposing details', async () => {
+  const duplicate = '<table><tr><td><a href="/task/task/view?id=42">Synthetic task</a></td><td>Project</td><td>Em andamento</td></tr><tr><td><a href="/task/task/view?id=43">Synthetic task</a></td><td>Project</td><td>Em andamento</td></tr></table>';
+  const duplicateMock = authenticatedFetch(duplicate, '/task/task/index');
+  await assert.rejects(new CongresClient(duplicateMock.fetcher, env).getTaskDetails({ taskName: 'Synthetic task' }), /More than one task/);
+  assert.equal(duplicateMock.calls.some(({ url }) => url.pathname === '/task/task/view'), false);
+
+  const missingMock = authenticatedFetch('<table></table>', '/task/task/index');
+  await assert.rejects(new CongresClient(missingMock.fetcher, env).getTaskDetails({ taskName: 'Synthetic task' }), /No visible task/);
+
+  const mismatchedMock = authenticatedFetch(taskDetailsListHtml, '/task/task/index', {
+    extraPages: {
+      '/task/task/view': '<h2 class="modal-title">Synthetic task</h2>',
+      '/task/task/update': '<form method="post" action="/task/task/update?id=42"><input name="Task[name]" value="Another task"></form>',
+    },
+  });
+  await assert.rejects(new CongresClient(mismatchedMock.fetcher, env).getTaskDetails({ taskName: 'Synthetic task' }), /missing a required field or belongs to another title/);
+});
+
 test('searches observed project list and maps verified status and priority labels', async () => {
   const mock = authenticatedFetch(projectHtml, '/project/project/index');
   const result = await new CongresClient(mock.fetcher, env).searchProjects({ query: 'Synthetic', status: 'in_progress', tagId: '123', page: 1 });
@@ -151,6 +968,61 @@ test('searches observed project list and maps verified status and priority label
   assert.equal(url.searchParams.get('ProjectSearch[status][]'), '2');
   assert.equal(url.searchParams.get('ProjectSearch[searchTags][]'), '123');
   assert.equal(url.searchParams.get('per-page'), '10');
+});
+
+test('reads bounded work views through fixed GET routes and omits internal record IDs', async () => {
+  const views = [
+    { view: 'my_tasks', path: '/task/task/mine', html: taskHtml, kind: 'tasks', title: 'Synthetic task' },
+    { view: 'user_tasks', path: '/user/task', html: taskHtml, kind: 'tasks', title: 'Synthetic task' },
+    { view: 'user_projects', path: '/user/project', html: projectHtml, kind: 'projects', title: 'Synthetic project' },
+    { view: 'project_boards', path: '/project/project/boards', html: projectHtml, kind: 'projects', title: 'Synthetic project' },
+    { view: 'project_dashboard', path: '/project/project/dashboard', html: projectHtml, kind: 'projects', title: 'Synthetic project' },
+    { view: 'task_boards', path: '/task/task/boards', html: taskHtml, kind: 'tasks', title: 'Synthetic task' },
+    { view: 'task_calendar', path: '/task/task/calendar', html: taskHtml, kind: 'tasks', title: 'Synthetic task' },
+    { view: 'task_dashboard', path: '/task/task/dashboard', html: taskHtml, kind: 'tasks', title: 'Synthetic task' },
+  ] as const;
+  for (const item of views) {
+    const fixture = authenticatedFetch(item.html, item.path, { homePage: item.path === '/task/task/mine' ? item.html : authenticatedPage });
+    const result = await new CongresClient(fixture.fetcher, env).getWorkView({ view: item.view, limit: 1 });
+    assert.equal(result.view, item.view);
+    assert.equal(result.kind, item.kind);
+    assert.equal(result.count, 1);
+    assert.equal(result.items[0].title, item.title);
+    assert.equal('id' in result.items[0], false);
+    assert(fixture.calls.filter((call) => call.url.pathname === item.path).every((call) => (call.init.method ?? 'GET') === 'GET'));
+  }
+});
+
+test('reads six fixed page structures without returning table row values or CSRF', async () => {
+  const html = '<title>Reference Structure</title><h1>Calendar access levels</h1><form><input name="_csrf" value="secret-token"><select name="CalendarConfig[level]"><option value="42">Private</option></select></form><table><thead><tr><th>Level</th><th>Description</th></tr></thead><tbody><tr><td>Private</td><td>Private row content</td></tr></tbody></table>';
+  const pages = [
+    ['calendars', '/client/view-calendars-structure'], ['panels', '/client/view-panel-structure'],
+    ['user_calendar', '/user/calendar'], ['user_directory', '/user/index'],
+    ['user_performance', '/user/performance'], ['routine_view', '/task/routine/view'],
+  ] as const;
+  for (const [kind, path] of pages) {
+    const fixture = authenticatedFetch(html, path);
+    const result = await new CongresClient(fixture.fetcher, env).getPageStructure({ kind });
+    assert.deepEqual(result, {
+      kind,
+      title: 'Reference Structure',
+      headings: kind === 'calendars' || kind === 'panels' ? ['Calendar access levels'] : [],
+      tables: [{ columns: ['Level', 'Description'], rowCount: 1 }],
+      formFields: ['CalendarConfig[level]'],
+    });
+    assert.equal(JSON.stringify(result).includes('Private row content'), false);
+    assert.equal(JSON.stringify(result).includes('secret-token'), false);
+    assert(fixture.calls.filter((call) => call.url.pathname === path).every((call) => (call.init.method ?? 'GET') === 'GET'));
+  }
+});
+
+test('reads only distinct template names from the authenticated email template list', async () => {
+  const html = '<table><tr><td><a href="/mail-template/view?id=17">Task response (#17)</a></td></tr><tr><td><a data-url="/mail-template/view?id=19">Task response (#19)</a></td></tr><tr><td><a href="/mail-template/view?id=20">Closure notice</a></td></tr></table>';
+  const fixture = authenticatedFetch(html, '/mail-template/task');
+  const result = await new CongresClient(fixture.fetcher, env).getMailTemplates();
+  assert.deepEqual(result, { templates: ['Task response', 'Closure notice'] });
+  assert.equal(JSON.stringify(result).includes('id'), false);
+  assert(fixture.calls.filter((call) => call.url.pathname === '/mail-template/task').every((call) => (call.init.method ?? 'GET') === 'GET'));
 });
 
 test('strips the observed project id and date suffix from the displayed title', async () => {
@@ -297,6 +1169,80 @@ test('updates only requested dynamic tags and verifies the project form read-bac
   assert(mock.calls.some(({ url }) => url.pathname === '/project/project/index'));
 });
 
+test('creates, edits, clones, and deletes one exact synthetic project through observed forms', async () => {
+  const mock = projectCrudFetch();
+  const client = new CongresClient(mock.fetcher, env);
+  const title = 'Synthetic CRUD project';
+  const copyTitle = 'Synthetic CRUD project copy';
+
+  await assert.rejects(
+    client.createProject({
+      projectName: title, description: 'Status: Em elaboração', startDate: '2026-11-27',
+      manager: 'Project manager', scope: 'GAB', status: 'draft', priority: 'normal', confirm: false,
+    } as never),
+    (error: unknown) => error instanceof CongresError && error.code === 'contract',
+  );
+  assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/project/project/create' && init.method === 'POST').length, 0);
+  await assert.rejects(
+    client.createProject({
+      projectName: title, description: 'Status: Em andamento', startDate: '2026-11-27',
+      manager: 'Project manager', scope: 'GAB', status: 'draft', priority: 'normal', confirm: true,
+    }),
+    (error: unknown) => error instanceof CongresError && error.code === 'contract',
+  );
+  assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/project/project/create' && init.method === 'POST').length, 0);
+
+  const options = await client.getProjectCreateFields({ manager: 'Project manager' });
+  assert(options.managers.includes('Project manager'));
+  assert(options.scopes?.includes('GAB'));
+  assert.deepEqual(options.groups.map(({ name }) => name), ['Área', 'Tipo', 'Bairro', 'Vereador', 'Programa', 'Projetista']);
+
+  const created = await client.createProject({
+    projectName: title,
+    description: 'Rua de teste.',
+    startDate: '2026-11-27',
+    manager: 'Project manager',
+    scope: 'GAB',
+    status: 'draft',
+    priority: 'normal',
+    groups: [
+      { group: 'Tipo', tags: ['Edificação'] },
+      { group: 'Bairro', tags: ['Village'] },
+      { group: 'Projetista', tags: ['Amurel'] },
+    ],
+    confirm: true,
+  });
+  assert.deepEqual(created, { projectName: title, status: 'draft', priority: 'normal', verified: true });
+  assert.equal(mock.createPost?.get('Project[body]'), 'Rua de teste.\nStatus: Em elaboração');
+  assert.equal(mock.createPost?.get('Project[start]'), '27/11/2026');
+  assert.equal(mock.createPost?.get('TagGroup[4][inputTags]'), '290');
+  assert.deepEqual(mock.createPost?.getAll('TagGroup[16][inputTags][]'), ['339']);
+  assert.equal(mock.createPost?.get('TagGroup[14][inputTags]'), '305');
+
+  const updated = await client.updateProject({ projectName: title, status: 'not_started' });
+  assert.equal(updated.verified, true);
+  assert.equal(updated.status, 'not_started');
+
+  const copied = await client.cloneProject({ projectName: title, copyName: copyTitle, confirm: true });
+  assert.deepEqual(copied, { sourceProjectName: title, projectName: copyTitle, status: 'not_started', verified: true });
+  for (const flag of ['withAttachments', 'withTaskAttachments', 'withTaskWeight', 'withTaskToPanel']) {
+    assert.deepEqual(mock.clonePost?.getAll(`CloneForm[${flag}]`), ['0']);
+  }
+  assert.equal(mock.projects.get('701')?.name, title);
+  assert.equal(mock.projects.get('701')?.status, 'not_started');
+  assert.equal(mock.projects.get('702')?.name, copyTitle);
+  assert.equal(mock.projects.get('702')?.status, 'not_started');
+
+  assert.deepEqual(await client.deleteProject({ projectName: copyTitle, confirm: true }), {
+    projectName: copyTitle, deleted: true, verified: true,
+  });
+  assert.deepEqual(await client.deleteProject({ projectName: title, confirm: true }), {
+    projectName: title, deleted: true, verified: true,
+  });
+  assert.equal(mock.projects.size, 0);
+  assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/project/project/delete' && init.method === 'POST').length, 2);
+});
+
 test('rejects unavailable or invalid dynamic tags before sending the project update POST', async () => {
   for (const groups of [
     [{ group: 'Unknown', tags: ['Missing'] }],
@@ -377,11 +1323,23 @@ test('does not issue upstream requests when credentials are absent', async () =>
   assert.equal(calls, 0);
 });
 
-test('rejects a username that does not match the observed CPF login form', async () => {
+test('uses secure environment aliases and accepts the observed username format', async () => {
+  const expectedUsername = 'congres-integration-account';
+  const mock = authenticatedFetch(taskHtml, '/task/task/index', { username: expectedUsername });
+  const result = await new CongresClient(mock.fetcher, {
+    CONGRES_USERNAME: expectedUsername,
+    CONGRES_PASSWORD: env.PASSWORD_CONGRES,
+  }).searchTasks({ query: 'synthetic', page: 1, limit: 10 });
+  assert.equal(result.items[0].title, 'Synthetic task');
+  assert.equal(credentialsConfigured({ CONGRES_USERNAME: expectedUsername, CONGRES_PASSWORD: env.PASSWORD_CONGRES }), true);
+  assert.equal(credentialsConfigured({ CONGRES_USERNAME: expectedUsername }), false);
+});
+
+test('rejects unsafe or unbounded username values before making upstream requests', async () => {
   let calls = 0;
   const fetcher = async () => { calls++; return reply(); };
   await assert.rejects(
-    new CongresClient(fetcher, { USUARIO_CONGRES: 'wrong-shape', PASSWORD_CONGRES: env.PASSWORD_CONGRES }).searchTasks({ query: 'synthetic', page: 1, limit: 10 }),
+    new CongresClient(fetcher, { USUARIO_CONGRES: 'bad\nusername', PASSWORD_CONGRES: env.PASSWORD_CONGRES }).searchTasks({ query: 'synthetic', page: 1, limit: 10 }),
     (error: unknown) => error instanceof CongresError && error.code === 'configuration',
   );
   assert.equal(calls, 0);
@@ -441,22 +1399,31 @@ test('discovers the authenticated visible menu without calling any observed acti
   const result = await new CongresClient(mock.fetcher, env).accessibleCapabilities();
   assert.deepEqual(result.visibleRoutes, ['/project/project/index', '/task/task/index']);
   assert.deepEqual(result.capabilityGroups, [
-    { group: 'analytics', modules: ['performance'], operationCount: 2, executableOperations: 0 },
-    { group: 'communications', modules: ['mail_templates', 'notifications'], operationCount: 7, executableOperations: 0 },
-    { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 22, executableOperations: 0 },
-    { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 0 },
+    { group: 'analytics', modules: ['performance'], operationCount: 2, executableOperations: 1 },
+    { group: 'communications', modules: ['mail_templates', 'notifications'], operationCount: 7, executableOperations: 1 },
+    { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 22, executableOperations: 10 },
+    { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 25 },
     { group: 'search', modules: ['search'], operationCount: 1, executableOperations: 1 },
-    { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 36, executableOperations: 5 },
+    { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 38, executableOperations: 23 },
   ]);
   assert.deepEqual(mock.calls.map(({ url, init }) => [url.pathname, init.method ?? 'GET']), [
     ['/auth/login', 'GET'], ['/auth/login', 'POST'], ['/auth/router', 'GET'], ['/task/task/mine', 'GET'], ['/task/task/mine', 'GET'],
   ]);
-  assert.equal(OBSERVED_OPERATIONS.filter((operation) => operation.mcpEnabled).length, 6);
-  assert(OBSERVED_OPERATIONS.filter((operation) => (operation.method === 'POST' || operation.method === 'unknown') && operation.path !== '/project/project/update').every((operation) => !operation.mcpEnabled));
-  assert(OBSERVED_OPERATIONS.some((operation) => operation.path === '/tag/delete' && operation.method === 'POST' && operation.evidence === 'script' && !operation.mcpEnabled));
+  assert.equal(OBSERVED_OPERATIONS.filter((operation) => operation.mcpEnabled).length, 61);
+  const enabledPostPaths = OBSERVED_OPERATIONS.filter((operation) => operation.method === 'POST' && operation.mcpEnabled).map((operation) => operation.path).sort();
+  assert.deepEqual(enabledPostPaths, [
+    '/client/create-event-type', '/client/create-person-role', '/client/delete-event-type', '/client/delete-person-role',
+    '/client/update-event-type', '/client/update-person-role',
+    '/mail-template/task', '/project/project/clone', '/project/project/create', '/project/project/dashboard', '/project/project/delete', '/project/project/update',
+    '/tag/create', '/tag/create-group', '/tag/delete', '/tag/delete-group', '/tag/project-index', '/tag/project-task-index',
+    '/tag/re-order', '/tag/update', '/tag/update-group', '/task/routine/create', '/task/routine/delete', '/task/routine/index',
+    '/task/routine/update', '/task/routine/view', '/task/task/create', '/task/task/create-personal-task',
+    '/task/task/dashboard', '/task/task/update', '/user/me',
+  ]);
+  assert(OBSERVED_OPERATIONS.some((operation) => operation.path === '/tag/delete' && operation.method === 'POST' && operation.evidence === 'script' && operation.mcpEnabled && operation.responseEvidence === 'not_observed'));
   assert(OBSERVED_OPERATIONS.some((operation) => operation.path === '/task/routine/clone' && operation.method === 'GET' && !operation.mcpEnabled));
   const operations = getObservedOperations();
-  assert.equal(operations.length, 98);
+  assert.equal(operations.length, 100);
   assert.equal(new Set(operations.map((operation) => `${operation.module}.${operation.operation}|${operation.method}|${operation.path}`)).size, operations.length);
   const groupCounts = operations.reduce<Record<string, number>>((counts, operation) => {
     counts[operation.capabilityGroup] = (counts[operation.capabilityGroup] ?? 0) + 1;
@@ -468,22 +1435,27 @@ test('discovers the authenticated visible menu without calling any observed acti
     identity_access: 22,
     planning_reference: 30,
     search: 1,
-    work_management: 36,
+    work_management: 38,
   });
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 6);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 61);
   assert(operations.every((operation) => ['mcp_output_contract_validated', 'http_200_schema_unknown', 'json_empty_shape_only', 'not_observed'].includes(operation.responseEvidence)));
-  assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 6);
-  assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 22);
-  assert.equal(operations.filter((operation) => operation.responseEvidence === 'not_observed').length, 70);
+  assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 33);
+  assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 2);
+  assert.equal(operations.filter((operation) => operation.responseEvidence === 'not_observed').length, 65);
+  const scopeFilters = operations.filter((operation) => operation.module === 'session' && operation.operation === 'select_scope_filter');
+  assert.equal(scopeFilters.length, 7);
+  assert(scopeFilters.every((operation) => operation.mcpEnabled && operation.method === 'POST' && operation.responseEvidence === 'not_observed'));
   assert.equal(operations.find((operation) => operation.path === '/project/project/view')?.responseEvidence, 'mcp_output_contract_validated');
   assert.equal(operations.find((operation) => operation.path === '/site/search')?.responseEvidence, 'mcp_output_contract_validated');
   assert.equal(operations.find((operation) => operation.module === 'projects' && operation.operation === 'update')?.accessEvidence, 'write_readback_verified');
-  assert.equal(operations.find((operation) => operation.path === '/project/project/create')?.responseEvidence, 'not_observed');
+  assert.equal(operations.find((operation) => operation.path === '/project/project/create')?.responseEvidence, 'mcp_output_contract_validated');
   const planning = await new CongresClient(mock.fetcher, env).accessibleCapabilities(undefined, 'planning_reference');
   assert.equal(planning.observedOperations.length, 30);
   assert(planning.observedOperations.every((operation) => operation.capabilityGroup === 'planning_reference'));
   assert.equal(planning.capabilityGroups.length, 6);
-  assert(operations.every((operation) => operation.mcpEnabled || operation.accessEvidence !== 'read_http_200' || ['/task/task/view', '/project/project/view'].includes(operation.path)));
+  assert(operations.every((operation) => operation.mcpEnabled || operation.accessEvidence !== 'read_http_200' || operation.path === '/user/list-permission'));
+  assert(operations.find((operation) => operation.module === 'routines' && operation.operation === 'open_index')?.mcpEnabled);
+  assert(operations.find((operation) => operation.module === 'routines' && operation.operation === 'delete')?.responseEvidence === 'not_observed');
   assert.deepEqual(operations.find((operation) => operation.path === '/site/search')?.queryParameters, ['search']);
   assert.deepEqual(operations.find((operation) => operation.module === 'tags' && operation.operation === 'update_group')?.bodyFields, ['name', 'multiple', 'required', 'min_role', 'recursive']);
   assert.deepEqual(operations.find((operation) => operation.module === 'tasks' && operation.operation === 'update')?.bodyFields, ['_csrf', 'Task[name]', 'Task[description]', 'Task[deadline]', 'Task[priority]', 'Task[status]', 'Task[value]', 'Task[dependent_id]', 'Attachment[files][]', 'tmpId']);

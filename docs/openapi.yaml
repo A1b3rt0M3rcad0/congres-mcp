@@ -3,9 +3,10 @@ info:
   title: Congres Imbituba web-list contract (observed subset)
   version: 1.0.0
   description: >-
-    Observed HTML form and read-only list routes supporting the MCP tools. This is
-    not an official public API. Do not generate a generic client or expose
-    session cookies. See docs/discovery.md for evidence and limits.
+    Observed HTML forms, AJAX actions and read-only list routes supporting the
+    MCP tools. This is not an official public API. Do not generate a generic
+    client or expose session cookies. See docs/discovery.md for evidence and
+    limits.
 servers:
   - url: https://imbituba.congres.com.br
 paths:
@@ -80,30 +81,290 @@ paths:
               schema: { type: string }
         '302':
           description: Session is absent or expired; redirects to login.
-  /task/task/mine:
+      x-mcp-enabled: true
+      x-mcp-tool: congres_search_tasks
+      x-access-evidence: mcp_output_contract_validated
+      x-mcp-output: { page: integer, count: integer, hasMore: boolean, items: [{ id: string, title: string, status: string|null, projectId: string|null }] }
+  /task/task/create:
     get:
-      summary: Read the authenticated home navigation for a capability inventory
+      summary: Read current task creation choices
       description: >-
-        The MCP catalog extracts only visible same-origin menu paths from this
-        page. It does not return home-page records or treat menu visibility as
-        proof of backend authorization.
+        The MCP parses the visible form and returns status, priority, panel,
+        recipient-panel and recurrence labels. Internal option values and CSRF
+        tokens remain private. The GET does not submit the form.
       security:
         - CongresSession: []
       responses:
         '200':
-          description: Authenticated home page HTML; only menu paths are retained by MCP.
+          description: Authenticated task creation form HTML.
           content:
             text/html:
               schema: { type: string }
         '302':
           description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_task_create_fields
+      x-access-evidence: read_http_200
+    post:
+      summary: Create one task using the observed form
+      description: >-
+        The MCP resolves selected labels against the current form, requires
+        confirm=true, omits attachments and does not retry an uncertain POST.
+        Independent reads verify title, status, priority, description and
+        deadline. Panel, recipients and recurrence remain unverified by the
+        available read-back. No live task creation POST has been tested.
+      security:
+        - CongresSession: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, 'Task[name]', 'Task[panel_id]', 'Task[priority]', 'Task[status]']
+              properties:
+                _csrf: { type: string }
+                'Task[name]': { type: string }
+                'Task[description]': { type: string }
+                'Task[panel_id]': { type: string }
+                'Task[to_panel_id][]': { type: array, items: { type: string } }
+                'Task[deadline]': { type: string }
+                'Task[recurrence]': { type: string }
+                'Task[recurrenceDate]': { type: string }
+                'Task[priority]': { type: string }
+                'Task[status]': { type: string }
+      responses:
+        '302':
+          description: Form submission redirect; result must be independently read back.
+        '4XX':
+          description: Validation or authorization error; the caller must not retry automatically.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_create_task
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /task/task/create-personal-task:
+    get:
+      summary: Read the personal task creation form
+      description: >-
+        The authenticated form exposes a CSRF field and required Task[name]
+        input. The MCP keeps the CSRF value private and reads the form before
+        the create action; this GET does not submit it.
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated personal task creation form HTML.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-access-evidence: read_http_200
+      x-mcp-supports: congres_create_personal_task
+    post:
+      summary: Create one personal task from the observed form
+      description: >-
+        The MCP resolves a new exact title, sends only the current CSRF token
+        and Task[name] once, then verifies the exact title through an
+        independent task search. It does not retry an uncertain POST. No live
+        creation POST has been tested, and no task deletion operation is
+        mapped for safe reversal.
+      security:
+        - CongresSession: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, 'Task[name]']
+              properties:
+                _csrf: { type: string }
+                'Task[name]': { type: string, minLength: 2, maxLength: 120 }
+      responses:
+        '302':
+          description: Form submission redirect; the MCP independently searches for the exact title.
+        '4XX':
+          description: Validation or authorization error; the caller must not retry automatically.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_create_personal_task
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /task/task/mine:
+    get:
+      summary: Read the authenticated home task view and navigation
+      description: >-
+        The work-view Tool extracts up to ten task titles and observed status
+        labels plus same-origin menu paths. It omits record IDs and raw HTML.
+        Menu visibility does not prove authorization for other operations.
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated home HTML; MCP returns minimized task summaries and menu paths.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_work_view
+      x-access-evidence: route_http_200
+      x-mcp-view: my_tasks
+  /user/task:
+    get:
+      summary: Read the authenticated user's task view
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated task HTML; MCP returns at most ten task titles and status labels.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_work_view
+      x-access-evidence: route_http_200
+      x-mcp-view: user_tasks
+  /user/project:
+    get:
+      summary: Read the authenticated user's project view
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated project HTML; MCP returns at most ten project titles, statuses and priorities.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_work_view
+      x-access-evidence: route_http_200
+      x-mcp-view: user_projects
+  /project/project/boards:
+    get:
+      summary: Read the authenticated project boards
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Project boards HTML; MCP returns up to ten linked project titles and visible state labels.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_work_view
+      x-access-evidence: route_http_200
+      x-mcp-view: project_boards
+  /project/project/dashboard:
+    get:
+      summary: Read the authenticated project dashboard
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Project dashboard HTML; MCP returns up to ten linked project titles and visible state labels.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_work_view
+      x-access-evidence: route_http_200
+      x-mcp-view: project_dashboard
+    post:
+      summary: Change the scope filter on the project dashboard
+      description: Changes only the current page filter. MCP resolves an exact visible scope label and preserves the current CSRF token.
+      security:
+        - CongresSession: []
+      responses:
+        '302': { description: Observed form redirect; live POST response not validated. }
+        '403': { description: Caller is not authorized for the filter operation. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_set_scope_filter
+      x-mcp-page: project_dashboard
+      x-mcp-input-fields: [scope, confirm]
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /task/task/boards:
+    get:
+      summary: Read the authenticated task boards
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Task boards HTML; MCP returns up to ten linked task titles and visible state labels.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_work_view
+      x-access-evidence: route_http_200
+      x-mcp-view: task_boards
+  /task/task/calendar:
+    get:
+      summary: Read the authenticated task calendar
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Task calendar HTML; MCP returns up to ten linked task titles and visible state labels.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_work_view
+      x-access-evidence: route_http_200
+      x-mcp-view: task_calendar
+  /task/task/dashboard:
+    get:
+      summary: Read the authenticated task dashboard
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Task dashboard HTML; MCP returns up to ten linked task titles and visible state labels.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_work_view
+      x-access-evidence: route_http_200
+      x-mcp-view: task_dashboard
+    post:
+      summary: Change the scope filter on the task dashboard
+      security:
+        - CongresSession: []
+      responses:
+        '302': { description: Observed form redirect; live POST response not validated. }
+        '403': { description: Caller is not authorized for the filter operation. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_set_scope_filter
+      x-mcp-page: task_dashboard
+      x-mcp-input-fields: [scope, confirm]
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
   /task/task/view:
     get:
       summary: Read a task detail page linked from the visible task list
       description: >-
-        A GET for one item visible in the authenticated task list returned HTTP
-        200. The identifier and page contents were not retained. The detail
-        schema is incomplete, so this route is not exposed as an MCP Tool.
+        The MCP resolves one exact title from the bounded authenticated task
+        list, reads this detail page and its edit form, then returns only the
+        title, description, deadline, priority, status and linked project ID.
+        It does not return comments, attachments, assignee names or task value.
       security:
         - CongresSession: []
       parameters:
@@ -119,8 +380,102 @@ paths:
               schema: { type: string }
         '302':
           description: Session is absent or expired; redirects to login.
-      x-mcp-enabled: false
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_task_details
       x-access-evidence: read_http_200_for_visible_item
+      x-mcp-output: { id: string, title: string, description: string | null, deadline: string | null, priority: ProjectPriority | null, status: TaskStatus | null, projectId: string | null }
+  /project/project/create:
+    get:
+      summary: Load the authenticated project creation form
+      description: >-
+        MCP reads available statuses, priorities, managers and dynamic tag
+        options. Project scopes are loaded from the observed scopes endpoint
+        after selecting one manager. IDs stay internal to the MCP.
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated project creation form HTML.
+          content:
+            text/html:
+              schema: { type: string }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_project_create_fields
+      x-access-evidence: read_http_200
+    post:
+      summary: Create one project from the observed form
+      description: >-
+        MCP resolves a new exact title and every requested manager, scope,
+        status, priority and dynamic tag from the current form. It preserves
+        remaining form defaults, excludes attachments, requires confirm=true,
+        and verifies the result with independent GET requests. If the submitted
+        description has no Status line, MCP adds one matching the selected
+        status so future status edits remain coherent. This is not a generic
+        form submission endpoint.
+      security:
+        - CongresSession: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, 'Project[name]', 'Project[priority]', 'Project[start]', 'Project[user_id]', 'Project[scope_id]', 'Project[status]', 'Project[body]']
+              properties:
+                _csrf: { type: string }
+                'Project[name]': { type: string }
+                'Project[priority]': { type: string }
+                'Project[start]': { type: string, description: Date formatted as observed by the form. }
+                'Project[value]': { type: string }
+                'Project[user_id]': { type: string }
+                'Project[scope_id]': { type: string }
+                'Project[status]': { type: string }
+                'Project[address]': { type: string }
+                'Project[x]': { type: string }
+                'Project[y]': { type: string }
+                'Project[city_id]': { type: string }
+                'Project[indicator_id]': { type: string }
+                'Project[interruptedReason]': { type: string }
+                'Project[body]': { type: string }
+              patternProperties:
+                '^TagGroup\[\d{1,12}\]\[inputTags\]$': { type: string }
+                '^TagGroup\[\d{1,12}\]\[inputTags\]\[\]$':
+                  type: array
+                  items: { type: string }
+              additionalProperties: false
+      responses:
+        '302':
+          description: Form submission redirects to the new project.
+        '200':
+          description: The session follows the redirect to the new project.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_create_project
+      x-access-evidence: write_readback_verified
+  /project/project/get-project-scopes-from-user:
+    get:
+      summary: Read scopes available for a project manager
+      description: >-
+        The frontend requests this JSON map after a manager is selected in the
+        project creation form. MCP resolves labels from it and keeps IDs
+        internal to the tool call.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: user_id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Mapping of scope IDs to visible scope labels.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: { type: string }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_project_create_fields
+      x-access-evidence: read_http_200
   /project/project/view:
     get:
       summary: Read a project detail page linked from the visible project list
@@ -151,9 +506,10 @@ paths:
     get:
       summary: Load the edit form for a task linked from its detail page
       description: >-
-        One GET returned HTTP 200 and a POST form with the fields documented in
-        docs/api-inventory.md. The form was not submitted; write permission and
-        backend behavior remain unverified.
+        The task detail MCP tool resolves the ID from a unique exact title
+        found in the task list and reads current description, deadline,
+        priority and status from this form. A separate update tool may submit
+        this form after explicit approval, preserving fields not requested.
       security:
         - CongresSession: []
       parameters:
@@ -167,8 +523,137 @@ paths:
           content:
             text/html:
               schema: { type: string }
-      x-mcp-enabled: false
-      x-access-evidence: form_http_200_not_submitted
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_task_details
+      x-access-evidence: read_http_200
+      x-mcp-output: { id: string, title: string, description: string | null, deadline: string | null, priority: ProjectPriority | null, status: TaskStatus | null, projectId: string | null }
+    post:
+      summary: Update selected fields on one task resolved by exact title
+      description: >-
+        The MCP resolves a unique task title from the bounded authenticated
+        list, reads this form and submits at most one POST. It changes only
+        provided status, priority, description and deadline fields, preserving
+        the remaining current form values and omitting attachments. A fresh GET
+        verifies the requested fields. No live update POST has been tested.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, 'Task[name]', 'Task[description]', 'Task[deadline]', 'Task[priority]', 'Task[status]']
+              properties:
+                _csrf: { type: string }
+                'Task[name]': { type: string }
+                'Task[description]': { type: string }
+                'Task[deadline]': { type: string }
+                'Task[priority]': { type: string }
+                'Task[status]': { type: string }
+                'Task[value]': { type: string, description: Current form value preserved by MCP. }
+                'Task[dependent_id]': { type: string, description: Current dependency preserved by MCP. }
+                tmpId: { type: string, description: Current temporary upload reference preserved if present; no file is sent. }
+      responses:
+        '302':
+          description: Form redirect; the MCP performs a fresh GET to verify requested fields.
+        '4XX':
+          description: Validation or authorization error; the caller must not retry automatically.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_update_task
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /project/project/clone:
+    get:
+      summary: Load the observed project copy form
+      description: >-
+        MCP reads the scope and suggested title/date for a project resolved by
+        exact title. It does not expose project IDs in its tool input.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Authenticated project copy form HTML.
+          content:
+            text/html:
+              schema: { type: string }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_clone_project
+      x-access-evidence: read_http_200
+    post:
+      summary: Create a project copy with attachments and tasks disabled
+      description: >-
+        MCP requires a new exact copy title and confirm=true. It sends the
+        observed CSRF-protected form and sets all four copy flags to zero,
+        excluding attachments, task attachments, task weights and task-panel
+        assignments. Independent GET requests verify the copy and confirm that
+        the source remains present. Congres may reset the copy status; MCP
+        returns the status observed on the copy's edit form.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, 'CloneForm[scope_id]', 'CloneForm[name]', 'CloneForm[start]', 'CloneForm[withAttachments]', 'CloneForm[withTaskAttachments]', 'CloneForm[withTaskWeight]', 'CloneForm[withTaskToPanel]']
+              properties:
+                _csrf: { type: string }
+                'CloneForm[scope_id]': { type: string }
+                'CloneForm[name]': { type: string }
+                'CloneForm[start]': { type: string }
+                'CloneForm[withAttachments]': { type: string, enum: ['0'] }
+                'CloneForm[withTaskAttachments]': { type: string, enum: ['0'] }
+                'CloneForm[withTaskWeight]': { type: string, enum: ['0'] }
+                'CloneForm[withTaskToPanel]': { type: string, enum: ['0'] }
+              additionalProperties: false
+      responses:
+        '302':
+          description: Form submission redirects to the new project copy.
+        '200':
+          description: The session follows the redirect to the new project copy.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_clone_project
+      x-access-evidence: write_readback_verified
+      x-mcp-output: { sourceProjectName: string, projectName: string, status: ProjectStatus, verified: true }
+  /project/project/delete:
+    post:
+      summary: Delete a project selected from its exact list row
+      description: >-
+        The frontend sends an authenticated AJAX POST from the row's
+        data-action=delete control. MCP resolves one exact project title, uses
+        the CSRF header from the authenticated list page and verifies removal
+        with an independent title search. Requires explicit user authorization
+        and confirm=true; this action may be irreversible.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: AJAX response; MCP relies on the independent search to verify deletion.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_delete_project
+      x-access-evidence: write_readback_verified
   /project/project/update:
     get:
       summary: Load the edit form for a project linked from its detail page
@@ -260,19 +745,559 @@ paths:
       summary: Open the global project tag taxonomy page
       description: >-
         This authenticated administration page displays project tag groups and
-        options. MCP reads project-specific dynamic tag assignments from the
-        project edit form instead. Global tag taxonomy management is not
-        exposed as an MCP tool or write operation.
+        options in an Alpine component. MCP parses the observed JSON literal,
+        omits internal IDs, and returns names, option order and the UI's
+        required/multiple/recursive/minimum-role settings. Its separate
+        management Tool maps observed POSTs, but their responses and effective
+        permissions have not been tested live.
       security:
         - CongresSession: []
       responses:
         '200':
-          description: Authenticated tag taxonomy page HTML.
+          description: Authenticated tag taxonomy page; MCP validates a minimized catalog output.
           content:
             text/html:
               schema: { type: string }
-      x-mcp-enabled: false
-      x-access-evidence: route_http_200
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_tag_catalog, congres_manage_project_tag_catalog
+      x-access-evidence: read_http_200
+      x-mcp-output: { module: project, groups: [{ name: string, tags: [{ name: string, order: integer }], required: boolean, multiple: boolean, recursive: boolean, minRole: string }] }
+    post:
+      summary: Change the scope filter on the project tag page
+      security:
+        - CongresSession: []
+      responses:
+        '302': { description: Observed form redirect; live POST response not validated. }
+        '403': { description: Caller is not authorized for the filter operation. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_set_scope_filter
+      x-mcp-page: project_tags
+      x-mcp-input-fields: [scope, confirm]
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /tag/project-task-index:
+    get:
+      summary: Read the authenticated task tag catalog
+      description: >-
+        The same Alpine catalog component is used for task tags. The current
+        authenticated read returned an empty groups array. MCP does not infer
+        task tag options or expose internal IDs.
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated task tag page with a minimized catalog output.
+          content:
+            text/html:
+              schema: { type: string }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_tag_catalog
+      x-access-evidence: read_http_200
+      x-mcp-output: { module: project_task, groups: [] }
+    post:
+      summary: Change the scope filter on the task tag page
+      security:
+        - CongresSession: []
+      responses:
+        '302': { description: Observed form redirect; live POST response not validated. }
+        '403': { description: Caller is not authorized for the filter operation. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_set_scope_filter
+      x-mcp-page: task_tags
+      x-mcp-input-fields: [scope, confirm]
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /client/list-event-types:
+    get:
+      summary: Read the authenticated event type catalog
+      description: >-
+        The page embeds an items JSON literal with numeric id, name, tag and
+        usage count. MCP validates that observed shape and returns names only.
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated reference catalog HTML with validated embedded items.
+          content:
+            text/html:
+              schema: { type: string }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_reference_catalog
+      x-access-evidence: read_http_200
+      x-response-evidence: mcp_output_contract_validated
+      x-mcp-output: { catalog: event_types, items: [string] }
+  /client/list-person-roles:
+    get:
+      summary: Read the authenticated person role catalog
+      description: >-
+        The page embeds an items JSON literal with numeric id, name and usage
+        count. MCP validates that observed shape and returns names only.
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated reference catalog HTML with validated embedded items.
+          content:
+            text/html:
+              schema: { type: string }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_reference_catalog
+      x-access-evidence: read_http_200
+      x-response-evidence: mcp_output_contract_validated
+      x-mcp-output: { catalog: person_roles, items: [string] }
+  /task/routine/index:
+    get:
+      summary: Read routines in the current scope
+      description: >-
+        Returns the authenticated HTML page with an embedded routines array.
+        The array was empty during discovery, so the record schema remains
+        unconfirmed; MCP exposes only names, flags and item/assignee counts.
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated routine page; record schema not confirmed.
+          content:
+            text/html:
+              schema: { type: string }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_routines
+      x-access-evidence: read_http_200
+      x-response-evidence: http_200_schema_unknown
+    post:
+      summary: Change the scope filter on the routine list
+      security:
+        - CongresSession: []
+      responses:
+        '302': { description: Observed form redirect; live POST response not validated. }
+        '403': { description: Caller is not authorized for the filter operation. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_set_scope_filter
+      x-mcp-page: routine_index
+      x-mcp-input-fields: [scope, confirm]
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /task/routine/create:
+    post:
+      summary: Create a routine in the current scope
+      description: >-
+        Frontend first creates an empty routine, then updates its name. MCP
+        resolves the current scope from the observed page script, performs both
+        POSTs, and verifies the resulting routine by GET. No live POST or
+        permission was validated.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: scope_id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0, additionalProperties: false }
+      responses:
+        '200':
+          description: Frontend expects data.routine; live response shape not validated.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_routines
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /task/routine/update:
+    post:
+      summary: Update routine name and flags
+      description: MCP resolves one routine by exact name, preserves omitted flags, and confirms by GET. Live POST and permission remain unvalidated.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, active, shared]
+              properties:
+                name: { type: string, maxLength: 255 }
+                active: { type: integer, enum: [0, 1] }
+                shared: { type: integer, enum: [0, 1] }
+              additionalProperties: false
+      responses:
+        '200': { description: Frontend checks JSON status only; response body schema not observed., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_routines
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /task/routine/delete:
+    post:
+      summary: Delete a routine
+      description: MCP resolves one routine by exact name and verifies that it disappears by GET. Deletion is not reversible by this Tool; live POST and permission remain unvalidated.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0, additionalProperties: false }
+      responses:
+        '200': { description: Frontend checks JSON status only; response body schema not observed., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_routines
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /client/create-event-type:
+    post:
+      summary: Create an event type
+      description: Frontend sends JSON name and consumes a model response. The live POST response and effective permission have not been validated.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string, maxLength: 255 } }
+              additionalProperties: false
+      responses:
+        '200':
+          description: Frontend expects JSON property model; live shape not validated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [model]
+                properties:
+                  model:
+                    type: object
+                    required: [id, name]
+                    properties: { id: { oneOf: [{ type: string }, { type: integer }] }, name: { type: string } }
+                    additionalProperties: true
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_reference_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /client/update-event-type:
+    post:
+      summary: Rename an event type
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string, maxLength: 255 } }
+              additionalProperties: false
+      responses:
+        '200':
+          description: Frontend expects JSON property model; live shape not validated.
+          content:
+            application/json:
+              schema: { type: object, required: [model], properties: { model: { type: object, required: [id, name], properties: { id: { oneOf: [{ type: string }, { type: integer }] }, name: { type: string } }, additionalProperties: true } } }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_reference_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /client/delete-event-type:
+    post:
+      summary: Delete an unused event type
+      description: MCP refuses deletion if the observed usage count is nonzero. The live POST response and effective permission have not been validated.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Frontend checks only the HTTP status; response body not observed. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_reference_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /client/create-person-role:
+    post:
+      summary: Create a person role
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string, maxLength: 255 } }
+              additionalProperties: false
+      responses:
+        '200':
+          description: Frontend expects JSON property model; live shape not validated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [model]
+                properties:
+                  model:
+                    type: object
+                    required: [id, name]
+                    properties: { id: { oneOf: [{ type: string }, { type: integer }] }, name: { type: string } }
+                    additionalProperties: true
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_reference_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /client/update-person-role:
+    post:
+      summary: Rename a person role
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string, maxLength: 255 } }
+              additionalProperties: false
+      responses:
+        '200':
+          description: Frontend expects JSON property model; live shape not validated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [model]
+                properties:
+                  model:
+                    type: object
+                    required: [id, name]
+                    properties: { id: { oneOf: [{ type: string }, { type: integer }] }, name: { type: string } }
+                    additionalProperties: true
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_reference_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /client/delete-person-role:
+    post:
+      summary: Delete an unused person role
+      description: MCP refuses deletion if the observed usage count is nonzero. The live POST response and effective permission have not been validated.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Frontend checks only the HTTP status; response body not observed. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_reference_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /tag/create:
+    post:
+      summary: Create a project tag option
+      description: >-
+        Frontend JavaScript calls this JSON POST with group_id and name, then
+        appends response JSON property tag. MCP resolves a unique group label
+        and confirms the new option with a GET. The live POST response and
+        caller's effective permission are not yet observed.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: group_id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string, maxLength: 160 } }
+              additionalProperties: false
+      responses:
+        '200':
+          description: Expected by frontend as JSON property tag; live response shape not validated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tag]
+                properties:
+                  tag:
+                    type: object
+                    required: [id, name]
+                    properties:
+                      id: { oneOf: [{ type: string }, { type: integer }] }
+                      name: { type: string }
+                    additionalProperties: true
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_project_tag_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /tag/create-group:
+    post:
+      summary: Create a global project tag group
+      description: Frontend sends empty JSON with module=project and scope=*. It consumes the response JSON property group, then updates settings in a second POST. MCP uses compensating deletion if the two-step creation cannot be verified.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: module, in: query, required: true, schema: { type: string, enum: [project] } }
+        - { name: scope, in: query, required: true, schema: { type: string, enum: ['*'] } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0, additionalProperties: false }
+      responses:
+        '200':
+          description: Frontend expects JSON property group; live response shape not validated.
+          content:
+            application/json:
+              schema: { type: object, required: [group], properties: { group: { type: object, required: [id], properties: { id: { oneOf: [{ type: string }, { type: integer }] } }, additionalProperties: true } } }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_project_tag_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /tag/update:
+    post:
+      summary: Rename a project tag option
+      description: Frontend sends JSON name for a resolved tag ID. MCP resolves exact group and tag names, then verifies rename by GET. Renaming can affect projects using the option; live POST and permission remain unvalidated.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties: { name: { type: string, maxLength: 160 } }
+              additionalProperties: false
+      responses:
+        '200': { description: Frontend requires valid JSON; response body schema not observed., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_project_tag_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /tag/update-group:
+    post:
+      summary: Update a project tag group
+      description: Frontend sends all five observed settings. MCP preserves omitted inputs from the current catalog and verifies the resulting state by GET.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, multiple, required, min_role, recursive]
+              properties:
+                name: { type: string, maxLength: 160 }
+                multiple: { type: integer, enum: [0, 1] }
+                required: { type: integer, enum: [0, 1] }
+                min_role: { type: string, enum: ['Módulo de Projetos - 3 - Editor', 'Módulo de Projetos - 2 - Gestor', 'Módulo de Projetos - 1 - Administrador'] }
+                recursive: { type: integer, enum: [0, 1] }
+              additionalProperties: false
+      responses:
+        '200': { description: Frontend requires valid JSON; response body schema not observed., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_project_tag_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /tag/delete:
+    post:
+      summary: Delete a project tag option
+      description: This removes an option that may be assigned to existing projects. MCP resolves the exact group and option, requires user approval and verifies absence by GET.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0, additionalProperties: false }
+      responses:
+        '200': { description: Frontend requires valid JSON; response body schema not observed., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_project_tag_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /tag/delete-group:
+    post:
+      summary: Delete a project tag group
+      description: This removes a group and its options, which may affect projects that use them. MCP resolves the exact group name, requires approval and verifies absence by GET.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0, additionalProperties: false }
+      responses:
+        '200': { description: Frontend requires valid JSON; response body schema not observed., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_project_tag_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
+  /tag/re-order:
+    post:
+      summary: Reorder project tag groups
+      description: Frontend sends the full ordered list of group IDs. MCP resolves the requested complete order from current exact group names, sends one POST and verifies order by GET.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order]
+              properties:
+                order: { type: array, minItems: 1, maxItems: 100, items: { type: string, pattern: '^\d{1,12}$' } }
+              additionalProperties: false
+      responses:
+        '200': { description: Frontend requires valid JSON; response body schema not observed., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_manage_project_tag_catalog
+      x-access-evidence: script_reference
+      x-response-evidence: not_observed
   /site/search:
     get:
       summary: Search the site across tasks, projects, events and minutes
@@ -352,6 +1377,171 @@ paths:
               schema: { type: string }
         '302':
           description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_search_projects
+      x-access-evidence: mcp_output_contract_validated
+      x-mcp-output: { page: integer, count: integer, hasMore: boolean, items: [{ id: string, name: string, year: integer|null, status: string|null, priority: string|null }] }
+  /client/view-calendars-structure:
+    get:
+      summary: Read calendar structure metadata
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated HTML summarized to headings, table column labels, row counts and form field names.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_page_structure
+      x-access-evidence: route_http_200
+      x-mcp-kind: calendars
+  /client/view-panel-structure:
+    get:
+      summary: Read panel structure metadata
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated HTML summarized to headings, table column labels, row counts and form field names.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_page_structure
+      x-access-evidence: route_http_200
+      x-mcp-kind: panels
+  /user/calendar:
+    get:
+      summary: Read personal calendar page structure
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated page summarized to title, headings, table columns/counts and form field names; no calendar row values are returned.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_page_structure
+      x-access-evidence: route_http_200
+      x-mcp-kind: user_calendar
+  /user/index:
+    get:
+      summary: Read user directory page structure
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated page summarized to title, headings, table columns/counts and search field names; no user rows or values are returned.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_page_structure
+      x-access-evidence: route_http_200
+      x-mcp-kind: user_directory
+  /user/performance:
+    get:
+      summary: Read user performance page structure
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated page summarized to title, headings, table columns/counts and filter field names; no performance values are returned.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_page_structure
+      x-access-evidence: route_http_200
+      x-mcp-kind: user_performance
+  /user/me:
+    post:
+      summary: Update descriptive fields on the authenticated user's own profile
+      description: The MCP accepts only name, phone, cellphone, advisor contact fields, birthday and notes. It updates User[name] and Person[phone], Person[cellphone], Person[advisor_name], Person[advisor_email], Person[advisor_cellphone], Person[birthday] and Person[obs], while preserving other observed form values. It strips password and avatar fields. The observed form's response and effective permission have not been validated with a live POST.
+      security:
+        - CongresSession: []
+      responses:
+        '302':
+          description: Observed form redirects after POST; live response is not validated.
+        '403':
+          description: Caller is not authorized for the operation.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_update_own_profile
+      x-mcp-input-fields: [name, phone, cellphone, advisorName, advisorEmail, advisorCellphone, birthday, notes, confirm]
+      x-mcp-client-behavior: Reads the authenticated form, changes only requested fields, strips password/avatar fields and preserves remaining form values; sends one POST only if values changed; verifies by GET.
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /task/routine/view:
+    get:
+      summary: Read routine view page structure
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated page summarized to title, headings, table columns/counts and filter field names; no routine row values are returned.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_page_structure
+      x-access-evidence: route_http_200
+      x-mcp-kind: routine_view
+    post:
+      summary: Change the scope filter on the routine view
+      security:
+        - CongresSession: []
+      responses:
+        '302': { description: Observed form redirect; live POST response not validated. }
+        '403': { description: Caller is not authorized for the filter operation. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_set_scope_filter
+      x-mcp-page: routine_view
+      x-mcp-input-fields: [scope, confirm]
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /mail-template/task:
+    get:
+      summary: Read task email template names
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated template list HTML; MCP extracts at most 50 linked names and omits IDs and message bodies.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_mail_templates
+      x-access-evidence: route_http_200
+    post:
+      summary: Change the scope filter on the task email template page
+      security:
+        - CongresSession: []
+      responses:
+        '302': { description: Observed form redirect; live POST response not validated. }
+        '403': { description: Caller is not authorized for the filter operation. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_set_scope_filter
+      x-mcp-page: mail_templates
+      x-mcp-input-fields: [scope, confirm]
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
 components:
   securitySchemes:
     CongresSession:
@@ -359,11 +1549,13 @@ components:
       in: cookie
       name: PHPSESSID
 x-discovery-status: partial
-x-evidence-date: '2026-11-27'
+x-evidence-date: '2026-11-30'
 x-notes:
   - Login, the task and project read lists, and the authenticated home route have been observed.
   - The authenticated home route supports a menu-only capability catalog; it is not exposed as a generic page reader.
+  - The MCP exposes fixed, minimized work-view routes and page structure metadata; it does not proxy arbitrary pages or return raw HTML or record values from user, calendar, performance or routine pages.
+  - The email template list Tool returns names only; view details, cloning, deletion and sending are not exposed.
   - The MCP client handles CSRF and session cookies internally; callers must not supply raw cookies.
   - Project list page size was observed as ten even when requesting per-page=1.
   - The task and project detail and update forms were inspected only through one item already visible in the corresponding list; no record values were retained.
-  - No generic write, attachment upload, generic proxy or unverified route is exposed as a Tool. One constrained MCP tool updates only documented project fields through the observed form after explicit authorization; it does not expose a general upstream POST contract.
+  - No generic write, attachment upload, generic proxy or unverified route is exposed as a Tool. Project operations and tag/reference catalog actions use only observed forms/scripts, require explicit user approval and confirmation, and use independent reads where a stable read-back exists. Reference catalog POSTs and effective permissions have not been tested live; deleting an in-use reference is blocked.

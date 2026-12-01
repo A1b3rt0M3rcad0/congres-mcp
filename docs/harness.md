@@ -14,6 +14,6 @@ As nove Skills obrigatórias e seus auxiliares estão no escopo do projeto; cami
 
 ## Ambiente de execução
 
-O runtime atual expõe USUARIO_CONGRES e PASSWORD_CONGRES por bindings seguros; valores não são registrados aqui. A saída ao host autorizado está disponível com proxy HTTPS do ambiente e a verificação TLS continua ativa. A aplicação cria sessões transitórias em cada Tool call e não persiste cookies.
+O runtime fornece credenciais do Congres por bindings seguros; o cliente aceita `USUARIO_CONGRES`/`PASSWORD_CONGRES` ou os aliases `CONGRES_USERNAME`/`CONGRES_PASSWORD`. Valores não são registrados aqui. A saída ao host autorizado está disponível com proxy HTTPS do ambiente e a verificação TLS continua ativa. A aplicação cria sessões transitórias em cada Tool call e não persiste cookies.
 
 O smoke local usou bearer de teste somente no processo; nenhum token de aplicação ou valor de credencial foi gravado em arquivos versionáveis. O MCP não foi publicado. Consulte docs/discovery.md, docs/auth-upstream.md e docs/validation.md para os limites atuais.

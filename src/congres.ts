@@ -16,6 +16,71 @@ export const PROJECT_PRIORITIES = ['low', 'normal', 'high'] as const;
 export type ProjectPriority = typeof PROJECT_PRIORITIES[number];
 
 export type Task = { id: string; title: string; status: TaskStatus | null; projectId: string | null };
+export type TaskDetails = {
+  id: string;
+  title: string;
+  description: string | null;
+  deadline: string | null;
+  priority: ProjectPriority | null;
+  status: TaskStatus | null;
+  projectId: string | null;
+};
+export type TaskCreateFields = {
+  statuses: TaskStatus[];
+  priorities: ProjectPriority[];
+  panels: string[];
+  recipientPanels: string[];
+  recurrenceOptions: string[];
+};
+export type TaskCreateInput = {
+  taskName: string;
+  panel: string;
+  status: TaskStatus;
+  priority: ProjectPriority;
+  description?: string;
+  recipientPanels?: string[];
+  deadline?: string;
+  recurrence?: string;
+  recurrenceDate?: string;
+  confirm: true;
+};
+export type TaskCreateResult = {
+  taskName: string;
+  created: true;
+  status: TaskStatus;
+  priority: ProjectPriority;
+  verifiedFields: Array<'title' | 'status' | 'priority' | 'description' | 'deadline'>;
+  unverifiedFields: Array<'panel' | 'recipientPanels' | 'recurrence' | 'recurrenceDate'>;
+};
+export type TaskPersonalCreateInput = { taskName: string; confirm: true };
+export type TaskPersonalCreateResult = { taskName: string; created: true; verified: true };
+export type TaskUpdateInput = {
+  taskName: string;
+  status?: TaskStatus;
+  priority?: ProjectPriority;
+  description?: string;
+  deadline?: string;
+  confirm: true;
+};
+export type TaskUpdateResult = {
+  taskName: string;
+  status: TaskStatus | null;
+  priority: ProjectPriority | null;
+  verified: true;
+  updatedFields: Array<'status' | 'priority' | 'description' | 'deadline'>;
+};
+export type OwnProfileUpdateInput = {
+  name?: string;
+  phone?: string;
+  cellphone?: string;
+  advisorName?: string;
+  advisorEmail?: string;
+  advisorCellphone?: string;
+  birthday?: string;
+  notes?: string;
+  confirm: true;
+};
+export type OwnProfileUpdateResult = { updatedFields: Array<keyof Omit<OwnProfileUpdateInput, 'confirm'>>; verified: true };
 export type Project = { id: string; name: string; year: number | null; status: ProjectStatus | null; priority: ProjectPriority | null };
 export type ProjectDetails = { id: string; name: string; description: string | null };
 export type ProjectUpdateInput = {
@@ -41,15 +106,136 @@ export type ProjectTagGroup = {
   selected: string[];
 };
 export type ProjectTagFields = { projectName: string; groups: ProjectTagGroup[] };
+export type TagCatalogModule = 'project' | 'project_task';
+export type TagCatalogGroup = {
+  name: string;
+  order: number;
+  required: boolean;
+  minRole: string;
+  multiple: boolean;
+  recursive: boolean;
+  tags: Array<{ name: string; order: number }>;
+};
+export type TagCatalog = { module: TagCatalogModule; minRoleOptions: string[]; groups: TagCatalogGroup[] };
+export type ReferenceCatalogKind = 'event_types' | 'person_roles';
+export type ReferenceCatalog = { catalog: ReferenceCatalogKind; items: string[] };
+export type ReferenceCatalogMutationInput =
+  | { action: 'create'; catalog: ReferenceCatalogKind; name: string; confirm: true }
+  | { action: 'rename'; catalog: ReferenceCatalogKind; name: string; newName: string; confirm: true }
+  | { action: 'delete'; catalog: ReferenceCatalogKind; name: string; confirm: true };
+export type ReferenceCatalogMutationResult = { action: ReferenceCatalogMutationInput['action']; catalog: ReferenceCatalogKind; name: string; verified: true };
+export type RoutineRecord = { name: string; active: boolean; shared: boolean; itemCount: number; assigneeCount: number };
+export type RoutineCatalog = { routines: RoutineRecord[] };
+export type RoutineMutationInput =
+  | { action: 'create'; routineName: string; confirm: true }
+  | { action: 'update'; routineName: string; newName?: string; active?: boolean; shared?: boolean; confirm: true }
+  | { action: 'delete'; routineName: string; confirm: true };
+export type RoutineMutationResult = { action: RoutineMutationInput['action']; routineName: string; verified: true; updatedFields: string[] };
+export const WORK_VIEW_NAMES = [
+  'my_tasks', 'user_tasks', 'user_projects', 'project_boards', 'project_dashboard',
+  'task_boards', 'task_calendar', 'task_dashboard',
+] as const;
+export type WorkViewName = typeof WORK_VIEW_NAMES[number];
+export type WorkViewResult = {
+  view: WorkViewName;
+  kind: 'tasks' | 'projects';
+  page: number;
+  count: number;
+  hasMore: boolean;
+  items: Array<{ title: string; status: TaskStatus | ProjectStatus | null; priority: ProjectPriority | null }>;
+};
+export type PageStructureKind = 'calendars' | 'panels' | 'user_calendar' | 'user_directory' | 'user_performance' | 'routine_view';
+export type PageStructure = {
+  kind: PageStructureKind;
+  title: string | null;
+  headings: string[];
+  tables: Array<{ columns: string[]; rowCount: number }>;
+  formFields: string[];
+};
+export const SCOPE_FILTER_PAGES = ['mail_templates', 'project_dashboard', 'project_tags', 'task_tags', 'routine_index', 'routine_view', 'task_dashboard'] as const;
+export type ScopeFilterPage = typeof SCOPE_FILTER_PAGES[number];
+export type ScopeFilterResult = { page: ScopeFilterPage; scope: string; changed: boolean; verified: true };
+export type MailTemplateCatalog = { templates: string[] };
+const WORK_VIEW_ROUTES: Record<WorkViewName, { path: string; kind: WorkViewResult['kind'] }> = {
+  my_tasks: { path: '/task/task/mine', kind: 'tasks' },
+  user_tasks: { path: '/user/task', kind: 'tasks' },
+  user_projects: { path: '/user/project', kind: 'projects' },
+  project_boards: { path: '/project/project/boards', kind: 'projects' },
+  project_dashboard: { path: '/project/project/dashboard', kind: 'projects' },
+  task_boards: { path: '/task/task/boards', kind: 'tasks' },
+  task_calendar: { path: '/task/task/calendar', kind: 'tasks' },
+  task_dashboard: { path: '/task/task/dashboard', kind: 'tasks' },
+};
+const PAGE_STRUCTURE_PATHS: Record<PageStructureKind, string> = {
+  calendars: '/client/view-calendars-structure',
+  panels: '/client/view-panel-structure',
+  user_calendar: '/user/calendar',
+  user_directory: '/user/index',
+  user_performance: '/user/performance',
+  routine_view: '/task/routine/view',
+};
+const SCOPE_FILTER_PAGE_PATHS: Record<ScopeFilterPage, string> = {
+  mail_templates: '/mail-template/task',
+  project_dashboard: '/project/project/dashboard',
+  project_tags: '/tag/project-index',
+  task_tags: '/tag/project-task-index',
+  routine_index: '/task/routine/index',
+  routine_view: '/task/routine/view',
+  task_dashboard: '/task/task/dashboard',
+};
+export type ProjectTagCatalogMutationInput =
+  | { action: 'create_group'; groupName: string; required: boolean; multiple: boolean; minRole: string; recursive: boolean; confirm: true }
+  | { action: 'update_group'; groupName: string; newName?: string; required?: boolean; multiple?: boolean; minRole?: string; recursive?: boolean; confirm: true }
+  | { action: 'delete_group'; groupName: string; confirm: true }
+  | { action: 'reorder_group'; groupName: string; orderedGroupNames: string[]; confirm: true }
+  | { action: 'create_tag'; groupName: string; tagName: string; confirm: true }
+  | { action: 'update_tag'; groupName: string; tagName: string; newName: string; confirm: true }
+  | { action: 'delete_tag'; groupName: string; tagName: string; confirm: true };
+export type ProjectTagCatalogMutationResult = { action: ProjectTagCatalogMutationInput['action']; groupName: string; tagName?: string; verified: true };
 export type ProjectTagUpdateInput = {
   projectName: string;
-  groups: Array<{ group: string; tags: string[] }>;
+  groups: ProjectTagGroupAssignment[];
 };
+export type ProjectTagGroupAssignment = { group: string; tags: string[] };
 export type ProjectTagUpdateResult = {
   projectName: string;
   verified: true;
   updatedGroups: Array<{ group: string; tags: string[] }>;
 };
+export type ProjectCreateFields = {
+  statuses: ProjectStatus[];
+  priorities: ProjectPriority[];
+  managers: string[];
+  scopes: string[] | null;
+  groups: ProjectTagGroup[];
+};
+export type ProjectCreateInput = {
+  projectName: string;
+  description: string;
+  startDate: string;
+  manager: string;
+  scope: string;
+  status: ProjectStatus;
+  priority: ProjectPriority;
+  groups?: ProjectTagGroupAssignment[];
+  confirm: true;
+};
+export type ProjectCreateResult = {
+  projectName: string;
+  status: ProjectStatus;
+  priority: ProjectPriority;
+  verified: true;
+};
+export type ProjectCloneInput = {
+  projectName: string;
+  copyName: string;
+  startDate?: string;
+  scope?: string;
+  confirm: true;
+};
+export type ProjectCloneResult = { sourceProjectName: string; projectName: string; status: ProjectStatus; verified: true };
+export type ProjectDeleteInput = { projectName: string; confirm: true };
+export type ProjectDeleteResult = { projectName: string; deleted: true; verified: true };
 export type GlobalSearchResult = {
   query: string;
   projects: Array<{ id: string; name: string }>;
@@ -66,6 +252,7 @@ export type ObservedOperation = {
   evidence: 'menu' | 'form' | 'action' | 'script';
   mcpEnabled: boolean;
   accessEvidence?: 'read_http_200' | 'route_http_200' | 'route_visible_uninspected' | 'form_visible' | 'control_visible' | 'script_reference' | 'write_readback_verified';
+  responseEvidence?: ResponseEvidence;
   queryParameters?: string[];
   bodyFields?: string[];
 };
@@ -79,6 +266,16 @@ export const CAPABILITY_GROUPS = [
 ] as const;
 export type CapabilityGroup = typeof CAPABILITY_GROUPS[number];
 export type ResponseEvidence = 'mcp_output_contract_validated' | 'http_200_schema_unknown' | 'json_empty_shape_only' | 'not_observed';
+
+function configuredCongresCredentials(env: Record<string, string | undefined>): { username: string; password: string } | undefined {
+  const configuredUsername = (env.USUARIO_CONGRES || env.CONGRES_USERNAME)?.trim();
+  const password = env.PASSWORD_CONGRES || env.CONGRES_PASSWORD;
+  if (!configuredUsername || !password || configuredUsername.length > 160 || password.length > 4096
+    || /[\u0000-\u001f\u007f]/.test(configuredUsername)) return undefined;
+  const digits = configuredUsername.replace(/\D/g, '');
+  const username = digits.length === 11 && /^[\d.\s/-]+$/.test(configuredUsername) ? digits : configuredUsername;
+  return { username, password };
+}
 
 const CAPABILITY_GROUP_BY_MODULE: Record<string, CapabilityGroup> = {
   tasks: 'work_management',
@@ -105,15 +302,17 @@ function capabilityGroupForModule(module: string): CapabilityGroup {
 
 export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'tasks', operation: 'search', method: 'GET', path: '/task/task/index', evidence: 'form', mcpEnabled: true },
-  { module: 'tasks', operation: 'create', method: 'POST', path: '/task/task/create', evidence: 'form', mcpEnabled: false },
-  { module: 'tasks', operation: 'create_personal', method: 'POST', path: '/task/task/create-personal-task', evidence: 'form', mcpEnabled: false },
-  { module: 'tasks', operation: 'update', method: 'POST', path: '/task/task/update', evidence: 'form', mcpEnabled: false },
+  { module: 'tasks', operation: 'create', method: 'POST', path: '/task/task/create', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
+  { module: 'tasks', operation: 'create_personal', method: 'POST', path: '/task/task/create-personal-task', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
+  { module: 'tasks', operation: 'update', method: 'POST', path: '/task/task/update', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
   { module: 'tasks', operation: 'upload_attachment', method: 'POST', path: '/task/task/view', evidence: 'form', mcpEnabled: false, accessEvidence: 'form_visible' },
   { module: 'projects', operation: 'search', method: 'GET', path: '/project/project/index', evidence: 'form', mcpEnabled: true },
-  { module: 'projects', operation: 'create', method: 'POST', path: '/project/project/create', evidence: 'form', mcpEnabled: false },
+  { module: 'projects', operation: 'open_create_form', method: 'GET', path: '/project/project/create', evidence: 'form', mcpEnabled: true, accessEvidence: 'read_http_200' },
+  { module: 'projects', operation: 'create', method: 'POST', path: '/project/project/create', evidence: 'form', mcpEnabled: true, accessEvidence: 'write_readback_verified' },
   { module: 'projects', operation: 'update', method: 'POST', path: '/project/project/update', evidence: 'form', mcpEnabled: true, accessEvidence: 'write_readback_verified' },
-  { module: 'projects', operation: 'delete', method: 'unknown', path: '/project/project/delete', evidence: 'action', mcpEnabled: false },
-  { module: 'projects', operation: 'clone', method: 'unknown', path: '/project/project/clone', evidence: 'action', mcpEnabled: false },
+  { module: 'projects', operation: 'delete', method: 'POST', path: '/project/project/delete', evidence: 'action', mcpEnabled: true, accessEvidence: 'write_readback_verified', queryParameters: ['id'] },
+  { module: 'projects', operation: 'open_clone_form', method: 'GET', path: '/project/project/clone', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id'] },
+  { module: 'projects', operation: 'clone', method: 'POST', path: '/project/project/clone', evidence: 'form', mcpEnabled: true, accessEvidence: 'write_readback_verified', queryParameters: ['id'] },
   { module: 'projects', operation: 'share', method: 'unknown', path: '/project/project/share', evidence: 'action', mcpEnabled: false },
   { module: 'projects', operation: 'materialize', method: 'unknown', path: '/project/project/materialize', evidence: 'action', mcpEnabled: false },
   { module: 'projects', operation: 'toggle_favorite', method: 'unknown', path: '/favorite/alternate', evidence: 'action', mcpEnabled: false },
@@ -121,14 +320,14 @@ export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'users', operation: 'create', method: 'POST', path: '/user/create', evidence: 'form', mcpEnabled: false },
   { module: 'users', operation: 'update', method: 'unknown', path: '/user/update', evidence: 'action', mcpEnabled: false },
   { module: 'users', operation: 'delete', method: 'unknown', path: '/user/delete', evidence: 'action', mcpEnabled: false },
-  { module: 'profile', operation: 'update_profile_or_password', method: 'POST', path: '/user/me', evidence: 'form', mcpEnabled: false },
+  { module: 'profile', operation: 'update_profile_or_password', method: 'POST', path: '/user/me', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
   { module: 'scopes', operation: 'create', method: 'POST', path: '/client/create-scope', evidence: 'form', mcpEnabled: false },
   { module: 'calendar', operation: 'create_calendar_configuration', method: 'POST', path: '/calendar/config/create-calendar', evidence: 'form', mcpEnabled: false },
   { module: 'session', operation: 'select_scope', method: 'POST', path: '/', evidence: 'form', mcpEnabled: false },
-  { module: 'references', operation: 'list_event_types', method: 'GET', path: '/client/list-event-types', evidence: 'menu', mcpEnabled: false },
-  { module: 'references', operation: 'list_person_roles', method: 'GET', path: '/client/list-person-roles', evidence: 'menu', mcpEnabled: false },
-  { module: 'references', operation: 'view_calendar_structure', method: 'GET', path: '/client/view-calendars-structure', evidence: 'menu', mcpEnabled: false },
-  { module: 'references', operation: 'view_panel_structure', method: 'GET', path: '/client/view-panel-structure', evidence: 'menu', mcpEnabled: false },
+  { module: 'references', operation: 'list_event_types', method: 'GET', path: '/client/list-event-types', evidence: 'menu', mcpEnabled: true, accessEvidence: 'read_http_200', responseEvidence: 'mcp_output_contract_validated' },
+  { module: 'references', operation: 'list_person_roles', method: 'GET', path: '/client/list-person-roles', evidence: 'menu', mcpEnabled: true, accessEvidence: 'read_http_200', responseEvidence: 'mcp_output_contract_validated' },
+  { module: 'references', operation: 'view_calendar_structure', method: 'GET', path: '/client/view-calendars-structure', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
+  { module: 'references', operation: 'view_panel_structure', method: 'GET', path: '/client/view-panel-structure', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
   { module: 'scopes', operation: 'update', method: 'unknown', path: '/client/update-scope', evidence: 'action', mcpEnabled: false },
   { module: 'scopes', operation: 'delete', method: 'unknown', path: '/client/delete-scope', evidence: 'action', mcpEnabled: false },
   { module: 'calendar', operation: 'manage', method: 'unknown', path: '/calendar/config/manage', evidence: 'action', mcpEnabled: false },
@@ -136,72 +335,72 @@ export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'projects', operation: 'open_detail', method: 'GET', path: '/project/project/view', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id'] },
   { module: 'projects', operation: 'open_update_form', method: 'GET', path: '/project/project/update', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id'] },
   { module: 'tasks', operation: 'list_data', method: 'unknown', path: '/task/task/list', evidence: 'action', mcpEnabled: false },
-  { module: 'tasks', operation: 'open_detail', method: 'GET', path: '/task/task/view', evidence: 'action', mcpEnabled: false, accessEvidence: 'read_http_200', queryParameters: ['id'] },
+  { module: 'tasks', operation: 'open_detail', method: 'GET', path: '/task/task/view', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id'] },
   { module: 'users', operation: 'open_detail', method: 'GET', path: '/user/view', evidence: 'action', mcpEnabled: false },
   { module: 'users', operation: 'open_update_form', method: 'GET', path: '/user/update', evidence: 'action', mcpEnabled: false },
-  { module: 'users', operation: 'list_permissions', method: 'GET', path: '/user/list-permission', evidence: 'action', mcpEnabled: false },
+  { module: 'users', operation: 'list_permissions', method: 'GET', path: '/user/list-permission', evidence: 'action', mcpEnabled: false, accessEvidence: 'read_http_200', responseEvidence: 'http_200_schema_unknown' },
   { module: 'users', operation: 'delete_permission', method: 'unknown', path: '/user/del-permission', evidence: 'action', mcpEnabled: false },
   { module: 'search', operation: 'site_search', method: 'GET', path: '/site/search', evidence: 'script', mcpEnabled: true },
-  { module: 'projects', operation: 'get_scopes_for_user', method: 'GET', path: '/project/project/get-project-scopes-from-user', evidence: 'script', mcpEnabled: false },
+  { module: 'projects', operation: 'get_scopes_for_user', method: 'GET', path: '/project/project/get-project-scopes-from-user', evidence: 'script', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['user_id'] },
   { module: 'projects', operation: 'create_step', method: 'POST', path: '/project/project/create-step', evidence: 'script', mcpEnabled: false },
   { module: 'projects', operation: 'update_step', method: 'POST', path: '/project/project/update-step', evidence: 'script', mcpEnabled: false },
   { module: 'projects', operation: 'delete_step', method: 'POST', path: '/project/project/delete-step', evidence: 'script', mcpEnabled: false },
   { module: 'projects', operation: 'reorder_steps', method: 'POST', path: '/project/project/re-order', evidence: 'script', mcpEnabled: false },
   { module: 'projects', operation: 'delete_item', method: 'POST', path: '/project/project/delete-item', evidence: 'script', mcpEnabled: false },
-  { module: 'tags', operation: 'create', method: 'POST', path: '/tag/create', evidence: 'script', mcpEnabled: false },
-  { module: 'tags', operation: 'create_group', method: 'POST', path: '/tag/create-group', evidence: 'script', mcpEnabled: false },
-  { module: 'tags', operation: 'update', method: 'POST', path: '/tag/update', evidence: 'script', mcpEnabled: false },
-  { module: 'tags', operation: 'update_group', method: 'POST', path: '/tag/update-group', evidence: 'script', mcpEnabled: false },
-  { module: 'tags', operation: 'delete', method: 'POST', path: '/tag/delete', evidence: 'script', mcpEnabled: false },
-  { module: 'tags', operation: 'delete_group', method: 'POST', path: '/tag/delete-group', evidence: 'script', mcpEnabled: false },
-  { module: 'tags', operation: 'reorder', method: 'POST', path: '/tag/re-order', evidence: 'script', mcpEnabled: false },
+  { module: 'tags', operation: 'create', method: 'POST', path: '/tag/create', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'tags', operation: 'create_group', method: 'POST', path: '/tag/create-group', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'tags', operation: 'update', method: 'POST', path: '/tag/update', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'tags', operation: 'update_group', method: 'POST', path: '/tag/update-group', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'tags', operation: 'delete', method: 'POST', path: '/tag/delete', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'tags', operation: 'delete_group', method: 'POST', path: '/tag/delete-group', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'tags', operation: 'reorder', method: 'POST', path: '/tag/re-order', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
   { module: 'routines', operation: 'clone', method: 'GET', path: '/task/routine/clone', evidence: 'script', mcpEnabled: false },
-  { module: 'routines', operation: 'create', method: 'POST', path: '/task/routine/create', evidence: 'script', mcpEnabled: false },
-  { module: 'routines', operation: 'update', method: 'POST', path: '/task/routine/update', evidence: 'script', mcpEnabled: false },
-  { module: 'routines', operation: 'delete', method: 'POST', path: '/task/routine/delete', evidence: 'script', mcpEnabled: false },
+  { module: 'routines', operation: 'create', method: 'POST', path: '/task/routine/create', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'routines', operation: 'update', method: 'POST', path: '/task/routine/update', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'routines', operation: 'delete', method: 'POST', path: '/task/routine/delete', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
   { module: 'routines', operation: 'delete_assignment', method: 'POST', path: '/task/routine/delete-assignment', evidence: 'script', mcpEnabled: false },
   { module: 'routines', operation: 'delete_item', method: 'POST', path: '/task/routine/delete-item', evidence: 'script', mcpEnabled: false },
-  { module: 'references', operation: 'create_event_type', method: 'POST', path: '/client/create-event-type', evidence: 'script', mcpEnabled: false },
-  { module: 'references', operation: 'update_event_type', method: 'POST', path: '/client/update-event-type', evidence: 'script', mcpEnabled: false },
-  { module: 'references', operation: 'delete_event_type', method: 'POST', path: '/client/delete-event-type', evidence: 'script', mcpEnabled: false },
-  { module: 'references', operation: 'create_person_role', method: 'POST', path: '/client/create-person-role', evidence: 'script', mcpEnabled: false },
-  { module: 'references', operation: 'update_person_role', method: 'POST', path: '/client/update-person-role', evidence: 'script', mcpEnabled: false },
-  { module: 'references', operation: 'delete_person_role', method: 'POST', path: '/client/delete-person-role', evidence: 'script', mcpEnabled: false },
+  { module: 'references', operation: 'create_event_type', method: 'POST', path: '/client/create-event-type', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'references', operation: 'update_event_type', method: 'POST', path: '/client/update-event-type', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'references', operation: 'delete_event_type', method: 'POST', path: '/client/delete-event-type', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'references', operation: 'create_person_role', method: 'POST', path: '/client/create-person-role', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'references', operation: 'update_person_role', method: 'POST', path: '/client/update-person-role', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
+  { module: 'references', operation: 'delete_person_role', method: 'POST', path: '/client/delete-person-role', evidence: 'script', mcpEnabled: true, accessEvidence: 'script_reference', responseEvidence: 'not_observed' },
   { module: 'mail_templates', operation: 'clone', method: 'POST', path: '/mail-template/clone', evidence: 'script', mcpEnabled: false },
   { module: 'mail_templates', operation: 'delete', method: 'POST', path: '/mail-template/delete', evidence: 'script', mcpEnabled: false },
   { module: 'tasks', operation: 'alternate_personal_task', method: 'POST', path: '/task/task/alternate-personal-task', evidence: 'script', mcpEnabled: false },
   { module: 'notifications', operation: 'push_subscription', method: 'unknown', path: '/push/subscribe', evidence: 'script', mcpEnabled: false },
-  { module: 'mail_templates', operation: 'open_task_templates', method: 'GET', path: '/mail-template/task', evidence: 'menu', mcpEnabled: false },
+  { module: 'mail_templates', operation: 'open_task_templates', method: 'GET', path: '/mail-template/task', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
   { module: 'performance', operation: 'open_model_dashboard', method: 'GET', path: '/performance/model/dashboard', evidence: 'menu', mcpEnabled: false, accessEvidence: 'route_visible_uninspected' },
-  { module: 'projects', operation: 'open_boards', method: 'GET', path: '/project/project/boards', evidence: 'menu', mcpEnabled: false },
-  { module: 'projects', operation: 'open_dashboard', method: 'GET', path: '/project/project/dashboard', evidence: 'menu', mcpEnabled: false },
-  { module: 'tags', operation: 'open_project_tags', method: 'GET', path: '/tag/project-index', evidence: 'menu', mcpEnabled: false },
-  { module: 'tags', operation: 'open_project_task_tags', method: 'GET', path: '/tag/project-task-index', evidence: 'menu', mcpEnabled: false },
-  { module: 'routines', operation: 'open_index', method: 'GET', path: '/task/routine/index', evidence: 'menu', mcpEnabled: false },
-  { module: 'routines', operation: 'open_view', method: 'GET', path: '/task/routine/view', evidence: 'menu', mcpEnabled: false },
-  { module: 'tasks', operation: 'open_boards', method: 'GET', path: '/task/task/boards', evidence: 'menu', mcpEnabled: false },
-  { module: 'tasks', operation: 'open_calendar', method: 'GET', path: '/task/task/calendar', evidence: 'menu', mcpEnabled: false },
-  { module: 'tasks', operation: 'open_dashboard', method: 'GET', path: '/task/task/dashboard', evidence: 'menu', mcpEnabled: false },
-  { module: 'session', operation: 'open_home', method: 'GET', path: '/task/task/mine', evidence: 'menu', mcpEnabled: false },
-  { module: 'calendar', operation: 'open_user_calendar', method: 'GET', path: '/user/calendar', evidence: 'menu', mcpEnabled: false },
-  { module: 'users', operation: 'open_index', method: 'GET', path: '/user/index', evidence: 'menu', mcpEnabled: false },
-  { module: 'performance', operation: 'open_user_performance', method: 'GET', path: '/user/performance', evidence: 'menu', mcpEnabled: false },
-  { module: 'projects', operation: 'open_user_projects', method: 'GET', path: '/user/project', evidence: 'menu', mcpEnabled: false },
-  { module: 'tasks', operation: 'open_user_tasks', method: 'GET', path: '/user/task', evidence: 'menu', mcpEnabled: false },
-  { module: 'tasks', operation: 'open_update_form', method: 'GET', path: '/task/task/update', evidence: 'action', mcpEnabled: false, accessEvidence: 'route_http_200', queryParameters: ['id'] },
+  { module: 'projects', operation: 'open_boards', method: 'GET', path: '/project/project/boards', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
+  { module: 'projects', operation: 'open_dashboard', method: 'GET', path: '/project/project/dashboard', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
+  { module: 'tags', operation: 'open_project_tags', method: 'GET', path: '/tag/project-index', evidence: 'menu', mcpEnabled: true, accessEvidence: 'read_http_200' },
+  { module: 'tags', operation: 'open_project_task_tags', method: 'GET', path: '/tag/project-task-index', evidence: 'menu', mcpEnabled: true, accessEvidence: 'read_http_200' },
+  { module: 'routines', operation: 'open_index', method: 'GET', path: '/task/routine/index', evidence: 'menu', mcpEnabled: true, accessEvidence: 'read_http_200', responseEvidence: 'http_200_schema_unknown' },
+  { module: 'routines', operation: 'open_view', method: 'GET', path: '/task/routine/view', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200', responseEvidence: 'mcp_output_contract_validated' },
+  { module: 'tasks', operation: 'open_boards', method: 'GET', path: '/task/task/boards', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
+  { module: 'tasks', operation: 'open_calendar', method: 'GET', path: '/task/task/calendar', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
+  { module: 'tasks', operation: 'open_dashboard', method: 'GET', path: '/task/task/dashboard', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
+  { module: 'session', operation: 'open_home', method: 'GET', path: '/task/task/mine', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
+  { module: 'calendar', operation: 'open_user_calendar', method: 'GET', path: '/user/calendar', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200', responseEvidence: 'mcp_output_contract_validated' },
+  { module: 'users', operation: 'open_index', method: 'GET', path: '/user/index', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200', responseEvidence: 'mcp_output_contract_validated' },
+  { module: 'performance', operation: 'open_user_performance', method: 'GET', path: '/user/performance', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200', responseEvidence: 'mcp_output_contract_validated' },
+  { module: 'projects', operation: 'open_user_projects', method: 'GET', path: '/user/project', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
+  { module: 'tasks', operation: 'open_user_tasks', method: 'GET', path: '/user/task', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
+  { module: 'tasks', operation: 'open_update_form', method: 'GET', path: '/task/task/update', evidence: 'action', mcpEnabled: true, accessEvidence: 'route_http_200', queryParameters: ['id'] },
   { module: 'tasks', operation: 'pick', method: 'unknown', path: '/task/task/pick', evidence: 'action', mcpEnabled: false, queryParameters: ['id'] },
   { module: 'tasks', operation: 'email_action', method: 'unknown', path: '/task/task/email', evidence: 'action', mcpEnabled: false },
   { module: 'mail_templates', operation: 'open_create_form', method: 'unknown', path: '/mail-template/create', evidence: 'action', mcpEnabled: false },
   { module: 'mail_templates', operation: 'open_update_form', method: 'unknown', path: '/mail-template/update', evidence: 'action', mcpEnabled: false },
   { module: 'mail_templates', operation: 'open_detail', method: 'unknown', path: '/mail-template/view', evidence: 'action', mcpEnabled: false },
   { module: 'users', operation: 'select_managers', method: 'unknown', path: '/user/managers', evidence: 'action', mcpEnabled: false },
-  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/mail-template/task', evidence: 'form', mcpEnabled: false },
-  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/project/project/dashboard', evidence: 'form', mcpEnabled: false },
-  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/tag/project-index', evidence: 'form', mcpEnabled: false },
-  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/tag/project-task-index', evidence: 'form', mcpEnabled: false },
-  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/task/routine/index', evidence: 'form', mcpEnabled: false },
-  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/task/routine/view', evidence: 'form', mcpEnabled: false },
-  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/task/task/dashboard', evidence: 'form', mcpEnabled: false },
+  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/mail-template/task', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
+  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/project/project/dashboard', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
+  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/tag/project-index', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
+  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/tag/project-task-index', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
+  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/task/routine/index', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
+  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/task/routine/view', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
+  { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/task/task/dashboard', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
 ];
 
 const OBSERVED_REQUEST_FIELDS: Record<string, { queryParameters?: string[]; bodyFields?: string[] }> = {
@@ -212,6 +411,10 @@ const OBSERVED_REQUEST_FIELDS: Record<string, { queryParameters?: string[]; body
   'tasks.upload_attachment': { queryParameters: ['id'], bodyFields: ['_csrf', 'Attachment[files][]'] },
   'projects.search': { queryParameters: ['ProjectSearch[search]', 'ProjectSearch[onlyFavorites]', 'ProjectSearch[searchTags][]', 'ProjectSearch[scope_id][]', 'ProjectSearch[year][]', 'ProjectSearch[user_id][]', 'ProjectSearch[priority][]', 'ProjectSearch[status][]', 'ProjectSearch[modelIds][]', 'ProjectSearch[indicator_id][]', 'ProjectSearch[city_id][]', 'ProjectSearch[value]', 'page'] },
   'projects.create': { bodyFields: ['_csrf', 'Project[name]', 'Project[priority]', 'Project[start]', 'Project[value]', 'Project[user_id]', 'Project[scope_id]', 'Project[status]', 'Project[address]', 'Project[x]', 'Project[y]', 'Project[city_id]', 'Project[indicator_id]', 'Project[interruptedReason]', 'TagGroup[<groupId>][inputTags]', 'TagGroup[<groupId>][inputTags][]', 'Project[body]'] },
+  'projects.open_create_form': {},
+  'projects.delete': { queryParameters: ['id'] },
+  'projects.open_clone_form': { queryParameters: ['id'] },
+  'projects.clone': { queryParameters: ['id'], bodyFields: ['_csrf', 'CloneForm[scope_id]', 'CloneForm[name]', 'CloneForm[start]', 'CloneForm[withAttachments]', 'CloneForm[withTaskAttachments]', 'CloneForm[withTaskWeight]', 'CloneForm[withTaskToPanel]'] },
   'projects.update': { queryParameters: ['id'], bodyFields: ['_csrf', 'Project[name]', 'Project[priority]', 'Project[start]', 'Project[value]', 'Project[user_id]', 'Project[scope_id]', 'Project[status]', 'Project[address]', 'Project[x]', 'Project[y]', 'Project[city_id]', 'Project[indicator_id]', 'Project[interruptedReason]', 'TagGroup[<groupId>][inputTags]', 'TagGroup[<groupId>][inputTags][]', 'Project[body]', 'Attachment[files][]'] },
   'users.create': { bodyFields: ['_csrf', 'Person[avatarUpload]', 'User[name]', 'User[scope_id]', 'User[username]', 'User[email]', 'Person[phone]', 'Person[cellphone]', 'Person[role_id]', 'Person[role_extra]', 'Person[city_id]', 'Person[birthday]', 'Person[advisor_name]', 'Person[advisor_email]', 'Person[advisor_cellphone]', 'Person[obs]'] },
   'profile.update_profile_or_password': { bodyFields: ['_csrf', 'Person[avatarUpload]', 'User[name]', 'User[scope_id]', 'User[username]', 'User[email]', 'Person[phone]', 'Person[cellphone]', 'Person[role_id]', 'Person[role_extra]', 'Person[city_id]', 'Person[birthday]', 'Person[advisor_name]', 'Person[advisor_email]', 'Person[advisor_cellphone]', 'Person[obs]', 'User[password_old]', 'User[password_raw]', 'User[password_confirm]'] },
@@ -258,6 +461,7 @@ function accessEvidence(operation: ObservedOperation): NonNullable<ObservedOpera
 }
 
 function responseEvidence(operation: ObservedOperation): ResponseEvidence {
+  if (operation.responseEvidence) return operation.responseEvidence;
   if (operation.mcpEnabled) return 'mcp_output_contract_validated';
   if (operation.path === '/site/search') return 'json_empty_shape_only';
   const evidence = accessEvidence(operation);
@@ -317,6 +521,7 @@ type HtmlNode = {
   value?: string;
   attrs?: Array<{ name: string; value: string }>;
   childNodes?: HtmlNode[];
+  content?: HtmlNode;
   parentNode?: HtmlNode;
 };
 
@@ -329,6 +534,31 @@ function walk(root: HtmlNode): HtmlNode[] {
     const node = stack.pop()!;
     result.push(node);
     stack.push(...children(node));
+  }
+  return result;
+}
+
+function walkInDocumentOrder(root: HtmlNode): HtmlNode[] {
+  const result: HtmlNode[] = [];
+  const stack = [root];
+  while (stack.length) {
+    const node = stack.pop()!;
+    result.push(node);
+    const nodeChildren = children(node);
+    for (let index = nodeChildren.length - 1; index >= 0; index--) stack.push(nodeChildren[index]);
+  }
+  return result;
+}
+
+function walkIncludingTemplates(root: HtmlNode): HtmlNode[] {
+  const result: HtmlNode[] = [];
+  const stack = [root];
+  while (stack.length) {
+    const node = stack.pop()!;
+    result.push(node);
+    const nodeChildren = children(node);
+    for (let index = nodeChildren.length - 1; index >= 0; index--) stack.push(nodeChildren[index]);
+    if (node.tagName === 'template' && node.content) stack.push(node.content);
   }
   return result;
 }
@@ -413,6 +643,10 @@ function rowStatus(row: HtmlNode, labels: ReadonlyArray<readonly [string, string
   return null;
 }
 
+function cleanTaskTitle(value: string, id: string): string {
+  return bounded(value.replace(new RegExp(`\\s*\\(#${id}\\)\\s*$`), ''), 300);
+}
+
 function rowQueryId(row: HtmlNode, path: string): string | null {
   for (const link of walk(row).filter((node) => node.tagName === 'a')) {
     const href = linkUrl(link);
@@ -473,15 +707,98 @@ export function getVisibleMenuRoutes(html: string): string[] {
   return [...routes].sort();
 }
 
-function taskPage(html: string, page: number, limit: number, statusFilter?: TaskStatus): SearchPage<Task> {
+function parsePageStructure(html: string, kind: PageStructureKind): PageStructure {
+  const root = parse(html) as unknown as HtmlNode;
+  const titleNode = walk(root).find((node) => node.tagName === 'title');
+  const title = titleNode ? bounded(text(titleNode), 160) || null : null;
+  const headingCandidates = [...new Set(walkInDocumentOrder(root)
+    .filter((node) => ['h1', 'h2', 'h3'].includes(node.tagName ?? ''))
+    .map((node) => bounded(text(node), 160))
+    .filter(Boolean))].slice(0, 12);
+  const headings = ['user_calendar', 'user_directory', 'user_performance', 'routine_view'].includes(kind)
+    ? headingCandidates.filter((heading) => heading === title)
+    : headingCandidates;
+  const tables = walk(root).filter((node) => node.tagName === 'table').slice(0, 20).map((table) => {
+    const rows = walkInDocumentOrder(table).filter((node) => node.tagName === 'tr' && findAncestor(node.parentNode ?? node, (ancestor) => ancestor.tagName === 'table') === table);
+    const headerRow = rows.find((row) => walkInDocumentOrder(row).some((cell) => cell.tagName === 'th'));
+    const columns = headerRow
+      ? walkInDocumentOrder(headerRow).filter((cell) => cell.tagName === 'th').map((cell) => bounded(text(cell), 120)).filter(Boolean).slice(0, 20)
+      : [];
+    return { columns, rowCount: rows.filter((row) => !walkInDocumentOrder(row).some((cell) => cell.tagName === 'th')).length };
+  });
+  const formFields = [...new Set(walkInDocumentOrder(root)
+    .filter((node) => ['input', 'select', 'textarea'].includes(node.tagName ?? ''))
+    .map((node) => attr(node, 'name'))
+    .filter((name): name is string => typeof name === 'string' && name !== '_csrf' && /^[A-Za-z][A-Za-z0-9_\[\]-]{0,100}$/.test(name)))].slice(0, 100);
+  if (!title && !headings.length && !tables.length && !formFields.length) {
+    throw new CongresError('The observed page no longer has a recognizable HTML structure.', 'contract');
+  }
+  return { kind, title, headings, tables, formFields };
+}
+
+function parseScopeFilterForm(html: string, path: string): { fields: URLSearchParams; options: Array<{ id: string; label: string }>; selectedId: string; selectedLabel: string } {
+  const root = parse(html) as unknown as HtmlNode;
+  const forms = walk(root).filter((node) => node.tagName === 'form'
+    && walk(node).some((child) => child.tagName === 'select' && attr(child, 'name') === 'scopeSelected'));
+  if (forms.length !== 1) throw new CongresError('The observed scope filter form is missing or ambiguous; no change was sent.', 'contract');
+  const form = forms[0];
+  const action = new URL(attr(form, 'action') || path, ORIGIN);
+  if (action.origin !== ORIGIN || action.protocol !== 'https:' || action.pathname !== path || action.search || action.hash
+    || (attr(form, 'method') ?? 'get').toLowerCase() !== 'post'
+    || (attr(form, 'enctype') ?? 'application/x-www-form-urlencoded').toLowerCase() !== 'application/x-www-form-urlencoded') {
+    throw new CongresError('The scope filter form changed; no change was sent.', 'contract');
+  }
+  const selects = walk(form).filter((node) => node.tagName === 'select' && attr(node, 'name') === 'scopeSelected');
+  const fields = projectFormEntries(form);
+  const csrf = fields.get('_csrf')?.trim() ?? '';
+  const fieldNames = [...fields.keys()];
+  if (selects.length !== 1 || fields.getAll('_csrf').length !== 1 || fields.getAll('scopeSelected').length !== 1
+    || fieldNames.some((name) => name !== '_csrf' && name !== 'scopeSelected')
+    || csrf.length < 8 || csrf.length > 512 || /[\u0000-\u001f\u007f]/.test(csrf)) {
+    throw new CongresError('The scope filter form contains unreviewed fields; no change was sent.', 'contract');
+  }
+  const options = walk(selects[0]).filter((node) => node.tagName === 'option' && attr(node, 'disabled') === undefined)
+    .map((option) => ({ id: optionValue(option).trim(), label: bounded(text(option), 160) }))
+    .filter((option) => Boolean(option.label));
+  if (!options.length || options.length > 200 || options.some((option) => option.id.length > 160 || /[\u0000-\u001f\u007f]/.test(option.id))
+    || new Set(options.map((option) => option.id)).size !== options.length
+    || new Set(options.map((option) => normalizedLabel(option.label))).size !== options.length) {
+    throw new CongresError('The visible scope choices are empty, ambiguous or outside the observed limit; no change was sent.', 'contract');
+  }
+  const selected = selectedOption(selects[0]);
+  const selectedId = optionValue(selected).trim();
+  const current = options.filter((option) => option.id === selectedId);
+  if (current.length !== 1 || fields.get('scopeSelected') !== selectedId) {
+    throw new CongresError('The selected scope does not match the observed filter value; no change was sent.', 'contract');
+  }
+  return { fields, options, selectedId, selectedLabel: current[0].label };
+}
+
+function parseMailTemplateList(html: string): MailTemplateCatalog {
+  const root = parse(html) as unknown as HtmlNode;
+  const labels = itemLinks(root, '/mail-template/view').reverse()
+    .map((link) => bounded(text(link).replace(/\s*\(#\d+\)\s*$/, ''), 200))
+    .filter(Boolean);
+  const seen = new Set<string>();
+  const templates = labels.filter((name) => {
+    const key = normalizedLabel(name);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 50);
+  return { templates };
+}
+
+function taskPage(html: string, page: number, limit: number, statusFilter?: TaskStatus, listPath = '/task/task/index'): SearchPage<Task> {
   const root = parse(html) as unknown as HtmlNode;
   const items: Task[] = [];
   const seen = new Set<string>();
   for (const link of itemLinks(root, '/task/task/view')) {
     const row = itemRow(link);
     const id = rowQueryId(row, '/task/task/view') ?? rowQueryId(link, '/task/task/view');
-    const title = bounded(text(link), 300);
-    if (!id || !title || seen.has(id)) continue;
+    if (!id || seen.has(id)) continue;
+    const title = cleanTaskTitle(text(link), id);
+    if (!title) continue;
     seen.add(id);
     const projectLink = walk(row).find((node) => node.tagName === 'a' && linkUrl(node).startsWith('/project/project/view?id='));
     let projectId: string | null = null;
@@ -495,10 +812,204 @@ function taskPage(html: string, page: number, limit: number, statusFilter?: Task
     items.push({ id, title, status: (rowStatus(row, TASK_STATUS_LABELS) as TaskStatus | null) ?? statusFilter ?? null, projectId });
   }
   const pageItems = items.slice(0, limit);
-  return { page, count: pageItems.length, hasMore: hasNextPage(root, '/task/task/index', page), items: pageItems };
+  return { page, count: pageItems.length, hasMore: hasNextPage(root, listPath, page), items: pageItems };
 }
 
-function projectPage(html: string, page: number, statusFilter?: ProjectStatus): SearchPage<Project> {
+function selectedTaskOption(select: HtmlNode, fieldName: string): HtmlNode {
+  const options = walk(select).filter((node) => node.tagName === 'option' && attr(node, 'disabled') === undefined);
+  const selected = options.filter((node) => attr(node, 'selected') !== undefined);
+  const option = selected[0] ?? options[0];
+  if (!option || selected.length > 1) throw new CongresError(`The observed task ${fieldName} field changed; no write was sent.`, 'contract');
+  return option;
+}
+
+type ParsedTaskUpdateForm = {
+  fields: URLSearchParams;
+  details: TaskDetails;
+  statuses: Array<ProjectSelectOption & { status: TaskStatus }>;
+  priorities: Array<ProjectSelectOption & { priority: ProjectPriority }>;
+};
+
+function parseTaskPersonalCreateForm(html: string): URLSearchParams {
+  const root = parse(html) as unknown as HtmlNode;
+  const forms = walk(root).filter((node) => node.tagName === 'form');
+  const form = forms.find((node) => {
+    try {
+      const action = new URL(attr(node, 'action') ?? '', ORIGIN);
+      return action.origin === ORIGIN && action.protocol === 'https:' && action.pathname === '/task/task/create-personal-task' && !action.search;
+    } catch { return false; }
+  });
+  if (forms.length !== 1 || !form || (attr(form, 'method') ?? 'get').toLowerCase() !== 'post'
+    || (attr(form, 'enctype') ?? 'application/x-www-form-urlencoded').toLowerCase() !== 'application/x-www-form-urlencoded') {
+    throw new CongresError('The observed personal task creation form changed; no task write was sent.', 'contract');
+  }
+  const controls = walk(form);
+  const titles = controls.filter((node) => node.tagName === 'input' && attr(node, 'name') === 'Task[name]');
+  const fields = projectFormEntries(form);
+  const allowed = new Set(OBSERVED_REQUEST_FIELDS['tasks.create_personal'].bodyFields ?? []);
+  if (titles.length !== 1 || attr(titles[0], 'required') === undefined && attr(titles[0], 'aria-required') !== 'true'
+    || !fields.get('_csrf') || !fields.has('Task[name]') || [...fields.keys()].some((name) => !allowed.has(name))) {
+    throw new CongresError('The personal task creation form no longer matches the observed fields; no task write was sent.', 'contract');
+  }
+  return fields;
+}
+
+function parseTaskUpdateForm(html: string, task: Task): ParsedTaskUpdateForm {
+  const root = parse(html) as unknown as HtmlNode;
+  const forms = walk(root).filter((node) => node.tagName === 'form');
+  const form = forms.find((node) => {
+    try {
+      const action = new URL(attr(node, 'action') ?? '', ORIGIN);
+      return action.origin === ORIGIN && action.protocol === 'https:' && action.pathname === '/task/task/update'
+        && action.searchParams.size === 1 && action.searchParams.get('id') === task.id;
+    } catch { return false; }
+  });
+  if (forms.length !== 1 || !form || (attr(form, 'method') ?? 'get').toLowerCase() !== 'post') {
+    throw new CongresError('The observed task update form changed; no task details or update was processed.', 'contract');
+  }
+  const controls = walk(form);
+  const named = (tagName: string, name: string) => {
+    const matches = controls.filter((node) => node.tagName === tagName && attr(node, 'name') === name);
+    return matches.length === 1 ? matches[0] : undefined;
+  };
+  const csrf = named('input', '_csrf');
+  const titleInput = named('input', 'Task[name]');
+  const description = named('textarea', 'Task[description]');
+  const deadlineInput = named('input', 'Task[deadline]');
+  const prioritySelect = named('select', 'Task[priority]');
+  const statusSelect = named('select', 'Task[status]');
+  const csrfValue = csrf ? (attr(csrf, 'value')?.trim() ?? '') : '';
+  if (!csrf || csrfValue.length < 8 || csrfValue.length > 512 || /[\u0000-\u001f\u007f]/.test(csrfValue)
+    || !titleInput || normalizedLabel(attr(titleInput, 'value') ?? '') !== normalizedLabel(task.title)
+    || !description || !deadlineInput || !prioritySelect || !statusSelect) {
+    throw new CongresError('The observed task update form is missing a required field or belongs to another title; no update was sent.', 'contract');
+  }
+  const priority = statusFromText(text(selectedTaskOption(prioritySelect, 'priority')), PRIORITY_LABELS) as ProjectPriority | null;
+  const status = statusFromText(text(selectedTaskOption(statusSelect, 'status')), TASK_STATUS_LABELS) as TaskStatus | null;
+  const body = bounded(rawText(description).trim(), 12_000);
+  const deadline = bounded(attr(deadlineInput, 'value') ?? '', 80);
+  const statuses = projectSelectOptions(statusSelect).reverse().map((option) => ({
+    ...option,
+    status: statusFromText(option.label, TASK_STATUS_LABELS) as TaskStatus | null,
+  }));
+  const priorities = projectSelectOptions(prioritySelect).reverse().map((option) => ({
+    ...option,
+    priority: statusFromText(option.label, PRIORITY_LABELS) as ProjectPriority | null,
+  }));
+  if (statuses.length === 0 || priorities.length === 0 || statuses.some((item) => !item.status)
+    || priorities.some((item) => !item.priority) || new Set(statuses.map((item) => item.status)).size !== statuses.length
+    || new Set(priorities.map((item) => item.priority)).size !== priorities.length) {
+    throw new CongresError('The observed task update choices changed or became ambiguous; no update was sent.', 'contract');
+  }
+  const fields = projectFormEntries(form);
+  const allowed = new Set(OBSERVED_REQUEST_FIELDS['tasks.update'].bodyFields ?? []);
+  if ([...fields.keys()].some((name) => !allowed.has(name))) {
+    throw new CongresError('The task update form contains an unreviewed field; no update was sent.', 'contract');
+  }
+  return {
+    fields,
+    details: {
+      id: task.id,
+      title: task.title,
+      description: body || null,
+      deadline: deadline || null,
+      priority,
+      status: status ?? task.status,
+      projectId: task.projectId,
+    },
+    statuses: statuses as Array<ProjectSelectOption & { status: TaskStatus }>,
+    priorities: priorities as Array<ProjectSelectOption & { priority: ProjectPriority }>,
+  };
+}
+
+type ParsedTaskCreateForm = {
+  fields: URLSearchParams;
+  panelSelect: HtmlNode;
+  recipientPanelsSelect: HtmlNode;
+  recurrenceSelect: HtmlNode;
+  statusSelect: HtmlNode;
+  prioritySelect: HtmlNode;
+  panelOptions: ProjectSelectOption[];
+  recipientPanelOptions: ProjectSelectOption[];
+  recurrenceOptions: ProjectSelectOption[];
+  statuses: Array<ProjectSelectOption & { status: TaskStatus }>;
+  priorities: Array<ProjectSelectOption & { priority: ProjectPriority }>;
+};
+
+function parseTaskCreateForm(html: string): ParsedTaskCreateForm {
+  const root = parse(html) as unknown as HtmlNode;
+  const forms = walk(root).filter((node) => node.tagName === 'form');
+  const form = forms.find((node) => {
+    try {
+      const action = new URL(attr(node, 'action') ?? '', ORIGIN);
+      return action.origin === ORIGIN && action.protocol === 'https:' && action.pathname === '/task/task/create';
+    } catch { return false; }
+  });
+  if (forms.length !== 1 || !form || (attr(form, 'method') ?? 'get').toLowerCase() !== 'post'
+    || (attr(form, 'enctype') ?? 'application/x-www-form-urlencoded').toLowerCase() !== 'application/x-www-form-urlencoded') {
+    throw new CongresError('The observed task creation form changed; no task write was sent.', 'contract');
+  }
+  const fields = projectFormEntries(form);
+  const controls = walk(form);
+  const names = new Set(controls.map((node) => attr(node, 'name')).filter((name): name is string => Boolean(name)));
+  const required = ['Task[name]', 'Task[panel_id]', 'Task[to_panel_id][]', 'Task[priority]', 'Task[status]'];
+  const allowed = new Set(OBSERVED_REQUEST_FIELDS['tasks.create'].bodyFields ?? []);
+  if (!fields.get('_csrf') || required.some((name) => !names.has(name))
+    || [...fields.keys()].some((name) => !allowed.has(name))) {
+    throw new CongresError('The observed task creation form no longer matches the documented fields; no task write was sent.', 'contract');
+  }
+  const namedSelect = (name: string) => {
+    const matches = controls.filter((node) => node.tagName === 'select' && attr(node, 'name') === name);
+    if (matches.length !== 1) throw new CongresError('A required task form selection changed; no task write was sent.', 'contract');
+    return matches[0];
+  };
+  const panelSelect = namedSelect('Task[panel_id]');
+  const recipientPanelsSelect = namedSelect('Task[to_panel_id][]');
+  const recurrenceSelect = namedSelect('Task[recurrence]');
+  const statusSelect = namedSelect('Task[status]');
+  const prioritySelect = namedSelect('Task[priority]');
+  if (attr(panelSelect, 'aria-required') !== 'true' || attr(recipientPanelsSelect, 'multiple') === undefined
+    || attr(statusSelect, 'aria-required') !== 'true' || attr(prioritySelect, 'aria-required') !== 'true') {
+    throw new CongresError('The required task selection controls changed; no task write was sent.', 'contract');
+  }
+  const options = (select: HtmlNode, field: string) => {
+    const seen = new Set<string>();
+    const result = projectSelectOptions(select).reverse().filter((item) => {
+      const key = `${item.id}\u0000${normalizedLabel(item.label)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (!result.length || result.length > 500 || result.some((item) => !/^\d{1,12}$/.test(item.id))
+      || new Set(result.map((item) => normalizedLabel(item.label))).size !== result.length) {
+      throw new CongresError(`Task ${field} choices are unavailable or ambiguous; no task write was sent.`, 'contract');
+    }
+    return result;
+  };
+  const panelOptions = options(panelSelect, 'panel');
+  const recipientPanelOptions = options(recipientPanelsSelect, 'recipient panel');
+  const recurrenceOptions = options(recurrenceSelect, 'recurrence');
+  const statuses = options(statusSelect, 'status').map((item) => ({
+    ...item,
+    status: statusFromText(item.label, TASK_STATUS_LABELS) as TaskStatus | null,
+  }));
+  const priorities = options(prioritySelect, 'priority').map((item) => ({
+    ...item,
+    priority: statusFromText(item.label, PRIORITY_LABELS) as ProjectPriority | null,
+  }));
+  if (statuses.some((item) => !item.status) || new Set(statuses.map((item) => item.status)).size !== statuses.length
+    || priorities.some((item) => !item.priority) || new Set(priorities.map((item) => item.priority)).size !== priorities.length) {
+    throw new CongresError('Task status or priority choices changed outside the observed form contract.', 'contract');
+  }
+  return {
+    fields, panelSelect, recipientPanelsSelect, recurrenceSelect, statusSelect, prioritySelect,
+    panelOptions, recipientPanelOptions, recurrenceOptions,
+    statuses: statuses as Array<ProjectSelectOption & { status: TaskStatus }>,
+    priorities: priorities as Array<ProjectSelectOption & { priority: ProjectPriority }>,
+  };
+}
+
+function projectPage(html: string, page: number, statusFilter?: ProjectStatus, limit = 10, listPath = '/project/project/index'): SearchPage<Project> {
   const root = parse(html) as unknown as HtmlNode;
   const items: Project[] = [];
   const seen = new Set<string>();
@@ -521,8 +1032,8 @@ function projectPage(html: string, page: number, statusFilter?: ProjectStatus): 
       priority: priority as ProjectPriority | null,
     });
   }
-  const pageItems = items.slice(0, 10);
-  return { page, count: pageItems.length, hasMore: hasNextPage(root, '/project/project/index', page), items: pageItems };
+  const pageItems = items.slice(0, limit);
+  return { page, count: pageItems.length, hasMore: hasNextPage(root, listPath, page), items: pageItems };
 }
 
 function projectDetails(html: string, id: string): ProjectDetails {
@@ -549,6 +1060,20 @@ function projectStatusLabel(status: ProjectStatus): string {
     ?? (() => { throw new CongresError('The selected project status is outside the observed form contract.', 'contract'); })();
 }
 
+function projectDescriptionWithStatus(description: string, status: ProjectStatus): string {
+  const statusLines = description.split(/\r?\n/).filter((line) => /^\s*Status\s*:/i.test(line));
+  if (statusLines.length > 1) throw new CongresError('Project description can contain only one Status line.', 'contract');
+  const expectedStatus = projectStatusLabel(status);
+  if (statusLines.length === 1) {
+    const currentStatus = statusLines[0].replace(/^\s*Status\s*:\s*/i, '').replace(/\s+-\s+Prazo de entrega:.*$/i, '').trim();
+    if (!currentStatus || normalizedLabel(currentStatus) !== normalizedLabel(expectedStatus)) {
+      throw new CongresError('Project description Status line must match the selected project status.', 'contract');
+    }
+    return description;
+  }
+  return `${description}\nStatus: ${expectedStatus}`;
+}
+
 function rawText(node: HtmlNode): string {
   const values: string[] = [];
   const stack = [node];
@@ -558,6 +1083,251 @@ function rawText(node: HtmlNode): string {
     else stack.push(...children(current).slice().reverse());
   }
   return values.join('');
+}
+
+type ParsedTagCatalogGroup = {
+  id: string;
+  name: string;
+  order: number;
+  required: boolean;
+  minRole: string;
+  multiple: boolean;
+  recursive: boolean;
+  tags: Array<{ id: string; name: string; order: number }>;
+};
+
+function literalArrayAfterKey(source: string, key: string): unknown[] {
+  const matches = [...source.matchAll(new RegExp(`\\b${key}\\s*:\\s*\\[`, 'g'))];
+  if (matches.length !== 1) throw new CongresError('The tag catalog no longer exposes one static group list.', 'contract');
+  const open = source.indexOf('[', matches[0].index ?? 0);
+  let depth = 0;
+  let quote = '';
+  let escaped = false;
+  for (let index = open; index < source.length; index++) {
+    const char = source[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === quote) quote = '';
+      continue;
+    }
+    if (char === '"' || char === "'" || char === '`') { quote = char; continue; }
+    if (char === '[') depth++;
+    else if (char === ']' && --depth === 0) {
+      try {
+        const parsed: unknown = JSON.parse(source.slice(open, index + 1));
+        if (Array.isArray(parsed)) return parsed;
+      } catch { /* Only JSON literals are accepted; remote JavaScript is never evaluated. */ }
+      throw new CongresError('The tag catalog group list changed from its observed JSON contract.', 'contract');
+    }
+  }
+  throw new CongresError('The tag catalog group list was incomplete.', 'contract');
+}
+
+function catalogId(value: unknown): string {
+  const id = typeof value === 'number' && Number.isSafeInteger(value) ? String(value)
+    : typeof value === 'string' ? value : '';
+  if (!/^\d{1,12}$/.test(id)) throw new CongresError('The tag catalog contains an invalid internal identifier.', 'contract');
+  return id;
+}
+
+function catalogOrder(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new CongresError('The tag catalog contains an invalid order value.', 'contract');
+  }
+  return value;
+}
+
+function catalogFlag(value: unknown): boolean {
+  if (value === true || value === 1 || value === '1') return true;
+  if (value === false || value === 0 || value === '0') return false;
+  throw new CongresError('The tag catalog contains an invalid boolean setting.', 'contract');
+}
+
+function parseTagCatalog(html: string, module: TagCatalogModule): { catalog: TagCatalog; internalGroups: ParsedTagCatalogGroup[] } {
+  const root = parse(html) as unknown as HtmlNode;
+  const scripts = walk(root).filter((node) => node.tagName === 'script').map(rawText);
+  const source = scripts.find((script) => script.includes('/tag/create?group_id=') && /\bgroups\s*:/.test(script));
+  if (!source) throw new CongresError('The authenticated tag page no longer contains its observed group data.', 'contract');
+  const rows = literalArrayAfterKey(source, 'groups');
+  if (rows.length > 100) throw new CongresError('The tag catalog exceeded its configured group limit.', 'contract');
+  const internalGroups: ParsedTagCatalogGroup[] = rows.map((value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CongresError('A tag group no longer matches its observed data shape.', 'contract');
+    const group = value as Record<string, unknown>;
+    if (typeof group.name !== 'string' || typeof group.min_role !== 'string' || !Array.isArray(group.tags)) {
+      throw new CongresError('A tag group is missing a required observed field.', 'contract');
+    }
+    const name = bounded(group.name, 160);
+    if (name !== group.name.trim()) throw new CongresError('The tag catalog contains an invalid group name.', 'contract');
+    if (group.tags.length > 1_000) throw new CongresError('A tag group exceeded its configured option limit.', 'contract');
+    const tags = group.tags.map((item, index) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new CongresError('A tag option no longer matches its observed data shape.', 'contract');
+      const tag = item as Record<string, unknown>;
+      if (typeof tag.name !== 'string') throw new CongresError('A tag option is missing its name.', 'contract');
+      const tagName = bounded(tag.name, 160);
+      if (!tagName || tagName !== tag.name.trim()) throw new CongresError('The tag catalog contains an invalid tag name.', 'contract');
+      return { id: catalogId(tag.id), name: tagName, order: tag.order === undefined ? index : catalogOrder(tag.order) };
+    });
+    const tagIds = new Set<string>();
+    for (const tag of tags) {
+      if (tagIds.has(tag.id)) throw new CongresError('The tag catalog contains duplicate tag identifiers.', 'contract');
+      tagIds.add(tag.id);
+    }
+    return {
+      id: catalogId(group.id), name,
+      order: catalogOrder(group.order), required: catalogFlag(group.required),
+      minRole: bounded(group.min_role, 160), multiple: catalogFlag(group.multiple),
+      recursive: catalogFlag(group.recursive), tags,
+    };
+  });
+  const groupIds = new Set<string>();
+  for (const group of internalGroups) {
+    if (groupIds.has(group.id)) throw new CongresError('The tag catalog contains duplicate group identifiers.', 'contract');
+    groupIds.add(group.id);
+  }
+  const minRoleOptions = new Set<string>();
+  for (const button of walkIncludingTemplates(root).filter((node) => node.tagName === 'button' && (attr(node, 'title') === 'Nível mínimo de preenchimento' || attr(node, 'data-title') === 'Nível mínimo de preenchimento'))) {
+    const handler = attr(button, '@click') ?? attr(button, 'x-on:click') ?? '';
+    const match = handler.match(/group\.min_role\s*=\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/);
+    if (!match) continue;
+    let role = '';
+    try { role = match[1].startsWith('"') ? JSON.parse(match[1]) as string : match[1].slice(1, -1); }
+    catch { throw new CongresError('The tag editor permission choices changed from their observed contract.', 'contract'); }
+    if (role) minRoleOptions.add(bounded(role, 160));
+  }
+  const groups: TagCatalogGroup[] = internalGroups.map(({ id: _id, tags, ...group }) => ({
+    ...group,
+    tags: tags.map(({ id: _tagId, name, order }) => ({ name, order })),
+  }));
+  return { catalog: { module, minRoleOptions: [...minRoleOptions], groups }, internalGroups };
+}
+
+type ParsedReferenceItem = { id: string; name: string; count: number };
+
+function referencePath(catalog: ReferenceCatalogKind): string {
+  return catalog === 'event_types' ? '/client/list-event-types' : '/client/list-person-roles';
+}
+
+function referenceMutationPath(catalog: ReferenceCatalogKind, action: 'create' | 'update' | 'delete'): string {
+  const prefix = catalog === 'event_types' ? 'event-type' : 'person-role';
+  const verb = action === 'create' ? 'create' : action === 'update' ? 'update' : 'delete';
+  return `/client/${verb}-${prefix}`;
+}
+
+function parseReferenceCatalog(html: string, catalog: ReferenceCatalogKind): { catalog: ReferenceCatalog; items: ParsedReferenceItem[] } {
+  const root = parse(html) as unknown as HtmlNode;
+  const source = walk(root).filter((node) => node.tagName === 'script').map(rawText)
+    .find((script) => script.includes(referenceMutationPath(catalog, 'update')) && /\bitems\s*:/.test(script));
+  if (!source) throw new CongresError('The reference page no longer contains its observed item list.', 'contract');
+  const rows = literalArrayAfterKey(source, 'items');
+  if (rows.length > 1_000) throw new CongresError('The reference catalog exceeded its configured item limit.', 'contract');
+  const items = rows.map((value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CongresError('A reference item no longer matches its observed data shape.', 'contract');
+    const item = value as Record<string, unknown>;
+    if (typeof item.name !== 'string' || typeof item.count !== 'number' || !Number.isSafeInteger(item.count) || item.count < 0) {
+      throw new CongresError('A reference item is missing an observed name or usage count.', 'contract');
+    }
+    const name = bounded(item.name, 255);
+    if (!name || name !== item.name.trim()) throw new CongresError('The reference catalog contains an invalid item name.', 'contract');
+    if (catalogId(item.id).length > 12) throw new CongresError('The reference catalog contains an invalid internal identifier.', 'contract');
+    return { id: catalogId(item.id), name, count: item.count };
+  });
+  if (new Set(items.map((item) => item.id)).size !== items.length) throw new CongresError('The reference catalog contains duplicate internal identifiers.', 'contract');
+  return { catalog: { catalog, items: items.map(({ name }) => name) }, items };
+}
+
+function parseReferenceMutationResponse(raw: string, expectsModel: boolean): void {
+  let value: unknown;
+  try { value = JSON.parse(raw); }
+  catch { throw new CongresError('The reference operation returned an unexpected JSON response; inspect the catalog before retrying.', 'contract'); }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CongresError('The reference operation response changed; inspect the catalog before retrying.', 'contract');
+  if (!expectsModel) return;
+  const model = (value as Record<string, unknown>).model;
+  if (!model || typeof model !== 'object' || Array.isArray(model)
+    || typeof (model as Record<string, unknown>).name !== 'string') {
+    throw new CongresError('The reference operation did not return its observed model; inspect the catalog before retrying.', 'contract');
+  }
+  catalogId((model as Record<string, unknown>).id);
+}
+
+type ParsedRoutine = RoutineRecord & { id: string };
+type ParsedRoutineIndex = { routines: ParsedRoutine[]; createScopeId?: string };
+
+function routineFlag(value: unknown, field: string): boolean {
+  if (value === true || value === 1 || value === '1') return true;
+  if (value === false || value === 0 || value === '0') return false;
+  throw new CongresError(`The routine ${field} value changed from the observed frontend contract.`, 'contract');
+}
+
+function parseRoutineIndex(html: string): ParsedRoutineIndex {
+  const root = parse(html) as unknown as HtmlNode;
+  const source = walk(root).filter((node) => node.tagName === 'script').map(rawText)
+    .find((script) => script.includes('/task/routine/create?scope_id=') && /\broutines\s*:/.test(script));
+  if (!source) throw new CongresError('The routine page no longer exposes its observed routine list.', 'contract');
+  const values = literalArrayAfterKey(source, 'routines');
+  if (values.length > 500) throw new CongresError('The routine list exceeded its configured limit.', 'contract');
+  const routines = values.map((value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CongresError('A routine no longer matches its observed data shape.', 'contract');
+    const routine = value as Record<string, unknown>;
+    if (typeof routine.name !== 'string' || routine.name.length > 255) throw new CongresError('A routine is missing its observed name field.', 'contract');
+    const name = bounded(routine.name, 255);
+    if (name !== routine.name.trim()) throw new CongresError('The routine list contains an invalid name.', 'contract');
+    if (routine.items !== undefined && !Array.isArray(routine.items) || routine.users !== undefined && !Array.isArray(routine.users)) {
+      throw new CongresError('A routine collection no longer matches its observed data shape.', 'contract');
+    }
+    return {
+      id: catalogId(routine.id),
+      name,
+      active: routineFlag(routine.active, 'active flag'),
+      shared: routineFlag(routine.shared, 'shared flag'),
+      itemCount: Array.isArray(routine.items) ? routine.items.length : 0,
+      assigneeCount: Array.isArray(routine.users) ? routine.users.length : 0,
+    };
+  });
+  if (new Set(routines.map((routine) => routine.id)).size !== routines.length) throw new CongresError('The routine list contains duplicate internal identifiers.', 'contract');
+  const createScopeId = source.match(/\/task\/routine\/create\?scope_id=(\d{1,12})/)?.[1];
+  return { routines, ...(createScopeId ? { createScopeId } : {}) };
+}
+
+function routineMutationPayload(raw: string): Record<string, unknown> {
+  const parsed = parseTagMutationJson(raw);
+  if (parsed.status !== 200) throw new CongresError('The routine action did not return its observed success status.', 'unavailable');
+  return parsed;
+}
+
+function responseRoutine(payload: Record<string, unknown>): ParsedRoutine {
+  const data = payload.data;
+  const value = data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>).routine : undefined;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CongresError('The routine action returned no observed routine record.', 'contract');
+  const routine = value as Record<string, unknown>;
+  if (typeof routine.name !== 'string' || !Array.isArray(routine.items) || !Array.isArray(routine.users)) {
+    throw new CongresError('The routine response changed from its observed record contract.', 'contract');
+  }
+  return {
+    id: catalogId(routine.id),
+    name: bounded(routine.name, 255),
+    active: routineFlag(routine.active, 'active flag'),
+    shared: routineFlag(routine.shared, 'shared flag'),
+    itemCount: routine.items.length,
+    assigneeCount: routine.users.length,
+  };
+}
+
+function csrfMetaToken(html: string): string {
+  const root = parse(html) as unknown as HtmlNode;
+  const tokens = walk(root).filter((node) => node.tagName === 'meta' && attr(node, 'name') === 'csrf-token').map((node) => attr(node, 'content')).filter((value): value is string => Boolean(value));
+  if (tokens.length !== 1 || tokens[0].length < 8 || tokens[0].length > 512) {
+    throw new CongresError('The observed tag page no longer contains one valid CSRF token.', 'contract');
+  }
+  return tokens[0];
+}
+
+function parseTagMutationJson(value: string): Record<string, unknown> {
+  let parsed: unknown;
+  try { parsed = JSON.parse(value); }
+  catch { throw new CongresError('The tag operation returned an unexpected JSON response; inspect the catalog before retrying.', 'contract'); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new CongresError('The tag operation response changed; inspect the catalog before retrying.', 'contract');
+  return parsed as Record<string, unknown>;
 }
 
 function optionValue(option: HtmlNode): string {
@@ -592,6 +1362,42 @@ function projectFormEntries(form: HtmlNode): URLSearchParams {
       const values = selected.length ? selected : attr(control, 'multiple') === undefined ? options.slice(0, 1) : [];
       for (const option of values) fields.append(name, optionValue(option));
     }
+  }
+  return fields;
+}
+
+const OWN_PROFILE_FORM_FIELDS = {
+  name: 'User[name]',
+  phone: 'Person[phone]',
+  cellphone: 'Person[cellphone]',
+  advisorName: 'Person[advisor_name]',
+  advisorEmail: 'Person[advisor_email]',
+  advisorCellphone: 'Person[advisor_cellphone]',
+  birthday: 'Person[birthday]',
+  notes: 'Person[obs]',
+} as const;
+
+function ownProfileFormEntries(html: string): URLSearchParams {
+  const root = parse(html) as unknown as HtmlNode;
+  const forms = walk(root).filter((node) => node.tagName === 'form');
+  const form = forms.find((node) => {
+    try {
+      const action = new URL(attr(node, 'action') ?? '', ORIGIN);
+      return action.origin === ORIGIN && action.protocol === 'https:' && action.pathname === '/user/me' && !action.search;
+    } catch { return false; }
+  });
+  if (forms.length !== 1 || !form || (attr(form, 'method') ?? 'get').toLowerCase() !== 'post'
+    || (attr(form, 'enctype') ?? 'application/x-www-form-urlencoded').toLowerCase() !== 'application/x-www-form-urlencoded') {
+    throw new CongresError('The observed own-profile form changed; no profile update was sent.', 'contract');
+  }
+  const controls = walk(form).filter((node) => ['input', 'select', 'textarea'].includes(node.tagName ?? ''));
+  const names = controls.map((node) => attr(node, 'name')).filter((name): name is string => Boolean(name));
+  const fields = projectFormEntries(form);
+  const allowed = new Set(OBSERVED_REQUEST_FIELDS['profile.update_profile_or_password'].bodyFields ?? []);
+  const csrf = fields.get('_csrf')?.trim() ?? '';
+  if (csrf.length < 8 || csrf.length > 512 || /[\u0000-\u001f\u007f]/.test(csrf)
+    || names.some((name) => !allowed.has(name)) || [...fields.keys()].some((name) => !allowed.has(name))) {
+    throw new CongresError('The own-profile form no longer matches the observed fields; no profile update was sent.', 'contract');
   }
   return fields;
 }
@@ -777,6 +1583,211 @@ function parseProjectTagGroups(form: HtmlNode): ParsedProjectTagGroup[] {
   return groups;
 }
 
+type ProjectSelectOption = { id: string; label: string };
+type ParsedProjectCreateForm = {
+  fields: URLSearchParams;
+  statusSelect: HtmlNode;
+  prioritySelect: HtmlNode;
+  managerSelect: HtmlNode;
+  scopeSelect: HtmlNode;
+  tagGroups: ParsedProjectTagGroup[];
+};
+
+function projectSelectOptions(select: HtmlNode): ProjectSelectOption[] {
+  return walk(select).filter((node) => node.tagName === 'option' && attr(node, 'disabled') === undefined)
+    .map((option) => ({ id: optionValue(option).trim(), label: bounded(text(option), 160) }))
+    .filter((option) => option.id && option.label);
+}
+
+function selectForForm(form: HtmlNode, name: string): HtmlNode {
+  const matches = walk(form).filter((node) => node.tagName === 'select' && attr(node, 'name') === name);
+  if (matches.length !== 1) throw new CongresError('A required project form selection changed; no write was sent.', 'contract');
+  return matches[0];
+}
+
+function projectStatusOptions(select: HtmlNode): Array<ProjectSelectOption & { status: ProjectStatus }> {
+  const options = projectSelectOptions(select).map((option) => {
+    const status = statusFromText(option.label, PROJECT_STATUS_LABELS) as ProjectStatus | null;
+    if (!status || !/^\d{1,12}$/.test(option.id)) throw new CongresError('Project status choices changed; no write was sent.', 'contract');
+    return { ...option, status };
+  });
+  if (!options.length || new Set(options.map((option) => option.status)).size !== options.length) {
+    throw new CongresError('Project status choices are empty or ambiguous; no write was sent.', 'contract');
+  }
+  return options;
+}
+
+function projectPriorityOptions(select: HtmlNode): Array<ProjectSelectOption & { priority: ProjectPriority }> {
+  const options = projectSelectOptions(select).map((option) => {
+    const priority = statusFromText(option.label, PRIORITY_LABELS) as ProjectPriority | null;
+    if (!priority || !/^\d{1,12}$/.test(option.id)) throw new CongresError('Project priority choices changed; no write was sent.', 'contract');
+    return { ...option, priority };
+  });
+  if (!options.length || new Set(options.map((option) => option.priority)).size !== options.length) {
+    throw new CongresError('Project priority choices are empty or ambiguous; no write was sent.', 'contract');
+  }
+  return options;
+}
+
+function optionForLabel(options: ProjectSelectOption[], label: string, description: string): ProjectSelectOption {
+  const matches = options.filter((option) => normalizedLabel(option.label) === normalizedLabel(label));
+  if (matches.length !== 1) throw new CongresError(`The requested ${description} is not one unique option in the current form; no write was sent.`, 'contract');
+  return matches[0];
+}
+
+function parseProjectCreateForm(html: string): ParsedProjectCreateForm {
+  const root = parse(html) as unknown as HtmlNode;
+  const forms = walk(root).filter((node) => node.tagName === 'form' && /project\/project\/create/.test(attr(node, 'action') ?? ''));
+  if (forms.length !== 1) throw new CongresError('The observed project creation form changed; no write was sent.', 'contract');
+  const form = forms[0];
+  const action = new URL(attr(form, 'action') ?? '', ORIGIN);
+  if (action.origin !== ORIGIN || action.protocol !== 'https:' || action.pathname !== '/project/project/create'
+    || action.search || (attr(form, 'method') ?? 'get').toLowerCase() !== 'post'
+    || (attr(form, 'enctype') ?? 'application/x-www-form-urlencoded').toLowerCase() !== 'application/x-www-form-urlencoded') {
+    throw new CongresError('The project creation form action or encoding changed; no write was sent.', 'contract');
+  }
+  const fields = projectFormEntries(form);
+  const controls = walk(form);
+  const controlNames = new Set(controls.map((node) => attr(node, 'name')).filter((name): name is string => Boolean(name)));
+  const required = ['_csrf', 'Project[name]', 'Project[priority]', 'Project[start]', 'Project[user_id]', 'Project[scope_id]', 'Project[status]', 'Project[body]'];
+  if (!fields.get('_csrf') || required.slice(1).some((name) => !controlNames.has(name))) {
+    throw new CongresError('The project creation form is missing a required field; no write was sent.', 'contract');
+  }
+  const allowed = new Set(OBSERVED_REQUEST_FIELDS['projects.create'].bodyFields ?? []);
+  if ([...fields.keys()].some((name) => !allowed.has(name)
+    && !/^TagGroup\[\d{1,12}\]\[inputTags\](?:\[\])?$/.test(name))) {
+    throw new CongresError('The project creation form contains an unreviewed field; no write was sent.', 'contract');
+  }
+  const start = controls.filter((node) => node.tagName === 'input' && attr(node, 'name') === 'Project[start]');
+  const body = controls.filter((node) => node.tagName === 'textarea' && attr(node, 'name') === 'Project[body]');
+  if (start.length !== 1 || body.length !== 1 || attr(start[0], 'aria-required') !== 'true') {
+    throw new CongresError('The required project start date or description control changed; no write was sent.', 'contract');
+  }
+  const managerSelect = selectForForm(form, 'Project[user_id]');
+  const managerOptions = projectSelectOptions(managerSelect);
+  if (!managerOptions.length || managerOptions.length > 500 || managerOptions.some((option) => !/^\d{1,12}$/.test(option.id))) {
+    throw new CongresError('Project manager choices are unavailable or changed; no write was sent.', 'contract');
+  }
+  projectStatusOptions(selectForForm(form, 'Project[status]'));
+  projectPriorityOptions(selectForForm(form, 'Project[priority]'));
+  return {
+    fields,
+    statusSelect: selectForForm(form, 'Project[status]'),
+    prioritySelect: selectForForm(form, 'Project[priority]'),
+    managerSelect,
+    scopeSelect: selectForForm(form, 'Project[scope_id]'),
+    tagGroups: parseProjectTagGroups(form),
+  };
+}
+
+function parseProjectCloneForm(html: string, sourceId: string): { fields: URLSearchParams; action: URL; scopeSelect: HtmlNode } {
+  const root = parse(html) as unknown as HtmlNode;
+  const forms = walk(root).filter((node) => node.tagName === 'form' && /project\/project\/clone/.test(attr(node, 'action') ?? ''));
+  if (forms.length !== 1) throw new CongresError('The observed project copy form changed; no copy was sent.', 'contract');
+  const form = forms[0];
+  const action = new URL(attr(form, 'action') ?? '', ORIGIN);
+  if (action.origin !== ORIGIN || action.protocol !== 'https:' || action.pathname !== '/project/project/clone'
+    || action.searchParams.get('id') !== sourceId || (attr(form, 'method') ?? 'get').toLowerCase() !== 'post'
+    || (attr(form, 'enctype') ?? 'application/x-www-form-urlencoded').toLowerCase() !== 'application/x-www-form-urlencoded') {
+    throw new CongresError('The project copy form action or encoding changed; no copy was sent.', 'contract');
+  }
+  const fields = projectFormEntries(form);
+  const controls = walk(form);
+  const controlNames = new Set(controls.map((node) => attr(node, 'name')).filter((name): name is string => Boolean(name)));
+  const allowed = new Set(OBSERVED_REQUEST_FIELDS['projects.clone'].bodyFields ?? []);
+  const required = ['_csrf', 'CloneForm[name]', 'CloneForm[scope_id]', 'CloneForm[start]', ...[...allowed].filter((name) => name.startsWith('CloneForm[with'))];
+  if (!fields.get('_csrf') || required.slice(1).some((name) => !controlNames.has(name))
+    || [...fields.keys()].some((name) => !allowed.has(name))) {
+    throw new CongresError('The project copy form fields changed; no copy was sent.', 'contract');
+  }
+  const safetyFlags = ['CloneForm[withAttachments]', 'CloneForm[withTaskAttachments]', 'CloneForm[withTaskWeight]', 'CloneForm[withTaskToPanel]'];
+  if (safetyFlags.some((name) => controls.filter((node) => attr(node, 'name') === name).length !== 2)) {
+    throw new CongresError('The project copy options changed; no copy was sent.', 'contract');
+  }
+  const nameInput = controls.filter((node) => node.tagName === 'input' && attr(node, 'name') === 'CloneForm[name]');
+  const startInput = controls.filter((node) => node.tagName === 'input' && attr(node, 'name') === 'CloneForm[start]');
+  if (nameInput.length !== 1 || startInput.length !== 1) throw new CongresError('The project copy name or date control changed; no copy was sent.', 'contract');
+  const scopeSelect = selectForForm(form, 'CloneForm[scope_id]');
+  const scopes = projectSelectOptions(scopeSelect);
+  if (!scopes.length || scopes.length > 500 || scopes.some((option) => !/^\d{1,12}$/.test(option.id))) {
+    throw new CongresError('Project copy scope choices are unavailable; no copy was sent.', 'contract');
+  }
+  return { fields, action, scopeSelect };
+}
+
+function formDate(isoDate: string): string {
+  const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) throw new CongresError('Provide the project start date as a real YYYY-MM-DD date.', 'contract');
+  const [, year, month, day] = match;
+  const parsed = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (parsed.getUTCFullYear() !== Number(year) || parsed.getUTCMonth() + 1 !== Number(month) || parsed.getUTCDate() !== Number(day)) {
+    throw new CongresError('Provide the project start date as a real YYYY-MM-DD date.', 'contract');
+  }
+  return `${day}/${month}/${year}`;
+}
+
+function projectScopesFromResponse(result: { response: Response; url: URL; html: string }): ProjectSelectOption[] {
+  if (result.response.status !== 200 || result.url.pathname !== '/project/project/get-project-scopes-from-user') {
+    throw new CongresError('Project scopes could not be loaded for the selected manager.', 'contract');
+  }
+  let value: unknown;
+  try { value = JSON.parse(result.html); }
+  catch { throw new CongresError('Project scope choices no longer match the observed JSON contract.', 'contract'); }
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length > 500) {
+    throw new CongresError('Project scope choices have an unexpected shape.', 'contract');
+  }
+  const options = Object.entries(value as Record<string, unknown>).map(([id, label]) => ({
+    id,
+    label: typeof label === 'string' ? bounded(label, 160) : '',
+  }));
+  if (options.some((option) => !/^\d{1,12}$/.test(option.id) || !option.label)
+    || new Set(options.map((option) => normalizedLabel(option.label))).size !== options.length) {
+    throw new CongresError('Project scope choices are malformed or ambiguous.', 'contract');
+  }
+  return options;
+}
+
+function resolveProjectTagAssignments(groups: ParsedProjectTagGroup[], requests: ProjectTagGroupAssignment[]): Array<{ group: ParsedProjectTagGroup; selected: Array<{ id: string; label: string }> }> {
+  if (!Array.isArray(requests) || requests.length > 20) throw new CongresError('Provide no more than twenty project tag groups.', 'contract');
+  const requestedNames = new Set<string>();
+  return requests.map((requested) => {
+    if (!requested.group?.trim() || requested.group.length > 80 || /[\u0000-\u001f\u007f]/.test(requested.group)
+      || !Array.isArray(requested.tags) || requested.tags.length > 100
+      || requested.tags.some((tag) => typeof tag !== 'string' || !tag.trim() || tag.length > 120 || /[\u0000-\u001f\u007f]/.test(tag))) {
+      throw new CongresError('Project tag groups and labels must be bounded plain text.', 'contract');
+    }
+    const groupKey = normalizedLabel(requested.group);
+    if (requestedNames.has(groupKey) || new Set(requested.tags.map(normalizedLabel)).size !== requested.tags.length) {
+      throw new CongresError('A project tag group or option can be specified only once.', 'contract');
+    }
+    requestedNames.add(groupKey);
+    const group = groups.find((candidate) => normalizedLabel(candidate.name) === groupKey);
+    if (!group) throw new CongresError('The requested tag group is not present in the current project form; no write was sent.', 'contract');
+    if (!group.multiple && requested.tags.length > 1) throw new CongresError('This project tag group accepts only one value; no write was sent.', 'contract');
+    const selected = requested.tags.map((tag) => {
+      const matches = group.options.flatMap((label, index) => normalizedLabel(label) === normalizedLabel(tag)
+        ? [{ id: group.optionIds[index], label }] : []);
+      if (matches.length !== 1) throw new CongresError('A requested tag is not an available option in its group; no write was sent.', 'contract');
+      return matches[0];
+    });
+    return { group, selected };
+  });
+}
+
+function setProjectTagAssignments(fields: URLSearchParams, assignments: Array<{ group: ParsedProjectTagGroup; selected: Array<{ id: string; label: string }> }>): void {
+  for (const { group, selected } of assignments) {
+    const baseName = `TagGroup[${group.id}][inputTags]`;
+    fields.delete(baseName);
+    fields.delete(baseName + '[]');
+    if (group.multiple) {
+      fields.append(baseName, '');
+      for (const option of selected) fields.append(baseName + '[]', option.id);
+    } else {
+      fields.append(baseName, selected[0]?.id ?? '');
+    }
+  }
+}
+
 function parseProjectUpdateForm(html: string, id: string, expectedName: string): { fields: URLSearchParams; status: ProjectStatus; statusSelect: HtmlNode; tagGroups: ParsedProjectTagGroup[] } {
   const root = parse(html) as unknown as HtmlNode;
   const forms = walk(root).filter((node) => node.tagName === 'form' && /project\/project\/update/.test(attr(node, 'action') ?? ''));
@@ -840,7 +1851,7 @@ function projectIndexPath(projectName: string, page: number, status?: ProjectSta
   return '/project/project/index?' + params.toString();
 }
 
-async function findUniqueProject(request: UpstreamRequest, projectName: string): Promise<Project> {
+async function findProjectMatches(request: UpstreamRequest, projectName: string): Promise<Project[]> {
   const matches: Project[] = [];
   for (let page = 1; page <= 10; page++) {
     const path = projectIndexPath(projectName, page);
@@ -848,10 +1859,16 @@ async function findUniqueProject(request: UpstreamRequest, projectName: string):
     assertAuthenticatedPage(result, '/project/project/index', 'project search');
     const listing = projectPage(result.html, page);
     matches.push(...listing.items.filter((item) => normalizedLabel(item.name) === normalizedLabel(projectName)));
-    if (matches.length > 1) throw new CongresError('More than one project has that exact title; no update was sent.', 'contract');
-    if (!listing.hasMore) return matches[0] ?? (() => { throw new CongresError('No visible project has that exact title; no update was sent.', 'contract'); })();
+    if (matches.length > 1 || !listing.hasMore) return matches;
   }
-  throw new CongresError('Project title search exceeded the safe page limit; no update was sent.', 'contract');
+  throw new CongresError('Project title search exceeded the safe page limit; no write was sent.', 'contract');
+}
+
+async function findUniqueProject(request: UpstreamRequest, projectName: string): Promise<Project> {
+  const matches = await findProjectMatches(request, projectName);
+  if (matches.length > 1) throw new CongresError('More than one project has that exact title; no write was sent.', 'contract');
+  if (matches.length === 0) throw new CongresError('No visible project has that exact title; no write was sent.', 'contract');
+  return matches[0];
 }
 
 function parseGlobalSearch(raw: string, query: string): GlobalSearchResult {
@@ -946,12 +1963,277 @@ export class CongresClient {
     this.env = env;
   }
 
+  async getTaskCreateFields(signal?: AbortSignal): Promise<TaskCreateFields> {
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const formUrl = new URL('/task/task/create', ORIGIN);
+      const result = await request(formUrl, { headers: { referer: ORIGIN + '/task/task/index' } });
+      assertAuthenticatedPage(result, '/task/task/create', 'task creation fields');
+      const form = parseTaskCreateForm(result.html);
+      return {
+        statuses: form.statuses.map((item) => item.status),
+        priorities: form.priorities.map((item) => item.priority),
+        panels: form.panelOptions.map((item) => item.label),
+        recipientPanels: form.recipientPanelOptions.map((item) => item.label),
+        recurrenceOptions: form.recurrenceOptions.map((item) => item.label),
+      };
+    });
+  }
+
+  async createTask(input: TaskCreateInput, signal?: AbortSignal): Promise<TaskCreateResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before creating a task.', 'contract');
+    const requireText = (value: string | undefined, field: string, max: number, required: boolean) => {
+      const result = value?.trim() ?? '';
+      if ((!result && required) || result.length > max || /[\u0000-\u0008\u000b-\u001f\u007f]/.test(result)) {
+        throw new CongresError(`Provide ${required ? 'a' : 'a valid'} bounded plain-text ${field}.`, 'contract');
+      }
+      return result;
+    };
+    const taskName = requireText(input.taskName, 'task title', 120, true);
+    const panelName = requireText(input.panel, 'task panel', 160, true);
+    const description = input.description === undefined ? undefined : requireText(input.description, 'task description', 12_000, false);
+    const deadline = input.deadline === undefined ? undefined : requireText(input.deadline, 'deadline in the format shown by Congres', 80, false);
+    const recurrence = input.recurrence === undefined ? undefined : requireText(input.recurrence, 'recurrence option', 80, true);
+    const recurrenceDate = input.recurrenceDate === undefined ? undefined : requireText(input.recurrenceDate, 'recurrence date in the format shown by Congres', 80, false);
+    const recipientPanels = input.recipientPanels?.map((name) => requireText(name, 'recipient panel', 160, true));
+    if (recipientPanels && (recipientPanels.length > 20 || new Set(recipientPanels.map(normalizedLabel)).size !== recipientPanels.length)) {
+      throw new CongresError('Recipient panels must be unique and limited to twenty.', 'contract');
+    }
+
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const formUrl = new URL('/task/task/create', ORIGIN);
+      const formResult = await request(formUrl, { headers: { referer: ORIGIN + '/task/task/index' } });
+      assertAuthenticatedPage(formResult, '/task/task/create', 'task creation form');
+      const form = parseTaskCreateForm(formResult.html);
+      const exactTask = async () => {
+        const matches = new Map<string, Task>();
+        for (let page = 1; page <= 10; page++) {
+          const params = new URLSearchParams({ 'Task[name]': taskName, page: String(page), 'per-page': '10' });
+          const listing = await request(new URL('/task/task/index?' + params.toString(), ORIGIN), { headers: { referer: formUrl.href } });
+          assertAuthenticatedPage(listing, '/task/task/index', 'task search');
+          const result = taskPage(listing.html, page, 10);
+          for (const task of result.items) if (normalizedLabel(task.title) === normalizedLabel(taskName)) matches.set(task.id, task);
+          if (matches.size > 1) throw new CongresError('More than one task has that exact title; no task was created.', 'contract');
+          if (!result.hasMore) return matches.values().next().value as Task | undefined;
+        }
+        throw new CongresError('Task title search exceeded the safe page limit; no task write was sent.', 'contract');
+      };
+      if (await exactTask()) throw new CongresError('A task with that exact title already exists; no task was created.', 'contract');
+
+      const panel = optionForLabel(form.panelOptions, panelName, 'task panel');
+      const status = form.statuses.find((item) => item.status === input.status);
+      const priority = form.priorities.find((item) => item.priority === input.priority);
+      if (!status || !priority) throw new CongresError('The selected task status or priority is unavailable in the current form; no task was created.', 'contract');
+      const recurrenceOption = recurrence === undefined ? undefined : optionForLabel(form.recurrenceOptions, recurrence, 'recurrence');
+      form.fields.set('Task[name]', taskName);
+      if (description !== undefined) form.fields.set('Task[description]', description);
+      form.fields.set('Task[panel_id]', panel.id);
+      form.fields.set('Task[status]', status.id);
+      form.fields.set('Task[priority]', priority.id);
+      if (deadline !== undefined) form.fields.set('Task[deadline]', deadline);
+      if (recurrenceOption) form.fields.set('Task[recurrence]', recurrenceOption.id);
+      if (recurrenceDate !== undefined) form.fields.set('Task[recurrenceDate]', recurrenceDate);
+      if (recipientPanels !== undefined) {
+        form.fields.delete('Task[to_panel_id][]');
+        for (const recipient of recipientPanels) {
+          form.fields.append('Task[to_panel_id][]', optionForLabel(form.recipientPanelOptions, recipient, 'recipient panel').id);
+        }
+      }
+
+      try {
+        await request(formUrl, { method: 'POST', body: form.fields, headers: { referer: formUrl.href } });
+      } catch {
+        if (signal?.aborted) throw signal.reason;
+        // Read-back resolves an uncertain result; never repeat a task creation request.
+      }
+      const createdTask = await exactTask();
+      if (!createdTask) throw new CongresError('Task creation could not be confirmed by exact-title search. Inspect Congres before retrying.', 'unavailable');
+      const detailUrl = new URL('/task/task/update?id=' + encodeURIComponent(createdTask.id), ORIGIN);
+      const detailResult = await request(detailUrl, { headers: { referer: ORIGIN + '/task/task/view?id=' + encodeURIComponent(createdTask.id) } });
+      assertAuthenticatedPage(detailResult, '/task/task/update', 'task creation read-back');
+      const details = parseTaskUpdateForm(detailResult.html, createdTask).details;
+      const verifiedFields: TaskCreateResult['verifiedFields'] = ['title', 'status', 'priority'];
+      if (details.status !== input.status || details.priority !== input.priority
+        || description !== undefined && normalizedLabel(details.description ?? '') !== normalizedLabel(description)
+        || deadline !== undefined && normalizedLabel(details.deadline ?? '') !== normalizedLabel(deadline)) {
+        throw new CongresError('The created task was found, but one or more requested fields differ from the independent read-back. Inspect the task before retrying.', 'unavailable');
+      }
+      if (description !== undefined) verifiedFields.push('description');
+      if (deadline !== undefined) verifiedFields.push('deadline');
+      const unverifiedFields: TaskCreateResult['unverifiedFields'] = ['panel'];
+      if (recipientPanels !== undefined) unverifiedFields.push('recipientPanels');
+      if (recurrence !== undefined) unverifiedFields.push('recurrence');
+      if (recurrenceDate !== undefined) unverifiedFields.push('recurrenceDate');
+      return { taskName: details.title, created: true, status: details.status!, priority: details.priority!, verifiedFields, unverifiedFields };
+    });
+  }
+
+  async createPersonalTask(input: TaskPersonalCreateInput, signal?: AbortSignal): Promise<TaskPersonalCreateResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before creating a personal task.', 'contract');
+    const taskName = input.taskName?.trim();
+    if (!taskName || taskName.length < 2 || taskName.length > 120 || /[<>\u0000-\u001f\u007f]/.test(taskName)) {
+      throw new CongresError('Provide a new personal task title (2–120 plain-text characters).', 'contract');
+    }
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const exactTask = async () => {
+        const matches = new Map<string, Task>();
+        for (let page = 1; page <= 10; page++) {
+          const params = new URLSearchParams({ 'Task[name]': taskName, page: String(page), 'per-page': '10' });
+          const listing = await request(new URL('/task/task/index?' + params.toString(), ORIGIN), { headers: { referer: ORIGIN + '/task/task/index' } });
+          assertAuthenticatedPage(listing, '/task/task/index', 'personal task search');
+          const result = taskPage(listing.html, page, 10);
+          for (const task of result.items) if (normalizedLabel(task.title) === normalizedLabel(taskName)) matches.set(task.id, task);
+          if (matches.size > 1) throw new CongresError('More than one task has that exact title; no personal task was created.', 'contract');
+          if (!result.hasMore) return matches.values().next().value as Task | undefined;
+        }
+        throw new CongresError('Personal task title search exceeded the safe page limit; no write was sent.', 'contract');
+      };
+      if (await exactTask()) throw new CongresError('A task with that exact title already exists; no personal task was created.', 'contract');
+      const formUrl = new URL('/task/task/create-personal-task', ORIGIN);
+      const formResult = await request(formUrl, { headers: { referer: ORIGIN + '/task/task/mine' } });
+      assertAuthenticatedPage(formResult, '/task/task/create-personal-task', 'personal task creation form');
+      const fields = parseTaskPersonalCreateForm(formResult.html);
+      fields.set('Task[name]', taskName);
+      try {
+        await request(formUrl, { method: 'POST', body: fields, headers: { referer: formUrl.href } });
+      } catch {
+        if (signal?.aborted) throw signal.reason;
+        // Exact-title read-back resolves uncertainty; do not retry a personal task creation.
+      }
+      const created = await exactTask();
+      if (!created) throw new CongresError('Personal task creation could not be confirmed by exact-title search. Inspect Congres before retrying.', 'unavailable');
+      return { taskName: created.title, created: true, verified: true };
+    });
+  }
+
+  async updateTask(input: TaskUpdateInput, signal?: AbortSignal): Promise<TaskUpdateResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before updating a task.', 'contract');
+    const taskName = input.taskName?.trim();
+    if (!taskName || taskName.length < 2 || taskName.length > 120 || /[\u0000-\u001f\u007f]/.test(taskName)) {
+      throw new CongresError('Provide the exact visible task title (2–120 plain-text characters).', 'contract');
+    }
+    if (![input.status, input.priority, input.description, input.deadline].some((value) => value !== undefined)) {
+      throw new CongresError('Provide at least one task field to update.', 'contract');
+    }
+    if (input.status !== undefined && !TASK_STATUSES.includes(input.status)
+      || input.priority !== undefined && !PROJECT_PRIORITIES.includes(input.priority)) {
+      throw new CongresError('Task status or priority is outside the observed choices.', 'contract');
+    }
+    const description = input.description?.trim();
+    if (input.description !== undefined && (description!.length > 12_000 || /[<>\u0000-\u0008\u000b-\u001f\u007f]/.test(description!))) {
+      throw new CongresError('Task description must be bounded plain text without markup.', 'contract');
+    }
+    const deadline = input.deadline?.trim();
+    if (input.deadline !== undefined && (deadline!.length > 80 || /[\u0000-\u001f\u007f]/.test(deadline!))) {
+      throw new CongresError('Task deadline must be bounded text in the format shown by Congres.', 'contract');
+    }
+
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const exactTask = async () => {
+        const matches = new Map<string, Task>();
+        for (let page = 1; page <= 10; page++) {
+          const params = new URLSearchParams({ 'Task[name]': taskName, page: String(page), 'per-page': '10' });
+          const listing = await request(new URL('/task/task/index?' + params.toString(), ORIGIN), { headers: { referer: ORIGIN + '/task/task/index' } });
+          assertAuthenticatedPage(listing, '/task/task/index', 'task search');
+          const result = taskPage(listing.html, page, 10);
+          for (const task of result.items) if (normalizedLabel(task.title) === normalizedLabel(taskName)) matches.set(task.id, task);
+          if (matches.size > 1) throw new CongresError('More than one task has that exact title; no update was sent.', 'contract');
+          if (!result.hasMore) return matches.values().next().value as Task | undefined;
+        }
+        throw new CongresError('Task title search exceeded the safe page limit; no update was sent.', 'contract');
+      };
+      const task = await exactTask();
+      if (!task) throw new CongresError('No visible task has that exact title; no update was sent.', 'contract');
+      const detailUrl = new URL('/task/task/view?id=' + encodeURIComponent(task.id), ORIGIN);
+      const updateUrl = new URL('/task/task/update?id=' + encodeURIComponent(task.id), ORIGIN);
+      const currentResult = await request(updateUrl, { headers: { referer: detailUrl.href } });
+      assertAuthenticatedPage(currentResult, '/task/task/update', 'task update form');
+      const form = parseTaskUpdateForm(currentResult.html, task);
+      const updatedFields: TaskUpdateResult['updatedFields'] = [];
+      const sameText = (left: string, right: string) => left.replace(/\s+/g, ' ').trim() === right.replace(/\s+/g, ' ').trim();
+      if (input.status !== undefined && form.details.status !== input.status) {
+        const option = form.statuses.find((item) => item.status === input.status);
+        if (!option || !/^\d{1,12}$/.test(option.id) || form.statuses.filter((item) => item.id === option.id).length !== 1) {
+          throw new CongresError('The selected task status does not have one safe current form value; no update was sent.', 'contract');
+        }
+        form.fields.set('Task[status]', option.id);
+        updatedFields.push('status');
+      }
+      if (input.priority !== undefined && form.details.priority !== input.priority) {
+        const option = form.priorities.find((item) => item.priority === input.priority);
+        if (!option || !/^\d{1,12}$/.test(option.id) || form.priorities.filter((item) => item.id === option.id).length !== 1) {
+          throw new CongresError('The selected task priority does not have one safe current form value; no update was sent.', 'contract');
+        }
+        form.fields.set('Task[priority]', option.id);
+        updatedFields.push('priority');
+      }
+      if (description !== undefined && !sameText(form.details.description ?? '', description)) {
+        form.fields.set('Task[description]', description);
+        updatedFields.push('description');
+      }
+      if (deadline !== undefined && (form.details.deadline ?? '') !== deadline) {
+        form.fields.set('Task[deadline]', deadline);
+        updatedFields.push('deadline');
+      }
+      if (updatedFields.length) {
+        try {
+          await request(updateUrl, { method: 'POST', body: form.fields, headers: { referer: detailUrl.href } });
+        } catch {
+          if (signal?.aborted) throw signal.reason;
+          // The exact task is read back below; the update is never retried automatically.
+        }
+      }
+      const readback = await request(updateUrl, { headers: { referer: detailUrl.href } });
+      assertAuthenticatedPage(readback, '/task/task/update', 'task update read-back');
+      const details = parseTaskUpdateForm(readback.html, task).details;
+      if (input.status !== undefined && details.status !== input.status
+        || input.priority !== undefined && details.priority !== input.priority
+        || description !== undefined && !sameText(details.description ?? '', description)
+        || deadline !== undefined && (details.deadline ?? '') !== deadline) {
+        throw new CongresError('Task update could not be confirmed by an independent read-back. Inspect Congres before retrying.', 'unavailable');
+      }
+      return { taskName: details.title, status: details.status, priority: details.priority, verified: true, updatedFields };
+    });
+  }
+
   async searchTasks(input: { query?: string; status?: TaskStatus; page: number; limit: number }, signal?: AbortSignal): Promise<SearchPage<Task>> {
     const params = new URLSearchParams({ page: String(input.page), 'per-page': String(input.limit) });
     if (input.query) params.set('Task[name]', input.query);
     if (input.status) params.append('Task[status][]', String(TASK_STATUSES.indexOf(input.status)));
     const html = await this.getList('/task/task/index?' + params.toString(), signal);
     return taskPage(html, input.page, input.limit, input.status);
+  }
+
+  async getTaskDetails(input: { taskName: string }, signal?: AbortSignal): Promise<TaskDetails> {
+    const taskName = input.taskName.trim();
+    if (taskName.length < 2 || taskName.length > 120 || /[\u0000-\u001f\u007f]/.test(taskName)) {
+      throw new CongresError('Task title must be bounded plain text between 2 and 120 characters.', 'contract');
+    }
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const matches = new Map<string, Task>();
+      let hasMore = false;
+      for (let page = 1; page <= 10; page++) {
+        const params = new URLSearchParams({ 'Task[name]': taskName, page: String(page), 'per-page': '10' });
+        const result = await request(new URL('/task/task/index?' + params.toString(), ORIGIN), { headers: { referer: ORIGIN + '/task/task/index' } });
+        assertAuthenticatedPage(result, '/task/task/index', 'task search');
+        const listing = taskPage(result.html, page, 10);
+        for (const item of listing.items) {
+          if (normalizedLabel(item.title) === normalizedLabel(taskName)) matches.set(item.id, item);
+        }
+      if (matches.size > 1) throw new CongresError('More than one task has that exact title; no details were returned.', 'contract');
+        hasMore = listing.hasMore;
+        if (!hasMore) break;
+      }
+      if (hasMore) throw new CongresError('Task title search exceeded the safe page limit; no details were returned.', 'contract');
+      const task = matches.values().next().value as Task | undefined;
+      if (!task) throw new CongresError('No visible task has that exact title.', 'contract');
+      const detailUrl = new URL('/task/task/view?id=' + encodeURIComponent(task.id), ORIGIN);
+      const detail = await request(detailUrl, { headers: { referer: ORIGIN + '/task/task/index' } });
+      assertAuthenticatedPage(detail, '/task/task/view', 'task detail');
+      const updateUrl = new URL('/task/task/update?id=' + encodeURIComponent(task.id), ORIGIN);
+      const update = await request(updateUrl, { headers: { referer: detailUrl.href } });
+      assertAuthenticatedPage(update, '/task/task/update', 'task detail fields');
+      return parseTaskUpdateForm(update.html, task).details;
+    });
   }
 
   async searchProjects(input: { query?: string; status?: ProjectStatus; tagId?: string; page: number }, signal?: AbortSignal): Promise<SearchPage<Project>> {
@@ -961,6 +2243,34 @@ export class CongresClient {
     if (input.tagId) params.append('ProjectSearch[searchTags][]', input.tagId);
     const html = await this.getList('/project/project/index?' + params.toString(), signal);
     return projectPage(html, input.page, input.status);
+  }
+
+  async getWorkView(input: { view: WorkViewName; limit: number }, signal?: AbortSignal): Promise<WorkViewResult> {
+    const route = WORK_VIEW_ROUTES[input.view];
+    if (!route || !Number.isInteger(input.limit) || input.limit < 1 || input.limit > 10) {
+      throw new CongresError('Choose one observed work view and a result limit from 1 to 10.', 'contract');
+    }
+    const html = await this.getList(route.path, signal);
+    if (route.kind === 'tasks') {
+      const result = taskPage(html, 1, input.limit, undefined, route.path);
+      return {
+        view: input.view,
+        kind: route.kind,
+        page: result.page,
+        count: result.count,
+        hasMore: result.hasMore,
+        items: result.items.map((item) => ({ title: item.title, status: item.status, priority: null })),
+      };
+    }
+    const result = projectPage(html, 1, undefined, input.limit, route.path);
+    return {
+      view: input.view,
+      kind: route.kind,
+      page: result.page,
+      count: result.count,
+      hasMore: result.hasMore,
+      items: result.items.map((item) => ({ title: item.name, status: item.status, priority: item.priority })),
+    };
   }
 
   async getProjectDetails(input: { id: string }, signal?: AbortSignal): Promise<ProjectDetails> {
@@ -985,6 +2295,644 @@ export class CongresClient {
         projectName: project.name,
         groups: form.tagGroups.map(({ name, multiple, options, selected }) => ({ name, multiple, options, selected })),
       };
+    });
+  }
+
+  async getTagCatalog(input: { module: TagCatalogModule }, signal?: AbortSignal): Promise<TagCatalog> {
+    const path = input.module === 'project' ? '/tag/project-index' : '/tag/project-task-index';
+    const html = await this.getList(path, signal);
+    return parseTagCatalog(html, input.module).catalog;
+  }
+
+  async manageProjectTagCatalog(input: ProjectTagCatalogMutationInput, signal?: AbortSignal): Promise<ProjectTagCatalogMutationResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before changing the global project tag catalog.', 'contract');
+    const requireText = (value: string, field: string) => {
+      const result = value?.trim();
+      if (!result || result.length > 160 || /[\u0000-\u001f\u007f]/.test(result)) {
+        throw new CongresError(`Provide a bounded plain-text ${field}.`, 'contract');
+      }
+      return result;
+    };
+    const groupName = requireText(input.groupName, 'tag group name');
+    const tagName = 'tagName' in input ? requireText(input.tagName, 'tag name') : undefined;
+    const newName = 'newName' in input && input.newName !== undefined ? requireText(input.newName, 'new name') : undefined;
+
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const catalogUrl = new URL('/tag/project-index', ORIGIN);
+      const readCatalog = async () => {
+        const result = await request(catalogUrl, { headers: { referer: ORIGIN + '/tag/project-index' } });
+        assertAuthenticatedPage(result, '/tag/project-index', 'project tag catalog');
+        return { ...parseTagCatalog(result.html, 'project'), html: result.html };
+      };
+      const initial = await readCatalog();
+      const csrf = csrfMetaToken(initial.html ?? '');
+      const post = async (path: string, body: Record<string, unknown> = {}) => {
+        const url = new URL(path, ORIGIN);
+        const result = await request(url, {
+          method: 'POST',
+          body: JSON.stringify(body),
+          headers: {
+            'content-type': 'application/json',
+            'x-csrf-token': csrf,
+            referer: catalogUrl.href,
+          },
+        }, 'json');
+        if (result.response.status !== 200 || result.url.origin !== ORIGIN || result.url.pathname !== url.pathname) {
+          throw new CongresError('The tag operation did not return the observed response; inspect the catalog before retrying.', 'unavailable');
+        }
+        return parseTagMutationJson(result.html);
+      };
+      const locateGroup = (groups: ParsedTagCatalogGroup[], name: string) => {
+        const matches = groups.filter((group) => normalizedLabel(group.name) === normalizedLabel(name));
+        if (matches.length !== 1) throw new CongresError(matches.length ? 'More than one tag group has that exact name.' : 'No visible tag group has that exact name.', 'contract');
+        return matches[0];
+      };
+      const locateTag = (group: ParsedTagCatalogGroup, name: string) => {
+        const matches = group.tags.filter((tag) => normalizedLabel(tag.name) === normalizedLabel(name));
+        if (matches.length !== 1) throw new CongresError(matches.length ? 'More than one tag has that exact name in this group.' : 'No visible tag has that exact name in this group.', 'contract');
+        return matches[0];
+      };
+      const postAndVerify = async (path: string, body: Record<string, unknown>, predicate: (groups: ParsedTagCatalogGroup[]) => boolean, message: string) => {
+        try { await post(path, body); }
+        catch { /* Read-back determines whether the single request completed; never repeat a write. */ }
+        let current: Awaited<ReturnType<typeof readCatalog>>;
+        try { current = await readCatalog(); }
+        catch { throw new CongresError('The tag operation outcome is uncertain. Inspect the catalog before retrying.', 'unavailable'); }
+        if (!predicate(current.internalGroups)) throw new CongresError(`${message} Read-back did not confirm the requested state; inspect the catalog before retrying.`, 'unavailable');
+        return current.internalGroups;
+      };
+      const deleteNewGroup = async (id: string) => {
+        try {
+          await postAndVerify('/tag/delete-group?id=' + encodeURIComponent(id), {}, (groups) => !groups.some((group) => group.id === id), 'The incomplete new tag group could not be removed.');
+          return true;
+        } catch { return false; }
+      };
+
+      if (input.action === 'create_group') {
+        if (initial.internalGroups.some((group) => normalizedLabel(group.name) === normalizedLabel(groupName))) {
+          throw new CongresError('A tag group with that name already exists; no change was made.', 'contract');
+        }
+        if (!initial.catalog.minRoleOptions.includes(input.minRole)) throw new CongresError('Choose a minimum permission level returned by the current tag catalog page.', 'contract');
+        const beforeIds = new Set(initial.internalGroups.map((group) => group.id));
+        let newGroupId: string | undefined;
+        let createData: Record<string, unknown> | undefined;
+        try {
+          createData = await post('/tag/create-group?module=project&scope=%2A');
+          const group = createData.group;
+          if (group && typeof group === 'object' && !Array.isArray(group)) newGroupId = catalogId((group as Record<string, unknown>).id);
+        } catch {
+          const current = await readCatalog();
+          const added = current.internalGroups.filter((group) => !beforeIds.has(group.id));
+          if (added.length === 1 && !added[0].name && added[0].tags.length === 0 && await deleteNewGroup(added[0].id)) {
+            throw new CongresError('Group creation did not complete; the temporary empty group was removed. No catalog entry remains.', 'unavailable');
+          }
+          throw new CongresError('The result of group creation is uncertain. Inspect the project tag catalog before retrying.', 'unavailable');
+        }
+        if (!newGroupId) {
+          const current = await readCatalog();
+          const added = current.internalGroups.filter((group) => !beforeIds.has(group.id));
+          if (added.length === 1 && !added[0].name && added[0].tags.length === 0) newGroupId = added[0].id;
+        }
+        if (!newGroupId || beforeIds.has(newGroupId)) throw new CongresError('The new group response did not contain one unambiguous identifier; inspect the catalog before retrying.', 'unavailable');
+        try {
+          await postAndVerify('/tag/update-group?id=' + encodeURIComponent(newGroupId), {
+            name: groupName,
+            multiple: input.multiple ? 1 : 0,
+            required: input.required ? 1 : 0,
+            min_role: input.minRole,
+            recursive: input.recursive ? 1 : 0,
+          }, (groups) => {
+            const created = groups.find((group) => group.id === newGroupId);
+            return !!created && normalizedLabel(created.name) === normalizedLabel(groupName)
+              && created.required === input.required && created.multiple === input.multiple
+              && created.recursive === input.recursive && created.minRole === input.minRole;
+          }, 'The new project tag group settings were not confirmed.');
+        } catch {
+          if (await deleteNewGroup(newGroupId)) throw new CongresError('Group setup did not complete; the newly created empty group was removed.', 'unavailable');
+          throw new CongresError('Group setup was incomplete and automatic cleanup could not be confirmed. Inspect the catalog before retrying.', 'unavailable');
+        }
+        return { action: input.action, groupName, verified: true };
+      }
+
+      const group = locateGroup(initial.internalGroups, groupName);
+      if (input.action === 'create_tag') {
+        if (group.tags.some((tag) => normalizedLabel(tag.name) === normalizedLabel(tagName!))) throw new CongresError('That tag already exists in the selected group; no change was made.', 'contract');
+        await postAndVerify('/tag/create?group_id=' + encodeURIComponent(group.id), { name: tagName! }, (groups) => {
+          const current = groups.find((item) => item.id === group.id);
+          return !!current && current.tags.filter((tag) => normalizedLabel(tag.name) === normalizedLabel(tagName!)).length === 1;
+        }, 'The new tag was not confirmed.');
+        return { action: input.action, groupName: group.name, tagName, verified: true };
+      }
+      if (input.action === 'update_tag') {
+        const tag = locateTag(group, tagName!);
+        if (normalizedLabel(tag.name) === normalizedLabel(newName!)) throw new CongresError('The tag name is unchanged; no update was sent.', 'contract');
+        if (group.tags.some((item) => normalizedLabel(item.name) === normalizedLabel(newName!))) throw new CongresError('The new tag name already exists in this group; no update was sent.', 'contract');
+        await postAndVerify('/tag/update?id=' + encodeURIComponent(tag.id), { name: newName! }, (groups) => {
+          const current = groups.find((item) => item.id === group.id);
+          return !!current && !current.tags.some((item) => normalizedLabel(item.name) === normalizedLabel(tag.name))
+            && current.tags.filter((item) => normalizedLabel(item.name) === normalizedLabel(newName!)).length === 1;
+        }, 'The renamed tag was not confirmed.');
+        return { action: input.action, groupName: group.name, tagName: newName, verified: true };
+      }
+      if (input.action === 'delete_tag') {
+        const tag = locateTag(group, tagName!);
+        await postAndVerify('/tag/delete?id=' + encodeURIComponent(tag.id), {}, (groups) => {
+          const current = groups.find((item) => item.id === group.id);
+          return !!current && !current.tags.some((item) => item.id === tag.id);
+        }, 'The tag deletion was not confirmed.');
+        return { action: input.action, groupName: group.name, tagName: tag.name, verified: true };
+      }
+      if (input.action === 'update_group') {
+        const changes = [input.newName, input.required, input.multiple, input.minRole, input.recursive];
+        if (!changes.some((value) => value !== undefined)) throw new CongresError('Provide at least one group setting to update.', 'contract');
+        const targetName = newName ?? group.name;
+        if (normalizedLabel(targetName) !== normalizedLabel(group.name)
+          && initial.internalGroups.some((item) => item.id !== group.id && normalizedLabel(item.name) === normalizedLabel(targetName))) {
+          throw new CongresError('The new group name already exists; no update was sent.', 'contract');
+        }
+        const targetRole = input.minRole ?? group.minRole;
+        if (input.minRole !== undefined && !initial.catalog.minRoleOptions.includes(input.minRole)) throw new CongresError('Choose a minimum permission level returned by the current tag catalog page.', 'contract');
+        await postAndVerify('/tag/update-group?id=' + encodeURIComponent(group.id), {
+          name: targetName,
+          multiple: (input.multiple ?? group.multiple) ? 1 : 0,
+          required: (input.required ?? group.required) ? 1 : 0,
+          min_role: targetRole,
+          recursive: (input.recursive ?? group.recursive) ? 1 : 0,
+        }, (groups) => {
+          const current = groups.find((item) => item.id === group.id);
+          return !!current && normalizedLabel(current.name) === normalizedLabel(targetName)
+            && current.required === (input.required ?? group.required) && current.multiple === (input.multiple ?? group.multiple)
+            && current.recursive === (input.recursive ?? group.recursive) && current.minRole === targetRole;
+        }, 'The project tag group update was not confirmed.');
+        return { action: input.action, groupName: targetName, verified: true };
+      }
+      if (input.action === 'delete_group') {
+        await postAndVerify('/tag/delete-group?id=' + encodeURIComponent(group.id), {}, (groups) => !groups.some((item) => item.id === group.id), 'The tag group deletion was not confirmed.');
+        return { action: input.action, groupName: group.name, verified: true };
+      }
+      if (input.action === 'reorder_group') {
+        const requested = input.orderedGroupNames.map((name) => requireText(name, 'ordered tag group name'));
+        if (requested.length !== initial.internalGroups.length || new Set(requested.map(normalizedLabel)).size !== requested.length) {
+          throw new CongresError('The order must name every visible project tag group exactly once.', 'contract');
+        }
+        const byName = new Map(initial.internalGroups.map((item) => [normalizedLabel(item.name), item]));
+        if (requested.some((name) => !byName.has(normalizedLabel(name)))) throw new CongresError('The order contains a group outside the current catalog.', 'contract');
+        const moved = byName.get(normalizedLabel(groupName))!;
+        await postAndVerify('/tag/re-order?id=' + encodeURIComponent(moved.id), { order: requested.map((name) => byName.get(normalizedLabel(name))!.id) },
+          (groups) => groups.slice().sort((a, b) => a.order - b.order).every((item, index) => item.id === byName.get(normalizedLabel(requested[index]))?.id),
+          'The tag group order was not confirmed.');
+        return { action: input.action, groupName: moved.name, verified: true };
+      }
+      throw new CongresError('The tag catalog action is outside the observed contract.', 'contract');
+    });
+  }
+
+  async getReferenceCatalog(input: { catalog: ReferenceCatalogKind }, signal?: AbortSignal): Promise<ReferenceCatalog> {
+    const html = await this.getList(referencePath(input.catalog), signal);
+    return parseReferenceCatalog(html, input.catalog).catalog;
+  }
+
+  async getMailTemplates(signal?: AbortSignal): Promise<MailTemplateCatalog> {
+    const html = await this.getList('/mail-template/task', signal);
+    return parseMailTemplateList(html);
+  }
+
+  async getPageStructure(input: { kind: PageStructureKind }, signal?: AbortSignal): Promise<PageStructure> {
+    const path = PAGE_STRUCTURE_PATHS[input.kind];
+    if (!path) throw new CongresError('Choose one observed page structure.', 'contract');
+    const html = await this.getList(path, signal);
+    return parsePageStructure(html, input.kind);
+  }
+
+  async setScopeFilter(input: { page: ScopeFilterPage; scope: string; confirm: true }, signal?: AbortSignal): Promise<ScopeFilterResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before changing the scope filter.', 'contract');
+    const path = SCOPE_FILTER_PAGE_PATHS[input.page];
+    const scope = input.scope.trim();
+    if (!path || !scope || scope.length > 160 || /[<>\u0000-\u001f\u007f]/.test(scope)) {
+      throw new CongresError('Choose a fixed page and a bounded plain-text scope label.', 'contract');
+    }
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const pageUrl = new URL(path, ORIGIN);
+      const readFilter = async () => {
+        const result = await request(pageUrl, { headers: { referer: pageUrl.href } });
+        assertAuthenticatedPage(result, path, 'scope filter page');
+        return parseScopeFilterForm(result.html, path);
+      };
+      const initial = await readFilter();
+      const targetMatches = initial.options.filter((option) => normalizedLabel(option.label) === normalizedLabel(scope));
+      if (targetMatches.length !== 1) throw new CongresError('The scope label must match one current option on the selected page; no change was sent.', 'contract');
+      const target = targetMatches[0];
+      const changed = initial.selectedId !== target.id;
+      if (changed) {
+        const fields = new URLSearchParams(initial.fields);
+        fields.set('scopeSelected', target.id);
+        try {
+          const result = await request(pageUrl, { method: 'POST', body: fields, headers: { referer: pageUrl.href } });
+          assertAuthenticatedPage(result, path, 'scope filter update');
+        } catch {
+          if (signal?.aborted) throw signal.reason;
+          // A fresh read resolves a lost response; never repeat the scope POST.
+        }
+      }
+      const verified = await readFilter();
+      if (verified.selectedId !== target.id || normalizedLabel(verified.selectedLabel) !== normalizedLabel(target.label)) {
+        throw new CongresError('The scope filter could not be confirmed by a fresh GET. Inspect the selected page before retrying.', 'unavailable');
+      }
+      return { page: input.page, scope: verified.selectedLabel, changed, verified: true };
+    });
+  }
+
+  async updateOwnProfile(input: OwnProfileUpdateInput, signal?: AbortSignal): Promise<OwnProfileUpdateResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before updating the own profile.', 'contract');
+    const changes = new Map<keyof typeof OWN_PROFILE_FORM_FIELDS, string>();
+    for (const [key, formName] of Object.entries(OWN_PROFILE_FORM_FIELDS) as Array<[keyof typeof OWN_PROFILE_FORM_FIELDS, string]>) {
+      const value = input[key];
+      if (value === undefined) continue;
+      const maximum = key === 'notes' ? 2_000 : key === 'advisorEmail' ? 254 : 160;
+      const normalized = value.trim();
+      if (normalized.length > maximum || /[<>\u0000-\u0008\u000b-\u001f\u007f]/.test(normalized)
+        || key === 'name' && !normalized
+        || key === 'advisorEmail' && normalized !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+        throw new CongresError(`Provide valid bounded plain text for profile field ${key}.`, 'contract');
+      }
+      changes.set(key, normalized);
+    }
+    if (changes.size === 0) throw new CongresError('Provide at least one supported own-profile field to update.', 'contract');
+
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const profileUrl = new URL('/user/me', ORIGIN);
+      const readProfile = async () => {
+        const result = await request(profileUrl, { headers: { referer: ORIGIN + '/task/task/mine' } });
+        assertAuthenticatedPage(result, '/user/me', 'own-profile form');
+        return ownProfileFormEntries(result.html);
+      };
+      const fields = await readProfile();
+      const updatedFields: OwnProfileUpdateResult['updatedFields'] = [];
+      for (const [key, value] of changes) {
+        const formName = OWN_PROFILE_FORM_FIELDS[key];
+        if (!fields.has(formName)) throw new CongresError('The requested own-profile field is unavailable in the current form; no update was sent.', 'contract');
+        if (fields.get(formName) !== value) {
+          fields.set(formName, value);
+          updatedFields.push(key);
+        }
+      }
+      fields.delete('User[password_old]');
+      fields.delete('User[password_raw]');
+      fields.delete('User[password_confirm]');
+      fields.delete('Person[avatarUpload]');
+      if (updatedFields.length) {
+        try {
+          await request(profileUrl, { method: 'POST', body: fields, headers: { referer: profileUrl.href } });
+        } catch {
+          if (signal?.aborted) throw signal.reason;
+          // Read-back resolves uncertainty; never repeat a profile update automatically.
+        }
+      }
+      const readback = await readProfile();
+      for (const key of updatedFields) {
+        if (readback.get(OWN_PROFILE_FORM_FIELDS[key]) !== changes.get(key)) {
+          throw new CongresError('The own-profile update could not be confirmed by an independent read-back. Inspect the profile before retrying.', 'unavailable');
+        }
+      }
+      return { updatedFields, verified: true };
+    });
+  }
+
+  async getRoutines(signal?: AbortSignal): Promise<RoutineCatalog> {
+    const html = await this.getList('/task/routine/index', signal);
+    return { routines: parseRoutineIndex(html).routines.map(({ id: _id, ...routine }) => routine) };
+  }
+
+  async manageRoutines(input: RoutineMutationInput, signal?: AbortSignal): Promise<RoutineMutationResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before changing a routine.', 'contract');
+    const requireName = (value: string, label: string) => {
+      const name = value?.trim();
+      if (!name || name.length > 255 || /[\u0000-\u001f\u007f]/.test(name)) throw new CongresError(`Provide a bounded plain-text ${label}.`, 'contract');
+      return name;
+    };
+    const routineName = requireName(input.action === 'create' ? input.routineName : input.routineName, 'routine name');
+    const newName = input.action === 'update' && input.newName !== undefined ? requireName(input.newName, 'new routine name') : undefined;
+
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const indexUrl = new URL('/task/routine/index', ORIGIN);
+      const readIndex = async () => {
+        const result = await request(indexUrl, { headers: { referer: indexUrl.href } });
+        assertAuthenticatedPage(result, indexUrl.pathname, 'routine index');
+        return { ...parseRoutineIndex(result.html), html: result.html };
+      };
+      const initial = await readIndex();
+      const findByName = (routines: ParsedRoutine[], name: string) => {
+        const matches = routines.filter((routine) => normalizedLabel(routine.name) === normalizedLabel(name));
+        if (matches.length !== 1) throw new CongresError(matches.length ? 'More than one visible routine has that exact name.' : 'No visible routine has that exact name.', 'contract');
+        return matches[0];
+      };
+      const post = async (path: string, body: Record<string, unknown> = {}) => {
+        const url = new URL(path, ORIGIN);
+        const result = await request(url, {
+          method: 'POST',
+          body: JSON.stringify(body),
+          headers: { 'content-type': 'application/json', 'x-csrf-token': csrfMetaToken(initial.html), referer: indexUrl.href },
+        }, 'json');
+        if (result.response.status !== 200 || result.url.origin !== ORIGIN || result.url.pathname !== url.pathname) {
+          throw new CongresError('The routine operation did not return the observed response; inspect the routine list before retrying.', 'unavailable');
+        }
+        return routineMutationPayload(result.html);
+      };
+      const readAfterPost = async () => {
+        try { return await readIndex(); }
+        catch { throw new CongresError('The routine operation outcome is uncertain. Inspect the routine list before retrying.', 'unavailable'); }
+      };
+      const idsBefore = new Set(initial.routines.map((routine) => routine.id));
+
+      if (input.action === 'create') {
+        if (initial.routines.some((routine) => normalizedLabel(routine.name) === normalizedLabel(routineName))) {
+          throw new CongresError('A routine with that name already exists; no change was made.', 'contract');
+        }
+        if (!initial.createScopeId) throw new CongresError('The routine page no longer exposes its current creation scope; no routine was created.', 'contract');
+        let createdId: string | undefined;
+        let createdRoutine: ParsedRoutine | undefined;
+        try {
+          const payload = await post(`/task/routine/create?scope_id=${encodeURIComponent(initial.createScopeId)}`);
+          const created = responseRoutine(payload);
+          if (!idsBefore.has(created.id)) { createdId = created.id; createdRoutine = created; }
+        } catch {
+          const afterCreate = await readAfterPost();
+          const added = afterCreate.routines.filter((routine) => !idsBefore.has(routine.id));
+          if (added.length === 1) { createdId = added[0].id; createdRoutine = added[0]; }
+          else throw new CongresError('Routine creation could not be confirmed. Inspect the routine list before retrying.', 'unavailable');
+        }
+        if (!createdId) {
+          const afterCreate = await readAfterPost();
+          const added = afterCreate.routines.filter((routine) => !idsBefore.has(routine.id));
+          if (added.length === 1) { createdId = added[0].id; createdRoutine = added[0]; }
+        }
+        if (!createdId || !createdRoutine || idsBefore.has(createdId)) throw new CongresError('Routine creation did not yield one new routine; inspect the routine list before retrying.', 'unavailable');
+        try {
+          await post(`/task/routine/update?id=${encodeURIComponent(createdId)}`, {
+            name: routineName,
+            active: createdRoutine.active ? 1 : 0,
+            shared: createdRoutine.shared ? 1 : 0,
+          });
+          const verified = await readAfterPost();
+          const matches = verified.routines.filter((routine) => routine.id === createdId && normalizedLabel(routine.name) === normalizedLabel(routineName));
+          if (matches.length !== 1) throw new Error('The new routine name was not confirmed.');
+          return { action: input.action, routineName: matches[0].name, verified: true, updatedFields: ['name'] };
+        } catch {
+          try {
+            await post(`/task/routine/delete?id=${encodeURIComponent(createdId)}`);
+            const restored = await readIndex();
+            if (!restored.routines.some((routine) => routine.id === createdId)) {
+              throw new CongresError('Routine naming failed; the newly created routine was removed and verified.', 'unavailable');
+            }
+          } catch (error) {
+            if (error instanceof CongresError && error.message.startsWith('Routine naming failed;')) throw error;
+          }
+          throw new CongresError('Routine creation may have completed without a confirmed name or cleanup. Inspect the routine list before retrying.', 'unavailable');
+        }
+      }
+
+      const existing = findByName(initial.routines, routineName);
+      if (input.action === 'delete') {
+        try { await post(`/task/routine/delete?id=${encodeURIComponent(existing.id)}`); }
+        catch { /* The independent read below resolves a one-shot response error. */ }
+        const after = await readAfterPost();
+        if (after.routines.some((routine) => routine.id === existing.id || normalizedLabel(routine.name) === normalizedLabel(existing.name))) {
+          throw new CongresError('The routine deletion was not confirmed; inspect the routine list before retrying.', 'unavailable');
+        }
+        return { action: input.action, routineName: existing.name, verified: true, updatedFields: [] };
+      }
+
+      const updatedFields: string[] = [];
+      const targetName = newName ?? existing.name;
+      if (normalizedLabel(targetName) !== normalizedLabel(existing.name)) {
+        if (initial.routines.some((routine) => routine.id !== existing.id && normalizedLabel(routine.name) === normalizedLabel(targetName))) {
+          throw new CongresError('The new routine name already exists; no update was sent.', 'contract');
+        }
+        updatedFields.push('name');
+      }
+      if (input.active !== undefined && input.active !== existing.active) updatedFields.push('active');
+      if (input.shared !== undefined && input.shared !== existing.shared) updatedFields.push('shared');
+      if (!updatedFields.length) throw new CongresError('Provide a changed routine name, active flag or shared flag.', 'contract');
+      try {
+        await post(`/task/routine/update?id=${encodeURIComponent(existing.id)}`, {
+          name: targetName,
+          active: (input.active ?? existing.active) ? 1 : 0,
+          shared: (input.shared ?? existing.shared) ? 1 : 0,
+        });
+      } catch { /* The independent read below resolves a one-shot response error; the POST is never repeated. */ }
+      const after = await readAfterPost();
+      const updated = after.routines.find((routine) => routine.id === existing.id);
+      if (!updated || normalizedLabel(updated.name) !== normalizedLabel(targetName)
+        || updated.active !== (input.active ?? existing.active) || updated.shared !== (input.shared ?? existing.shared)) {
+        throw new CongresError('The routine update was not confirmed by read-back; inspect the routine before retrying.', 'unavailable');
+      }
+      return { action: input.action, routineName: updated.name, verified: true, updatedFields };
+    });
+  }
+
+  async manageReferenceCatalog(input: ReferenceCatalogMutationInput, signal?: AbortSignal): Promise<ReferenceCatalogMutationResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before changing a Congres reference catalog.', 'contract');
+    const requireName = (value: string, label: string) => {
+      const name = value?.trim();
+      if (!name || name.length > 255 || /[\u0000-\u001f\u007f]/.test(name)) {
+        throw new CongresError(`Provide a bounded plain-text ${label}.`, 'contract');
+      }
+      return name;
+    };
+    const name = requireName(input.name, 'reference name');
+    const newName = input.action === 'rename' ? requireName(input.newName, 'new reference name') : undefined;
+
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const homeUrl = new URL('/task/task/mine', ORIGIN);
+      const home = await request(homeUrl);
+      assertAuthenticatedPage(home, '/task/task/mine', 'reference catalog write token');
+      const csrf = csrfMetaToken(home.html);
+      const catalogUrl = new URL(referencePath(input.catalog), ORIGIN);
+      const readCatalog = async () => {
+        const result = await request(catalogUrl, { headers: { referer: homeUrl.href } });
+        assertAuthenticatedPage(result, catalogUrl.pathname, 'reference catalog');
+        return { ...parseReferenceCatalog(result.html, input.catalog), html: result.html };
+      };
+      const initial = await readCatalog();
+      const locate = (items: ParsedReferenceItem[], target: string) => {
+        const matches = items.filter((item) => normalizedLabel(item.name) === normalizedLabel(target));
+        if (matches.length !== 1) throw new CongresError(matches.length ? 'More than one reference has that exact name.' : 'No visible reference has that exact name.', 'contract');
+        return matches[0];
+      };
+      const post = async (path: string, body: Record<string, unknown>, expectsModel: boolean) => {
+        const url = new URL(path, ORIGIN);
+        const result = await request(url, {
+          method: 'POST',
+          body: JSON.stringify(body),
+          headers: {
+            'content-type': 'application/json',
+            'x-csrf-token': csrf,
+            referer: catalogUrl.href,
+          },
+        }, 'json');
+        if (result.response.status !== 200 || result.url.origin !== ORIGIN || result.url.pathname !== url.pathname) {
+          throw new CongresError('The reference operation did not return the observed response; inspect the catalog before retrying.', 'unavailable');
+        }
+        parseReferenceMutationResponse(result.html, expectsModel);
+      };
+      const postOnceAndRead = async (path: string, body: Record<string, unknown>, expectsModel: boolean) => {
+        try { await post(path, body, expectsModel); }
+        catch { /* A read-back resolves an uncertain one-shot request; never repeat a write. */ }
+        try { return await readCatalog(); }
+        catch { throw new CongresError('The reference operation outcome is uncertain. Inspect the catalog before retrying.', 'unavailable'); }
+      };
+      const path = input.action === 'create'
+        ? referenceMutationPath(input.catalog, 'create')
+        : referenceMutationPath(input.catalog, input.action === 'rename' ? 'update' : 'delete');
+
+      if (input.action === 'create') {
+        if (initial.items.some((item) => normalizedLabel(item.name) === normalizedLabel(name))) {
+          throw new CongresError('A reference with that name already exists; no change was made.', 'contract');
+        }
+        const current = await postOnceAndRead(path, { name }, true);
+        const matches = current.items.filter((item) => normalizedLabel(item.name) === normalizedLabel(name));
+        if (matches.length !== 1 || matches[0].count !== 0) throw new CongresError('The new reference was not confirmed as one unused item; inspect the catalog before retrying.', 'unavailable');
+        return { action: input.action, catalog: input.catalog, name, verified: true };
+      }
+
+      const existing = locate(initial.items, name);
+      if (input.action === 'rename') {
+        if (normalizedLabel(newName!) === normalizedLabel(existing.name)) throw new CongresError('The reference name is unchanged; no update was sent.', 'contract');
+        if (initial.items.some((item) => item.id !== existing.id && normalizedLabel(item.name) === normalizedLabel(newName!))) {
+          throw new CongresError('The new reference name already exists; no update was sent.', 'contract');
+        }
+        const current = await postOnceAndRead(`${path}?id=${encodeURIComponent(existing.id)}`, { name: newName! }, true);
+        if (current.items.some((item) => normalizedLabel(item.name) === normalizedLabel(existing.name))
+          || current.items.filter((item) => normalizedLabel(item.name) === normalizedLabel(newName!)).length !== 1) {
+          throw new CongresError('The renamed reference was not confirmed; inspect the catalog before retrying.', 'unavailable');
+        }
+        return { action: input.action, catalog: input.catalog, name: newName!, verified: true };
+      }
+
+      if (existing.count !== 0) throw new CongresError('This reference is currently in use and cannot be deleted through this Tool.', 'contract');
+      const current = await postOnceAndRead(`${path}?id=${encodeURIComponent(existing.id)}`, {}, false);
+      if (current.items.some((item) => item.id === existing.id || normalizedLabel(item.name) === normalizedLabel(existing.name))) {
+        throw new CongresError('The reference deletion was not confirmed; inspect the catalog before retrying.', 'unavailable');
+      }
+      return { action: input.action, catalog: input.catalog, name: existing.name, verified: true };
+    });
+  }
+
+  async getProjectCreateFields(input: { manager?: string } = {}, signal?: AbortSignal): Promise<ProjectCreateFields> {
+    const managerName = input.manager?.trim();
+    if (input.manager !== undefined && (!managerName || managerName.length > 160 || /[\u0000-\u001f\u007f]/.test(managerName))) {
+      throw new CongresError('Provide a visible project manager label from the creation form.', 'contract');
+    }
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const result = await request(new URL('/project/project/create', ORIGIN), { headers: { referer: ORIGIN + '/project/project/index' } });
+      assertAuthenticatedPage(result, '/project/project/create', 'project creation fields');
+      const form = parseProjectCreateForm(result.html);
+      const managers = projectSelectOptions(form.managerSelect);
+      const selectedManager = managerName ? optionForLabel(managers, managerName, 'manager') : undefined;
+      let scopes: string[] | null = null;
+      if (selectedManager) {
+        const scopesUrl = new URL('/project/project/get-project-scopes-from-user', ORIGIN);
+        scopesUrl.searchParams.set('user_id', selectedManager.id);
+        const scopesResult = await request(scopesUrl, { headers: { referer: ORIGIN + '/project/project/create' } }, 'json');
+        if (scopesResult.url.searchParams.get('user_id') !== selectedManager.id) throw new CongresError('Project scope options resolved for another manager.', 'contract');
+        scopes = projectScopesFromResponse(scopesResult).map((option) => option.label);
+      }
+      return {
+        statuses: projectStatusOptions(form.statusSelect).map((option) => option.status),
+        priorities: projectPriorityOptions(form.prioritySelect).map((option) => option.priority),
+        managers: managers.map((option) => option.label),
+        scopes,
+        groups: form.tagGroups.map(({ name, multiple, options, selected }) => ({ name, multiple, options, selected })),
+      };
+    });
+  }
+
+  async createProject(input: ProjectCreateInput, signal?: AbortSignal): Promise<ProjectCreateResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before creating a project.', 'contract');
+    const projectName = input.projectName?.trim();
+    const descriptionInput = input.description?.trim();
+    if (!projectName || projectName.length < 2 || projectName.length > 200 || /[\u0000-\u001f\u007f]/.test(projectName)) {
+      throw new CongresError('Provide a new project title (2–200 plain-text characters).', 'contract');
+    }
+    if (!descriptionInput || descriptionInput.length > 12_000 || /[<>\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(descriptionInput)) {
+      throw new CongresError('Project description must be non-empty bounded plain text, without HTML markup.', 'contract');
+    }
+    const description = projectDescriptionWithStatus(descriptionInput, input.status);
+    if (description.length > 12_000) throw new CongresError('Project description plus its status line exceeds the supported size.', 'contract');
+    if (!input.manager?.trim() || input.manager.length > 160 || /[\u0000-\u001f\u007f]/.test(input.manager)
+      || !input.scope?.trim() || input.scope.length > 160 || /[\u0000-\u001f\u007f]/.test(input.scope)) {
+      throw new CongresError('Choose a project manager and scope from the current creation form.', 'contract');
+    }
+    const startDate = formDate(input.startDate);
+
+    return this.withAuthenticatedSession(signal, async (request) => {
+      if ((await findProjectMatches(request, projectName)).length) {
+        throw new CongresError('A project with that exact title already exists; no project was created.', 'contract');
+      }
+      const createUrl = new URL('/project/project/create', ORIGIN);
+      const createPage = await request(createUrl, { headers: { referer: ORIGIN + '/project/project/index' } });
+      assertAuthenticatedPage(createPage, '/project/project/create', 'project creation form');
+      const form = parseProjectCreateForm(createPage.html);
+      const manager = optionForLabel(projectSelectOptions(form.managerSelect), input.manager, 'manager');
+      const scopeUrl = new URL('/project/project/get-project-scopes-from-user', ORIGIN);
+      scopeUrl.searchParams.set('user_id', manager.id);
+      const scopeResult = await request(scopeUrl, { headers: { referer: createUrl.href } }, 'json');
+      if (scopeResult.url.searchParams.get('user_id') !== manager.id) throw new CongresError('Project scope options resolved for another manager; no project was created.', 'contract');
+      const scope = optionForLabel(projectScopesFromResponse(scopeResult), input.scope, 'scope');
+      const status = projectStatusOptions(form.statusSelect).find((option) => option.status === input.status);
+      const priority = projectPriorityOptions(form.prioritySelect).find((option) => option.priority === input.priority);
+      if (!status || !priority) throw new CongresError('The requested project status or priority is not available in the current form.', 'contract');
+
+      form.fields.set('Project[name]', projectName);
+      form.fields.set('Project[body]', description);
+      form.fields.set('Project[start]', startDate);
+      form.fields.set('Project[user_id]', manager.id);
+      form.fields.set('Project[scope_id]', scope.id);
+      form.fields.set('Project[status]', status.id);
+      form.fields.set('Project[priority]', priority.id);
+      const assignments = resolveProjectTagAssignments(form.tagGroups, input.groups ?? []);
+      setProjectTagAssignments(form.fields, assignments);
+      const allowed = new Set(OBSERVED_REQUEST_FIELDS['projects.create'].bodyFields ?? []);
+      if ([...form.fields.keys()].some((name) => !allowed.has(name)
+        && !/^TagGroup\[\d{1,12}\]\[inputTags\](?:\[\])?$/.test(name))) {
+        throw new CongresError('The project creation form contains an unreviewed field; no project was created.', 'contract');
+      }
+
+      try { await request(createUrl, { method: 'POST', body: form.fields, headers: { referer: createUrl.href } }); }
+      catch { /* Creation may complete before a network error; verify by exact title before reporting. */ }
+
+      try {
+        const matches = await findProjectMatches(request, projectName);
+        if (matches.length !== 1) throw new Error('The created title is absent or duplicated.');
+        const created = matches[0];
+        const detailResult = await request(new URL('/project/project/view?id=' + encodeURIComponent(created.id), ORIGIN), { headers: { referer: createUrl.href } });
+        assertAuthenticatedPage(detailResult, '/project/project/view', 'project creation read-back');
+        const detail = projectDetails(detailResult.html, created.id);
+        if (normalizedLabel(detail.name) !== normalizedLabel(projectName) || normalizedLabel(detail.description ?? '') !== normalizedLabel(description)) {
+          throw new Error('The created title or description did not match.');
+        }
+        const verifyUrl = new URL('/project/project/update?id=' + encodeURIComponent(created.id), ORIGIN);
+        const verifyResult = await request(verifyUrl, { headers: { referer: detailResult.url.href } });
+        assertAuthenticatedPage(verifyResult, '/project/project/update', 'project creation form read-back');
+        const verified = parseProjectUpdateForm(verifyResult.html, created.id, created.name);
+        if (verified.status !== input.status || verified.fields.get('Project[priority]') !== priority.id
+          || verified.fields.get('Project[start]') !== startDate || verified.fields.get('Project[user_id]') !== manager.id
+          || verified.fields.get('Project[scope_id]') !== scope.id) throw new Error('The created project fields did not match.');
+        const assignmentsByGroup = new Map(assignments.map(({ group, selected }) => [
+          normalizedLabel(group.name), selected.map((option) => normalizedLabel(option.label)).sort(),
+        ]));
+        const originalByGroup = new Map(form.tagGroups.map((group) => [normalizedLabel(group.name), group.selected.map(normalizedLabel).sort()]));
+        for (const group of verified.tagGroups) {
+          const expected = assignmentsByGroup.get(normalizedLabel(group.name)) ?? originalByGroup.get(normalizedLabel(group.name));
+          const actual = group.selected.map(normalizedLabel).sort();
+          if (!expected || expected.length !== actual.length || expected.some((value, index) => value !== actual[index])) {
+            throw new Error('The created dynamic tags did not match.');
+          }
+        }
+        return { projectName: created.name, status: verified.status, priority: input.priority, verified: true };
+      } catch {
+        throw new CongresError('Congres did not confirm project creation by independent reads. Read the exact title before trying again.', 'unavailable');
+      }
     });
   }
 
@@ -1085,46 +3033,13 @@ export class CongresClient {
       throw new CongresError('Provide one to twenty dynamic project tag groups to update.', 'contract');
     }
 
-    const requestedNames = new Set<string>();
-    for (const request of input.groups) {
-      if (typeof request.group !== 'string' || !request.group.trim() || request.group.length > 80
-        || /[\u0000-\u001f\u007f]/.test(request.group)) {
-        throw new CongresError('Project tag group names must be plain text from the project form.', 'contract');
-      }
-      const groupKey = normalizedLabel(request.group);
-      if (requestedNames.has(groupKey)) throw new CongresError('A project tag group can be specified only once.', 'contract');
-      requestedNames.add(groupKey);
-      if (!Array.isArray(request.tags) || request.tags.length > 100
-        || request.tags.some((tag) => typeof tag !== 'string' || !tag.trim() || tag.length > 120 || /[\u0000-\u001f\u007f]/.test(tag))) {
-        throw new CongresError('Project tag values must be a bounded list of plain-text option labels.', 'contract');
-      }
-      if (new Set(request.tags.map(normalizedLabel)).size !== request.tags.length) {
-        throw new CongresError('A project tag value can be specified only once per group.', 'contract');
-      }
-    }
-
     return this.withAuthenticatedSession(signal, async (request) => {
       const project = await findUniqueProject(request, projectName);
       const formUrl = new URL('/project/project/update?id=' + encodeURIComponent(project.id), ORIGIN);
       const formResult = await request(formUrl, { headers: { referer: ORIGIN + '/project/project/view?id=' + encodeURIComponent(project.id) } });
       assertAuthenticatedPage(formResult, '/project/project/update', 'project tag form');
       const form = parseProjectUpdateForm(formResult.html, project.id, project.name);
-      const originalByName = new Map(form.tagGroups.map((group) => [normalizedLabel(group.name), group]));
-      const resolved = input.groups.map((requested) => {
-        const group = originalByName.get(normalizedLabel(requested.group));
-        if (!group) throw new CongresError('The requested tag group is not present in this project form; no update was sent.', 'contract');
-        if (!group.multiple && requested.tags.length > 1) {
-          throw new CongresError('This project tag group accepts only one value; no update was sent.', 'contract');
-        }
-        const selected: Array<{ id: string; label: string }> = [];
-        for (const tag of requested.tags) {
-          const matches = group.options.flatMap((label, index) => normalizedLabel(label) === normalizedLabel(tag)
-            ? [{ id: group.optionIds[index], label }] : []);
-          if (matches.length !== 1) throw new CongresError('A requested tag is not an available option in its group; no update was sent.', 'contract');
-          selected.push(matches[0]);
-        }
-        return { group, selected };
-      });
+      const resolved = resolveProjectTagAssignments(form.tagGroups, input.groups);
 
       const hasChanges = resolved.some(({ group, selected }) => {
         const before = group.selectedIds.slice().sort();
@@ -1132,17 +3047,7 @@ export class CongresClient {
         return before.length !== after.length || before.some((value, index) => value !== after[index]);
       });
       if (hasChanges) {
-        for (const { group, selected } of resolved) {
-          const baseName = `TagGroup[${group.id}][inputTags]`;
-          form.fields.delete(baseName);
-          form.fields.delete(baseName + '[]');
-          if (group.multiple) {
-            form.fields.append(baseName, '');
-            for (const option of selected) form.fields.append(baseName + '[]', option.id);
-          } else {
-            form.fields.append(baseName, selected[0]?.id ?? '');
-          }
-        }
+        setProjectTagAssignments(form.fields, resolved);
         try {
           await request(formUrl, { method: 'POST', body: form.fields, headers: { referer: formUrl.href } });
         } catch {
@@ -1183,6 +3088,141 @@ export class CongresClient {
     });
   }
 
+  async cloneProject(input: ProjectCloneInput, signal?: AbortSignal): Promise<ProjectCloneResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before copying a project.', 'contract');
+    const projectName = input.projectName?.trim();
+    const copyName = input.copyName?.trim();
+    if (!projectName || projectName.length < 2 || projectName.length > 200 || /[\u0000-\u001f\u007f]/.test(projectName)
+      || !copyName || copyName.length < 2 || copyName.length > 200 || /[\u0000-\u001f\u007f]/.test(copyName)) {
+      throw new CongresError('Provide exact source and new project titles (2–200 plain-text characters).', 'contract');
+    }
+    if (normalizedLabel(projectName) === normalizedLabel(copyName)) throw new CongresError('The copy must have a different title from its source.', 'contract');
+    const startDate = input.startDate === undefined ? undefined : formDate(input.startDate);
+    if (input.scope !== undefined && (!input.scope.trim() || input.scope.length > 160 || /[\u0000-\u001f\u007f]/.test(input.scope))) {
+      throw new CongresError('Choose a visible project scope from the copy form.', 'contract');
+    }
+
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const source = await findUniqueProject(request, projectName);
+      if ((await findProjectMatches(request, copyName)).length) throw new CongresError('A project with the requested copy title already exists; no copy was made.', 'contract');
+      const sourceDetailUrl = new URL('/project/project/view?id=' + encodeURIComponent(source.id), ORIGIN);
+      const sourceDetailPage = await request(sourceDetailUrl, { headers: { referer: ORIGIN + '/project/project/index' } });
+      assertAuthenticatedPage(sourceDetailPage, '/project/project/view', 'project copy source');
+      const sourceDetail = projectDetails(sourceDetailPage.html, source.id);
+      const sourceFormUrl = new URL('/project/project/update?id=' + encodeURIComponent(source.id), ORIGIN);
+      const sourceFormPage = await request(sourceFormUrl, { headers: { referer: sourceDetailUrl.href } });
+      assertAuthenticatedPage(sourceFormPage, '/project/project/update', 'project copy source form');
+      const sourceForm = parseProjectUpdateForm(sourceFormPage.html, source.id, source.name);
+
+      const clonePage = await request(new URL('/project/project/clone?id=' + encodeURIComponent(source.id), ORIGIN), {
+        headers: { referer: ORIGIN + '/project/project/index' },
+      });
+      assertAuthenticatedPage(clonePage, '/project/project/clone', 'project copy form');
+      const form = parseProjectCloneForm(clonePage.html, source.id);
+      const scopeOptions = projectSelectOptions(form.scopeSelect);
+      const selectedScope = input.scope ? undefined : selectedOption(form.scopeSelect);
+      const scope = input.scope ? optionForLabel(scopeOptions, input.scope, 'scope')
+        : selectedScope ? { id: optionValue(selectedScope).trim(), label: bounded(text(selectedScope), 160) } : undefined;
+      if (!scope?.id || !scopeOptions.some((option) => option.id === scope.id)) throw new CongresError('The project copy form has no valid selected scope; no copy was sent.', 'contract');
+      form.fields.set('CloneForm[name]', copyName);
+      form.fields.set('CloneForm[scope_id]', scope.id);
+      if (startDate) form.fields.set('CloneForm[start]', startDate);
+      for (const name of ['CloneForm[withAttachments]', 'CloneForm[withTaskAttachments]', 'CloneForm[withTaskWeight]', 'CloneForm[withTaskToPanel]']) {
+        form.fields.delete(name);
+        form.fields.append(name, '0');
+      }
+      try { await request(form.action, { method: 'POST', body: form.fields, headers: { referer: form.action.href } }); }
+      catch { /* A copy may complete before a network error; verify the exact new title before reporting. */ }
+
+      try {
+        const copies = await findProjectMatches(request, copyName);
+        if (copies.length !== 1) throw new Error('The copied title is absent or duplicated.');
+        const copied = copies[0];
+        const currentSource = await findUniqueProject(request, projectName);
+        if (currentSource.id !== source.id) throw new Error('The source project changed during copying.');
+        const copiedDetailPage = await request(new URL('/project/project/view?id=' + encodeURIComponent(copied.id), ORIGIN), { headers: { referer: form.action.href } });
+        assertAuthenticatedPage(copiedDetailPage, '/project/project/view', 'project copy read-back');
+        const copiedDetail = projectDetails(copiedDetailPage.html, copied.id);
+        if (normalizedLabel(copiedDetail.name) !== normalizedLabel(copyName)
+          || normalizedLabel(copiedDetail.description ?? '') !== normalizedLabel(sourceDetail.description ?? '')) {
+          throw new Error('The copied title or description did not match the source.');
+        }
+        const copiedFormPage = await request(new URL('/project/project/update?id=' + encodeURIComponent(copied.id), ORIGIN), { headers: { referer: copiedDetailPage.url.href } });
+        assertAuthenticatedPage(copiedFormPage, '/project/project/update', 'project copy form read-back');
+        const copiedForm = parseProjectUpdateForm(copiedFormPage.html, copied.id, copied.name);
+        const mismatchedFields = [
+          ...(copiedForm.fields.get('Project[priority]') !== sourceForm.fields.get('Project[priority]') ? ['priority'] : []),
+          ...(copiedForm.fields.get('Project[scope_id]') !== scope.id ? ['scope'] : []),
+          ...(startDate && copiedForm.fields.get('Project[start]') !== startDate ? ['start'] : []),
+        ];
+        if (mismatchedFields.length) throw new Error(`FIELDS:${mismatchedFields.join(',')}`);
+        const copiedGroups = new Map(copiedForm.tagGroups.map((group) => [normalizedLabel(group.name), group.selected.map(normalizedLabel).sort()]));
+        for (const group of sourceForm.tagGroups) {
+          const expected = group.selected.map(normalizedLabel).sort();
+          const actual = copiedGroups.get(normalizedLabel(group.name));
+          if (!actual || expected.length !== actual.length || expected.some((value, index) => value !== actual[index])) {
+            throw new Error('The copied project tag assignments did not match the source.');
+          }
+        }
+        return { sourceProjectName: source.name, projectName: copied.name, status: copiedForm.status, verified: true };
+      } catch (error) {
+        const knownFailure = error instanceof Error && [
+          'The copied title is absent or duplicated.',
+          'The source project changed during copying.',
+          'The copied title or description did not match.',
+          'The copied project tag assignments did not match.',
+        ].includes(error.message) ? ` ${error.message}` : '';
+        const fieldFailure = error instanceof Error && /^FIELDS:(?:priority|scope|start)(?:,(?:priority|scope|start))*$/.test(error.message)
+          ? ` Copied form fields differed: ${error.message.slice(7)}.` : '';
+        throw new CongresError(`Congres did not confirm the project copy by independent reads.${knownFailure}${fieldFailure} Read both exact titles before trying again.`, 'unavailable');
+      }
+    });
+  }
+
+  async deleteProject(input: ProjectDeleteInput, signal?: AbortSignal): Promise<ProjectDeleteResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before deleting a project.', 'contract');
+    const targetName = input.projectName?.trim();
+    if (!targetName || targetName.length < 2 || targetName.length > 200 || /[\u0000-\u001f\u007f]/.test(targetName)) {
+      throw new CongresError('Provide the exact visible title of the project to delete.', 'contract');
+    }
+
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const project = await findUniqueProject(request, targetName);
+      const listingUrl = new URL(projectIndexPath(targetName, 1), ORIGIN);
+      const listing = await request(listingUrl, { headers: { referer: ORIGIN + '/project/project/index' } });
+      assertAuthenticatedPage(listing, '/project/project/index', 'project delete action');
+      const root = parse(listing.html) as unknown as HtmlNode;
+      const links = itemLinks(root, '/project/project/view').filter((link) => {
+        const id = rowQueryId(itemRow(link), '/project/project/view') ?? rowQueryId(link, '/project/project/view');
+        return id === project.id && normalizedLabel(projectName(link, project.id)) === normalizedLabel(project.name);
+      });
+      if (links.length !== 1) throw new CongresError('The exact project row no longer has one verified delete action; no deletion was sent.', 'contract');
+      const row = itemRow(links[0]);
+      const actions = walk(row).filter((node) => ['a', 'button'].includes(node.tagName ?? '') && attr(node, 'data-action') === 'delete');
+      if (actions.length !== 1) throw new CongresError('The exact project row no longer has one verified delete action; no deletion was sent.', 'contract');
+      const deleteUrl = new URL(attr(actions[0], 'data-url') ?? '', ORIGIN);
+      const csrfParam = walk(root).find((node) => node.tagName === 'meta' && attr(node, 'name') === 'csrf-param');
+      const csrfToken = walk(root).find((node) => node.tagName === 'meta' && attr(node, 'name') === 'csrf-token');
+      const token = csrfToken ? attr(csrfToken, 'content') : undefined;
+      if (deleteUrl.origin !== ORIGIN || deleteUrl.protocol !== 'https:' || deleteUrl.pathname !== '/project/project/delete'
+        || deleteUrl.searchParams.get('id') !== project.id || !csrfParam || attr(csrfParam, 'content') !== '_csrf' || !token) {
+        throw new CongresError('The observed project delete action or CSRF token changed; no deletion was sent.', 'contract');
+      }
+      try {
+        await request(deleteUrl, { method: 'POST', headers: { 'X-CSRF-Token': token, referer: listingUrl.href } }, 'json');
+      } catch {
+        // A delete may complete before a network or response-shape error; only read-back can resolve it.
+      }
+      try {
+        const remaining = await findProjectMatches(request, targetName);
+        if (remaining.length !== 0) throw new Error('The exact project is still visible after delete.');
+        return { projectName: project.name, deleted: true, verified: true };
+      } catch {
+        throw new CongresError('Congres did not confirm project deletion by an independent exact-title search. Read the title before trying again.', 'unavailable');
+      }
+    });
+  }
+
   async searchGlobal(query: string, signal?: AbortSignal): Promise<GlobalSearchResult> {
     const normalized = query.trim();
     if (normalized.length < 2 || normalized.length > 120) throw new CongresError('Search query must contain 2 to 120 characters.', 'contract');
@@ -1212,9 +3252,8 @@ export class CongresClient {
   }
 
   private async withAuthenticatedSession<T>(signal: AbortSignal | undefined, operation: (request: UpstreamRequest) => Promise<T>): Promise<T> {
-    const username = this.env.USUARIO_CONGRES?.replace(/\D/g, '');
-    const password = this.env.PASSWORD_CONGRES;
-    if (!username || username.length !== 11 || !password) throw new CongresError('Configure USUARIO_CONGRES (CPF) e PASSWORD_CONGRES no ambiente seguro do servidor.', 'configuration');
+    const credentials = configuredCongresCredentials(this.env);
+    if (!credentials) throw new CongresError('Configure credenciais Congres válidas no ambiente seguro do servidor.', 'configuration');
     const operationSignal = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(OPERATION_TIMEOUT_MS)]);
     const jar = new CookieJar();
     const request: UpstreamRequest = async (url, init = {}, expectedType = 'html') => {
@@ -1231,7 +3270,7 @@ export class CongresClient {
         if (currentMethod === 'POST') {
           headers.set('origin', ORIGIN);
           if (!headers.has('referer')) headers.set('referer', ORIGIN + '/auth/login');
-          headers.set('content-type', 'application/x-www-form-urlencoded');
+          if (currentBody !== undefined && !headers.has('content-type')) headers.set('content-type', 'application/x-www-form-urlencoded');
         }
         let response: Response;
         try {
@@ -1297,8 +3336,8 @@ export class CongresClient {
 
     const form = new URLSearchParams({
       _csrf: csrfValue,
-      'LoginForm[username]': username,
-      'LoginForm[password]': password,
+      'LoginForm[username]': credentials.username,
+      'LoginForm[password]': credentials.password,
       'LoginForm[rememberMe]': '0',
       'login-button': '',
     });
@@ -1311,5 +3350,5 @@ export class CongresClient {
 }
 
 export function credentialsConfigured(env: Record<string, string | undefined> = process.env): boolean {
-  return Boolean(env.USUARIO_CONGRES && env.PASSWORD_CONGRES);
+  return configuredCongresCredentials(env) !== undefined;
 }

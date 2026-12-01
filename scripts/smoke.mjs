@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 const url = process.argv[2] ?? 'http://localhost:3000/api/mcp';
 const token = process.env.MCP_ACCESS_TOKEN;
 assert(token && token.length >= 32, 'Configure MCP_ACCESS_TOKEN fora do código');
+assert(process.env.CONGRES_MCP_CRUD_TEST !== '1' || (process.env.CONGRES_MCP_LIVE === '1' && process.env.CONGRES_MCP_LIVE_WRITE_APPROVED === '1'), 'O CRUD autenticado escreve dados. Use somente após aprovação explícita atual e plano de reversão, com CONGRES_MCP_LIVE_WRITE_APPROVED=1.');
 
 const headers = {
   authorization: `Bearer ${token}`,
@@ -56,6 +57,7 @@ assert.equal(tooLarge.headers.get('cache-control'), 'no-store');
 let sequence = 0;
 async function rpc(method, params, notification = false) {
   const id = ++sequence;
+  if (process.env.CONGRES_MCP_TRACE === '1' && method === 'tools/call') console.log(`smoke tool ${params.name}: started`);
   const body = {
     jsonrpc: '2.0',
     method,
@@ -117,6 +119,7 @@ async function rpc(method, params, notification = false) {
   }
 
   assert(message && message.id === id && !message.error, `Falha RPC: ${method}`);
+  if (process.env.CONGRES_MCP_TRACE === '1' && method === 'tools/call') console.log(`smoke tool ${params.name}: passed`);
   return message.result;
 }
 
@@ -129,13 +132,57 @@ headers['mcp-protocol-version'] = initialized.protocolVersion;
 await rpc('notifications/initialized', {}, true);
 
 const listed = await rpc('tools/list', {});
-assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), ['congres_accessible_capabilities', 'congres_get_project_details', 'congres_get_project_tag_fields', 'congres_search_global', 'congres_search_projects', 'congres_search_tasks', 'congres_update_project', 'congres_update_project_tags', 'integration_status']);
+assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), ['congres_accessible_capabilities', 'congres_clone_project', 'congres_create_personal_task', 'congres_create_project', 'congres_create_task', 'congres_delete_project', 'congres_get_mail_templates', 'congres_get_page_structure', 'congres_get_project_create_fields', 'congres_get_project_details', 'congres_get_project_tag_fields', 'congres_get_reference_catalog', 'congres_get_routines', 'congres_get_tag_catalog', 'congres_get_task_create_fields', 'congres_get_task_details', 'congres_get_work_view', 'congres_manage_project_tag_catalog', 'congres_manage_reference_catalog', 'congres_manage_routines', 'congres_search_global', 'congres_search_projects', 'congres_search_tasks', 'congres_set_scope_filter', 'congres_update_own_profile', 'congres_update_project', 'congres_update_project_tags', 'congres_update_task', 'integration_status']);
 const updateTool = listed.tools.find((tool) => tool.name === 'congres_update_project');
 assert(updateTool && updateTool.inputSchema.properties.projectName && updateTool.inputSchema.properties.status && updateTool.inputSchema.properties.confirm);
 const projectTagReadTool = listed.tools.find((tool) => tool.name === 'congres_get_project_tag_fields');
 assert(projectTagReadTool && projectTagReadTool.inputSchema.properties.projectName);
 const projectTagWriteTool = listed.tools.find((tool) => tool.name === 'congres_update_project_tags');
 assert(projectTagWriteTool && projectTagWriteTool.inputSchema.properties.groups && projectTagWriteTool.inputSchema.properties.confirm);
+const tagCatalogReadTool = listed.tools.find((tool) => tool.name === 'congres_get_tag_catalog');
+assert(tagCatalogReadTool && tagCatalogReadTool.inputSchema.properties.module);
+const tagCatalogWriteTool = listed.tools.find((tool) => tool.name === 'congres_manage_project_tag_catalog');
+const tagCatalogActions = tagCatalogWriteTool?.inputSchema.oneOf ?? tagCatalogWriteTool?.inputSchema.anyOf ?? [];
+assert.equal(tagCatalogActions.length, 7, 'The project tag management Tool must expose seven typed actions');
+assert(tagCatalogActions.every((action) => action.properties?.confirm));
+const referenceCatalogReadTool = listed.tools.find((tool) => tool.name === 'congres_get_reference_catalog');
+assert(referenceCatalogReadTool && referenceCatalogReadTool.inputSchema.properties.catalog);
+const referenceCatalogWriteTool = listed.tools.find((tool) => tool.name === 'congres_manage_reference_catalog');
+const referenceCatalogActions = referenceCatalogWriteTool?.inputSchema.oneOf ?? referenceCatalogWriteTool?.inputSchema.anyOf ?? [];
+assert.equal(referenceCatalogActions.length, 3, 'The reference catalog Tool must expose create, rename and delete');
+assert(referenceCatalogActions.every((action) => action.properties?.confirm));
+const routineReadTool = listed.tools.find((tool) => tool.name === 'congres_get_routines');
+assert(routineReadTool && routineReadTool.outputSchema.properties.routines);
+const routineWriteTool = listed.tools.find((tool) => tool.name === 'congres_manage_routines');
+const routineActions = routineWriteTool?.inputSchema.oneOf ?? routineWriteTool?.inputSchema.anyOf ?? [];
+assert.equal(routineActions.length, 3, 'Routine management must expose create, update and delete');
+assert(routineActions.every((action) => action.properties?.confirm));
+const workViewTool = listed.tools.find((tool) => tool.name === 'congres_get_work_view');
+assert(workViewTool && workViewTool.inputSchema.properties.view && workViewTool.inputSchema.properties.limit);
+const pageStructureTool = listed.tools.find((tool) => tool.name === 'congres_get_page_structure');
+assert(pageStructureTool && pageStructureTool.inputSchema.properties.kind);
+const mailTemplatesTool = listed.tools.find((tool) => tool.name === 'congres_get_mail_templates');
+assert(mailTemplatesTool && mailTemplatesTool.outputSchema.properties.templates);
+const projectCreateTool = listed.tools.find((tool) => tool.name === 'congres_create_project');
+assert(projectCreateTool && projectCreateTool.inputSchema.properties.projectName && projectCreateTool.inputSchema.properties.confirm);
+const projectCloneTool = listed.tools.find((tool) => tool.name === 'congres_clone_project');
+assert(projectCloneTool && projectCloneTool.inputSchema.properties.copyName && projectCloneTool.inputSchema.properties.confirm);
+const projectDeleteTool = listed.tools.find((tool) => tool.name === 'congres_delete_project');
+assert(projectDeleteTool && projectDeleteTool.inputSchema.properties.projectName && projectDeleteTool.inputSchema.properties.confirm);
+const taskDetailsTool = listed.tools.find((tool) => tool.name === 'congres_get_task_details');
+assert(taskDetailsTool && taskDetailsTool.inputSchema.properties.taskName && taskDetailsTool.outputSchema.properties.description);
+const taskCreateFieldsTool = listed.tools.find((tool) => tool.name === 'congres_get_task_create_fields');
+assert(taskCreateFieldsTool && taskCreateFieldsTool.outputSchema.properties.panels && taskCreateFieldsTool.outputSchema.properties.recurrenceOptions);
+const taskCreateTool = listed.tools.find((tool) => tool.name === 'congres_create_task');
+assert(taskCreateTool && taskCreateTool.inputSchema.properties.taskName && taskCreateTool.inputSchema.properties.confirm && taskCreateTool.outputSchema.properties.unverifiedFields);
+const taskUpdateTool = listed.tools.find((tool) => tool.name === 'congres_update_task');
+assert(taskUpdateTool && taskUpdateTool.inputSchema.properties.taskName && taskUpdateTool.inputSchema.properties.confirm && taskUpdateTool.outputSchema.properties.updatedFields);
+const personalTaskTool = listed.tools.find((tool) => tool.name === 'congres_create_personal_task');
+assert(personalTaskTool && personalTaskTool.inputSchema.properties.taskName && personalTaskTool.inputSchema.properties.confirm);
+const profileUpdateTool = listed.tools.find((tool) => tool.name === 'congres_update_own_profile');
+assert(profileUpdateTool && profileUpdateTool.inputSchema.properties.confirm && profileUpdateTool.outputSchema.properties.updatedFields);
+const scopeFilterTool = listed.tools.find((tool) => tool.name === 'congres_set_scope_filter');
+assert(scopeFilterTool && scopeFilterTool.inputSchema.properties.page && scopeFilterTool.inputSchema.properties.scope && scopeFilterTool.inputSchema.properties.confirm);
 
 const called = await rpc('tools/call', {
   name: 'integration_status',
@@ -144,8 +191,8 @@ const called = await rpc('tools/call', {
 assert(!called.isError && called.content.length > 0);
 assert.deepEqual(called.structuredContent, {
   server: 'ready',
-  upstreamCredentialsConfigured: Boolean(process.env.USUARIO_CONGRES && process.env.PASSWORD_CONGRES),
-  businessTools: 7,
+  upstreamCredentialsConfigured: Boolean((process.env.USUARIO_CONGRES || process.env.CONGRES_USERNAME) && (process.env.PASSWORD_CONGRES || process.env.CONGRES_PASSWORD)),
+  businessTools: 27,
   writesEnabled: true,
 });
 
@@ -154,6 +201,26 @@ const invalidArguments = await rpc('tools/call', {
   arguments: { unexpected: true },
 });
 assert.equal(invalidArguments.isError, true);
+
+const unconfirmedWrites = [
+  ['congres_create_project', { projectName: 'Unauthorized write check', description: 'Safe synthetic description', startDate: '2026-11-27', manager: 'manager', scope: 'scope', status: 'draft', priority: 'normal' }],
+  ['congres_clone_project', { projectName: 'Source project', copyName: 'Copy project' }],
+  ['congres_delete_project', { projectName: 'Project to delete' }],
+  ['congres_update_project', { projectName: 'Project to update', status: 'not_started' }],
+  ['congres_update_project_tags', { projectName: 'Project to update', groups: [{ group: 'Tipo', tags: ['Edificação'] }] }],
+  ['congres_manage_project_tag_catalog', { action: 'delete_tag', groupName: 'Área', tagName: 'Infraestrutura' }],
+  ['congres_manage_reference_catalog', { action: 'delete', catalog: 'event_types', name: 'Synthetic reference' }],
+  ['congres_manage_routines', { action: 'delete', routineName: 'Synthetic routine' }],
+  ['congres_create_task', { taskName: 'Unauthorized task check', panel: 'panel', status: 'not_started', priority: 'normal' }],
+  ['congres_create_personal_task', { taskName: 'Unauthorized personal task check' }],
+  ['congres_update_task', { taskName: 'Unauthorized task check', status: 'pending' }],
+  ['congres_update_own_profile', { phone: '999-999' }],
+  ['congres_set_scope_filter', { page: 'project_dashboard', scope: 'Synthetic scope' }],
+];
+for (const [name, args] of unconfirmedWrites) {
+  const rejected = await rpc('tools/call', { name, arguments: args });
+  assert.equal(rejected.isError, true, `${name} accepted a write without confirm=true`);
+}
 
 const invalidCapabilityGroup = await rpc('tools/call', {
   name: 'congres_accessible_capabilities',
@@ -174,7 +241,8 @@ const invalidSearch = await rpc('tools/call', {
 assert.equal(invalidSearch.isError, true);
 
 if (process.env.CONGRES_MCP_LIVE === '1') {
-  assert(process.env.USUARIO_CONGRES && process.env.PASSWORD_CONGRES, 'Credenciais Congres não configuradas no ambiente seguro');
+  assert((process.env.USUARIO_CONGRES || process.env.CONGRES_USERNAME) && (process.env.PASSWORD_CONGRES || process.env.CONGRES_PASSWORD), 'Credenciais Congres não configuradas no ambiente seguro');
+  if (process.env.CONGRES_MCP_CRUD_TEST !== '1') {
   const taskSearch = await rpc('tools/call', {
     name: 'congres_search_tasks',
     arguments: { status: 'pending', page: 1, limit: 1 },
@@ -183,6 +251,59 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.equal(taskSearch.structuredContent.count, 1);
   assert.equal(taskSearch.structuredContent.items.length, 1);
   assert.equal(taskSearch.structuredContent.items[0].status, 'pending');
+
+  const taskCreateFields = await rpc('tools/call', { name: 'congres_get_task_create_fields', arguments: {} });
+  assert.equal(taskCreateFields.isError, undefined, taskCreateFields.content?.map((item) => item.text).join(' ') ?? 'Task create fields read failed');
+  assert(taskCreateFields.structuredContent.statuses.length > 0);
+  assert(taskCreateFields.structuredContent.priorities.length > 0);
+  assert(taskCreateFields.structuredContent.panels.length > 0);
+
+  for (const catalog of ['event_types', 'person_roles']) {
+    const references = await rpc('tools/call', { name: 'congres_get_reference_catalog', arguments: { catalog } });
+    assert.equal(references.isError, undefined, references.content?.map((item) => item.text).join(' ') ?? 'Reference catalog GET failed');
+    assert.equal(references.structuredContent.catalog, catalog);
+    assert(references.structuredContent.items.length > 0);
+    assert(references.structuredContent.items.every((item) => typeof item === 'string' && item.length > 0));
+  }
+
+  for (const kind of ['calendars', 'panels', 'user_calendar', 'user_directory', 'user_performance', 'routine_view']) {
+    const structure = await rpc('tools/call', { name: 'congres_get_page_structure', arguments: { kind } });
+    assert.equal(structure.isError, undefined, structure.content?.map((item) => item.text).join(' ') ?? `Page structure GET failed: ${kind}`);
+    assert.equal(structure.structuredContent.kind, kind);
+    assert(structure.structuredContent.title === null || typeof structure.structuredContent.title === 'string');
+    assert(Array.isArray(structure.structuredContent.headings) && Array.isArray(structure.structuredContent.tables));
+    assert(Array.isArray(structure.structuredContent.formFields));
+    assert(structure.structuredContent.tables.every((table) => Number.isInteger(table.rowCount) && table.rowCount >= 0));
+  }
+
+  const mailTemplates = await rpc('tools/call', { name: 'congres_get_mail_templates', arguments: {} });
+  assert.equal(mailTemplates.isError, undefined, mailTemplates.content?.map((item) => item.text).join(' ') ?? 'Email template list GET failed');
+  assert(Array.isArray(mailTemplates.structuredContent.templates));
+  assert(mailTemplates.structuredContent.templates.length <= 50);
+  assert(mailTemplates.structuredContent.templates.every((name) => typeof name === 'string' && name.length > 0));
+
+  const routines = await rpc('tools/call', { name: 'congres_get_routines', arguments: {} });
+  assert.equal(routines.isError, undefined, routines.content?.map((item) => item.text).join(' ') ?? 'Routine list GET failed');
+  assert(Array.isArray(routines.structuredContent.routines));
+  assert(routines.structuredContent.routines.every((routine) => typeof routine.name === 'string'
+    && typeof routine.active === 'boolean' && typeof routine.shared === 'boolean'
+    && Number.isInteger(routine.itemCount) && Number.isInteger(routine.assigneeCount)));
+
+  for (const [view, kind] of [
+    ['my_tasks', 'tasks'], ['user_tasks', 'tasks'], ['user_projects', 'projects'],
+    ['project_boards', 'projects'], ['project_dashboard', 'projects'], ['task_boards', 'tasks'],
+    ['task_calendar', 'tasks'], ['task_dashboard', 'tasks'],
+  ]) {
+    const workView = await rpc('tools/call', { name: 'congres_get_work_view', arguments: { view, limit: 3 } });
+    assert.equal(workView.isError, undefined, workView.content?.map((item) => item.text).join(' ') ?? `Work view GET failed: ${view}`);
+    assert.equal(workView.structuredContent.view, view);
+    assert.equal(workView.structuredContent.kind, kind);
+    assert(workView.structuredContent.items.length <= 3);
+    assert(workView.structuredContent.items.every((item) => typeof item.title === 'string'
+      && (item.status === null || typeof item.status === 'string')
+      && (item.priority === null || typeof item.priority === 'string')
+      && !('id' in item)));
+  }
 
   const projectSearch = await rpc('tools/call', {
     name: 'congres_search_projects',
@@ -229,11 +350,11 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.equal(capabilities.structuredContent.writesEnabled, true);
   assert(capabilities.structuredContent.visibleRoutes.includes('/task/task/index'));
   const operations = capabilities.structuredContent.observedOperations;
-  assert.equal(operations.length, 98);
+  assert.equal(operations.length, 100);
   assert.equal(new Set(operations.map((operation) => operation.path)).size, 87);
   assert.equal(capabilities.structuredContent.capabilityGroups.length, 6);
-  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.operationCount, 0), 98);
-  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.executableOperations, 0), 6);
+  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.operationCount, 0), 100);
+  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.executableOperations, 0), 61);
   const groupCounts = operations.reduce((counts, operation) => {
     counts[operation.capabilityGroup] = (counts[operation.capabilityGroup] ?? 0) + 1;
     return counts;
@@ -244,7 +365,7 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
     identity_access: 22,
     planning_reference: 30,
     search: 1,
-    work_management: 36,
+    work_management: 38,
   });
   const planningCatalog = await rpc('tools/call', {
     name: 'congres_accessible_capabilities',
@@ -253,25 +374,113 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.equal(planningCatalog.isError, undefined, planningCatalog.content?.map((item) => item.text).join(' ') ?? 'Filtered capability lookup failed without a sanitized message');
   assert.equal(planningCatalog.structuredContent.observedOperations.length, 30);
   assert(planningCatalog.structuredContent.observedOperations.every((operation) => operation.capabilityGroup === 'planning_reference'));
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 6);
-  assert.equal(operations.filter((operation) => operation.mcpEnabled && operation.method === 'POST').length, 1);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 61);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled && operation.method === 'POST').length, 31);
   assert(operations.filter((operation) => operation.mcpEnabled && operation.method !== 'POST').every((operation) => operation.method === 'GET'));
   const projectUpdate = operations.find((operation) => operation.module === 'projects' && operation.operation === 'update');
   assert(projectUpdate && projectUpdate.mcpEnabled && projectUpdate.accessEvidence === 'write_readback_verified');
   const detailReads = operations.filter((operation) => operation.accessEvidence === 'read_http_200' && !operation.mcpEnabled);
-  assert.deepEqual(detailReads.map((operation) => operation.path).sort(), ['/task/task/view']);
+  assert.deepEqual(detailReads.map((operation) => operation.path).sort(), ['/user/list-permission']);
   const globalSearch = operations.find((operation) => operation.path === '/site/search');
   assert.deepEqual(globalSearch?.queryParameters, ['search']);
   const performance = operations.find((operation) => operation.path === '/performance/model/dashboard');
   assert.equal(performance?.accessEvidence, 'route_visible_uninspected');
   const deleteAction = capabilities.structuredContent.observedOperations.find((operation) => operation.operation === 'delete' && operation.module === 'projects');
-  assert(deleteAction && deleteAction.mcpEnabled === false && deleteAction.method === 'unknown');
+  assert(deleteAction && deleteAction.mcpEnabled === true && deleteAction.method === 'POST');
   const tagDelete = capabilities.structuredContent.observedOperations.find((operation) => operation.path === '/tag/delete');
-  assert(tagDelete && tagDelete.evidence === 'script' && tagDelete.method === 'POST' && tagDelete.mcpEnabled === false);
+  assert(tagDelete && tagDelete.evidence === 'script' && tagDelete.method === 'POST' && tagDelete.mcpEnabled === true && tagDelete.responseEvidence === 'not_observed');
   const routineClone = capabilities.structuredContent.observedOperations.find((operation) => operation.path === '/task/routine/clone');
   assert(routineClone && routineClone.method === 'GET' && routineClone.mcpEnabled === false);
+  }
+
+  if (process.env.CONGRES_MCP_CRUD_TEST === '1') {
+    const callTool = async (name, args) => {
+      const result = await rpc('tools/call', { name, arguments: args });
+      assert.equal(result.isError, undefined, result.content?.map((item) => item.text).join(' ') ?? `${name} failed`);
+      assert(result.structuredContent, `${name} did not return structuredContent`);
+      return result.structuredContent;
+    };
+    const exactProjects = async (name) => {
+      const result = await callTool('congres_search_projects', { query: name, page: 1 });
+      return result.items.filter((item) => item.name === name);
+    };
+    const cleanup = async (name) => {
+      if (!name) return;
+      const matches = await exactProjects(name);
+      if (matches.length === 1) await callTool('congres_delete_project', { projectName: name, confirm: true });
+      assert.equal((await exactProjects(name)).length, 0, 'Temporary project cleanup did not complete');
+    };
+    const originalName = 'Rua João da Matta Souza - TESTE';
+    const originalMatches = await exactProjects(originalName);
+    assert.equal(originalMatches.length, 1, 'The authorized original TESTE project is not unique; no CRUD test was started');
+    const originalBefore = await callTool('congres_get_project_details', { id: originalMatches[0].id });
+    const runId = globalThis.crypto.randomUUID().slice(0, 8);
+    const projectName = `MCP CRUD validation ${Date.now()} ${runId}`;
+    const copyName = `${projectName} copy`;
+    let createdName = projectName;
+    let copiedName = copyName;
+    try {
+      assert.equal((await exactProjects(projectName)).length, 0, 'Generated project title already exists; no creation was attempted');
+      const baseOptions = await callTool('congres_get_project_create_fields', {});
+      let manager;
+      let scope;
+      for (const candidate of baseOptions.managers.slice(0, 20)) {
+        const options = await callTool('congres_get_project_create_fields', { manager: candidate });
+        if (options.scopes?.length) {
+          manager = candidate;
+          scope = options.scopes[0];
+          break;
+        }
+      }
+      assert(manager && scope, 'No visible manager has a visible project scope; no project was created');
+      const groups = [];
+      for (const [groupName, tagName] of [['Tipo', 'Edificação'], ['Bairro', 'Village'], ['Projetista', 'Amurel']]) {
+        const group = baseOptions.groups.find((candidate) => candidate.name === groupName);
+        if (group?.options.includes(tagName)) groups.push({ group: groupName, tags: [tagName] });
+      }
+      const status = baseOptions.statuses.includes('draft') ? 'draft' : baseOptions.statuses[0];
+      const priority = baseOptions.priorities.includes('normal') ? 'normal' : baseOptions.priorities[0];
+      const created = await callTool('congres_create_project', {
+        projectName,
+        description: 'Projeto temporário criado para validar as operações CRUD do MCP.',
+        startDate: new Date().toISOString().slice(0, 10),
+        manager,
+        scope,
+        status,
+        priority,
+        groups,
+        confirm: true,
+      });
+      assert.equal(created.projectName, projectName);
+      assert.equal(created.verified, true);
+
+      const updated = await callTool('congres_update_project', { projectName, status: 'not_started', confirm: true });
+      assert.equal(updated.verified, true);
+      assert.equal(updated.status, 'not_started');
+
+      const cloned = await callTool('congres_clone_project', { projectName, copyName, confirm: true });
+      assert.equal(cloned.projectName, copyName);
+      assert(['draft', 'not_started', 'in_progress', 'interrupted', 'finished', 'archived'].includes(cloned.status));
+      assert.equal(cloned.verified, true);
+
+      const deletedCopy = await callTool('congres_delete_project', { projectName: copyName, confirm: true });
+      assert.equal(deletedCopy.deleted, true);
+      copiedName = undefined;
+      const deletedOriginal = await callTool('congres_delete_project', { projectName, confirm: true });
+      assert.equal(deletedOriginal.deleted, true);
+      createdName = undefined;
+    } finally {
+      await cleanup(copiedName);
+      await cleanup(createdName);
+    }
+    const originalAfterMatches = await exactProjects(originalName);
+    assert.equal(originalAfterMatches.length, 1, 'The original TESTE project changed or disappeared during CRUD validation');
+    const originalAfter = await callTool('congres_get_project_details', { id: originalAfterMatches[0].id });
+    assert.deepEqual(originalAfter, originalBefore, 'The original TESTE project details changed during CRUD validation');
+    console.log('MCP CRUD validation: temporary project created, edited, copied, and both temporary records deleted; original TESTE detail unchanged.');
+  }
 }
 
 console.log(process.env.CONGRES_MCP_LIVE === '1'
-  ? 'MCP smoke: endpoint privado, handshake, sete Tools de negócio, buscas autenticadas, detalhe/campos dinâmicos do projeto e busca global passaram; Tools de escrita não foram executadas neste smoke.'
+  ? 'MCP smoke: endpoint privado, handshake, 27 Tools de negócio, buscas autenticadas, tarefas, rotinas, quadros/dashboards minimizados, estruturas de seis páginas e catálogo de modelos passaram; nenhuma escrita de negócio foi executada.'
   : 'MCP smoke: auth negativa/positiva, Origin, limite de corpo, handshake, tools/list, chamada estruturada e validação de argumentos passaram. Use CONGRES_MCP_LIVE=1 para leitura autenticada limitada.');

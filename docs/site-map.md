@@ -20,48 +20,48 @@ Também foram catalogados 46 arquivos JavaScript e 15 CSS. Os scripts JavaScript
 
 ## Leitura de detalhe e APIs adicionais
 
-- Um link de tarefa visível abriu `/task/task/view?id=…` com HTTP 200. A página mostrou formulário POST para anexos (`_csrf`, `Attachment[files][]`) e ações de atualização/seleção. Não foi enviado formulário nem salvo conteúdo da tarefa. A rota consta no inventário, mas não como Tool: o schema de resposta não foi validado nem minimizado.
-- Um link de projeto visível abriu `/project/project/view?id=…` com HTTP 200. O detalhe contém nome e texto da descrição; `congres_get_project_details` retorna somente ID, nome e descrição sanitizada como texto. O formulário GET de edição em `/project/project/update?id=…` mostrou os campos do projeto, anexos e grupos dinâmicos de tags. `congres_get_project_tag_fields` lê os grupos e opções; `congres_update_project_tags` envia as atribuições selecionadas por POST no formulário, preserva os grupos omitidos e valida o resultado com GET do formulário e da lista. Uma chamada autorizada atualizou Tipo, Bairro e Projetista no projeto de teste; grupos não solicitados permaneceram iguais. O outro escritor, `congres_update_project`, atualiza somente situação e linhas textuais documentadas da descrição.
-- A página GET `/tag/project-index` exibe os grupos e opções para administração da taxonomia global. Atribuições em um projeto específico são enviadas no formulário de edição de projeto (`TagGroup[<groupId>][inputTags]`), não por uma escrita de catálogo. O MCP lê as opções atuais desse formulário e não cria, renomeia ou exclui opções globais.
+- Um link de tarefa visível abriu `/task/task/view?id=…` com HTTP 200. A página mostrou formulário POST para anexos (`_csrf`, `Attachment[files][]`) e ações de atualização/seleção. `congres_get_task_details` lê o detalhe e formulário, mas retorna somente descrição, prazo, prioridade, situação e ID do projeto; não envia formulário nem retorna comentário, anexo ou atribuição pessoal.
+- Um link de projeto visível abriu `/project/project/view?id=…` com HTTP 200. O detalhe contém nome e texto da descrição; `congres_get_project_details` retorna somente ID, nome e descrição sanitizada como texto. O formulário GET de edição em `/project/project/update?id=…` mostrou os campos do projeto, anexos e grupos dinâmicos de tags. `congres_get_project_tag_fields` lê os grupos e opções; `congres_update_project_tags` envia as atribuições selecionadas por POST no formulário, preserva os grupos omitidos e valida o resultado com GET do formulário e da lista. Uma chamada autorizada atualizou Tipo, Bairro e Projetista no projeto de teste; grupos não solicitados permaneceram iguais. `congres_update_project` altera situação e linhas textuais documentadas da descrição. As Tools de criação, cópia e exclusão usam os formulários/ações observados com confirmação explícita.
+- A página GET `/tag/project-index` incorpora um catálogo Alpine com seis grupos e 52 opções. `/tag/project-task-index` carregou sem grupos na leitura observada. `congres_get_tag_catalog` retorna os rótulos, regras, níveis de permissão e ordem; IDs internos ficam no servidor. O JavaScript usa sete POSTs JSON com CSRF para criar, atualizar, excluir e reordenar grupos/opções. `congres_manage_project_tag_catalog` implementa essas ações com nomes únicos, confirmação e leitura de retorno. Nenhum POST nem permissão efetiva foi testado ao vivo.
 - O formulário GET de edição em `/task/task/update?id=…` retornou HTTP 200 e mostrou os campos da tarefa. O POST não foi enviado.
 - Uma tentativa sem o `id` exigido para `/task/task/view` retornou HTTP 403. Não houve tentativa de descobrir um ID ou contornar o controle.
 - O frontend usa `GET /site/search?search=…`. A resposta contém `events`, `projects`, `tasks` e `minutes`. Consultas com resultados confirmaram itens de projeto e tarefa com um único campo `label` HTML e link interno de detalhe; `congres_search_global` retorna apenas ID/título dessas duas categorias. Eventos e atas permaneceram vazios nas consultas, então a Tool mostra somente suas contagens.
-- Quatorze rotas autenticadas de referência, quadros, dashboards, tags, rotinas, calendário, tarefas e modelos retornaram HTTP 200 neste ciclo. O HTML recebido não forneceu um contrato de lista estável para novas Tools. `/user/list-permission` não confirmou HTTP 200 e não foi repetida. Outras rotas de usuários/permissões, calendários pessoais e desempenho não foram sondadas novamente devido a dados pessoais ou tamanho; a rota de desempenho já havia excedido o limite de 1,5 MB.
+- Na inspeção inicial, quatorze rotas autenticadas de referência, quadros, dashboards, tags, rotinas, calendário, tarefas e modelos retornaram HTTP 200. Uma releitura em 2026-11-30 consultou 19 rotas GET numa sessão; 18 retornaram HTTP 200 e `/performance/model/dashboard` excedeu o limite de resposta. Os arrays embutidos de tipos de evento/cargos agora têm contratos MCP minimizados; `congres_get_page_structure` resume seis páginas fixas sem valores de linha, e quadros/dashboards de trabalho e a lista de modelos têm Tools limitadas. A lista de rotinas estava vazia; o MCP expõe somente nome, ativo/compartilhado e contagens, e suas três ações de mutação usam contratos observados no JavaScript e GET de retorno, sem POST ou permissão validada ao vivo. Clone GET, itens e atribuições seguem desabilitados. `/user/list-permission` respondeu HTTP 200 quando aberto pelo link do usuário autenticado encontrado por busca exata da própria conta, mas a resposta só confirmou o shell da página e não expôs um schema de permissões; segue sem Tool. Nenhuma outra conta foi sondada.
 - `/mail-template/create`, `/mail-template/update`, `/mail-template/view`, `/user/managers`, `/task/task/pick` e uma ação `/task/task/email` apareceram como controles ou destinos. Quando o método ou os parâmetros não estavam declarados, permaneceram `unknown` e não foram acionados.
 
-`docs/api-inventory.md` e `getObservedOperations()` mantêm o catálogo com 98 entradas em 87 caminhos distintos. A tabela registra `capabilityGroup`, módulo, operação, método, evidências, parâmetros de query, nomes de campos do body e se há Tool MCP correspondente. O marcador `<groupId>` representa os IDs numéricos dinâmicos dos grupos; nenhum ID real de grupo ou registro é incluído.
+`docs/api-inventory.md` e `getObservedOperations()` mantêm o catálogo com 100 entradas em 87 caminhos distintos. A tabela registra `capabilityGroup`, módulo, operação, método, evidências, parâmetros de query, nomes de campos do body e se há Tool MCP correspondente. O marcador `<groupId>` representa os IDs numéricos dinâmicos dos grupos; nenhum ID real de grupo ou registro é incluído.
 
 | Módulo | Entradas | Tools de negócio habilitadas |
 |---|---:|---:|
-| Calendário | 3 | 0 |
-| Modelos de email | 6 | 0 |
+| Calendário | 3 | 1 |
+| Modelos de email | 6 | 1 |
 | Notificações | 1 | 0 |
-| Desempenho | 2 | 0 |
-| Perfil | 1 | 0 |
-| Projetos | 21 | 5 |
-| Referências | 10 | 0 |
-| Rotinas | 8 | 0 |
+| Desempenho | 2 | 1 |
+| Perfil | 1 | 1 |
+| Projetos | 23 | 13 |
+| Referências | 10 | 10 |
+| Rotinas | 8 | 5 |
 | Escopos | 3 | 0 |
 | Busca | 1 | 1 |
-| Sessão/escopo | 9 | 0 |
-| Tags | 9 | 0 |
-| Tarefas | 15 | 1 |
-| Usuários e permissões | 9 | 0 |
-| **Total** | **98** | **7** |
+| Sessão/escopo | 9 | 8 |
+| Tags | 9 | 9 |
+| Tarefas | 15 | 10 |
+| Usuários e permissões | 9 | 1 |
+| **Total** | **100** | **61** |
 
 ## Evidência e permissões
 
-O catálogo distingue `read_http_200`, `route_http_200`, `route_visible_uninspected`, `form_visible`, `control_visible` e `script_reference`. Foram validados os contratos de busca de tarefas/projetos, detalhe de projeto, busca global minimizada e campos dinâmicos no formulário do projeto. Detalhe de tarefa continua sem schema de saída aprovado.
+O catálogo distingue `read_http_200`, `route_http_200`, `route_visible_uninspected`, `form_visible`, `control_visible` e `script_reference`. Foram validados os contratos de busca e detalhe de tarefas/projetos, formulário de criação, cópia, exclusão, busca global minimizada, campos dinâmicos, catálogos de tags/referências, oito visões de trabalho e seis páginas resumidas por estrutura. As sete ações POST na taxonomia de tags e as seis ações POST dos catálogos de referência foram mapeadas do JavaScript do frontend e testadas somente com transporte sintético; respostas e permissões ainda não foram validadas ao vivo. Nenhum POST foi executado nesta expansão.
 
-Esses sinais não constituem uma matriz de permissões do Congres. As atualizações autorizadas confirmam somente os campos suportados naquele projeto de teste; não comprovam autorização para outros registros, papéis ou operações. A página HTTP 200, link ou formulário visível isoladamente não demonstra autorização do backend. O endpoint `/task/routine/clone` usa GET no frontend e foi mantido desabilitado por poder ter efeito colateral.
+Esses sinais não constituem uma matriz de permissões do Congres. As operações de criação, edição, cópia e exclusão foram validadas em registros sintéticos autorizados; não comprovam autorização para outros registros, papéis ou operações. A página HTTP 200, link ou formulário visível isoladamente não demonstra autorização do backend. O endpoint `/task/routine/clone` usa GET no frontend e foi mantido desabilitado por poder ter efeito colateral.
 
 ## Comparação com o MCP
 
-As nove Tools MCP incluem sete Tools de negócio: cinco leituras autenticadas minimizadas e duas escritas limitadas que exigem autorização explícita e título exato. São `integration_status`, `congres_accessible_capabilities`, `congres_search_tasks`, `congres_search_projects`, `congres_get_project_details`, `congres_search_global`, `congres_get_project_tag_fields`, `congres_update_project` e `congres_update_project_tags`. As 98 operações estão agrupadas em seis capability groups; essa classificação não habilita outras operações. O catálogo dinâmico lista os caminhos de menu visíveis na sessão atual. Não há proxy HTTP genérico.
+O MCP tem 29 Tools: 27 de negócio (catorze de leitura e treze de escrita), status local e catálogo informativo. `congres_get_work_view` atende oito páginas fixas de tarefas/projetos, retornando até dez títulos com situação/prioridade e sem IDs. `congres_get_page_structure` lê seis páginas fixas e expõe somente metadados estruturais, sem valores de calendário, usuários, desempenho ou rotinas. `congres_update_own_profile` é limitada aos campos descritivos do próprio perfil; não altera credenciais, função, escopo ou avatar, e seu POST não foi testado ao vivo. `congres_set_scope_filter` cobre sete formulários e altera somente o filtro da página na sessão; não edita registros, e seus POSTs não foram testados ao vivo. As Tools de negócio incluem cinco escritas de projeto, três de tarefa, uma atualização de perfil, uma de filtro de escopo e uma para cada taxonomia global de tags/referências e rotinas. Os POSTs de tarefa, perfil, filtro de escopo, rotina e taxonomias não foram testados ao vivo; não há exclusão de tarefa mapeada, portanto não existe reversão para testar criação de tarefa. Sessenta e uma entradas estão habilitadas e 39 seguem sem execução MCP. As 100 operações estão agrupadas em seis capability groups; essa classificação não habilita outras operações. O catálogo dinâmico lista os caminhos de menu visíveis na sessão atual. Não há proxy HTTP genérico.
 
 ## Limites
 
 - O mapa cobre o menu, formulários, links e scripts encontrados nessa conta e nessa sessão; não enumera rotas ocultas, permissões por registro nem todos os endpoints internos do servidor.
 - A página de desempenho excedeu o teto de 1,5 MB. Detalhes de outros usuários não foram abertos; links de permissões não foram usados para testar outros IDs.
-- O schema de busca global para eventos/atas e o schema de detalhe de tarefa não foram validados. Esses dados não são retornados como resultados de negócio.
-- A escrita validada permanece limitada às Tools de atualização de projeto e de atribuições dinâmicas, na autorização específica deste projeto de teste. A gestão da taxonomia em `/tag/project-index` continua desabilitada; qualquer outra escrita requer contrato, autorização e validação próprios.
+- Os schemas dos itens da busca global para eventos/atas não foram validados; a Tool retorna apenas suas contagens.
+- As escritas de projetos limitam-se à criação, atualização, cópia, exclusão e atribuições dinâmicas. Taxonomias globais de tags e referências têm Tools tipadas com ações mapeadas do frontend; seus POSTs e a permissão efetiva não foram testados ao vivo. Toda alteração de teste exige aprovação prévia, reversão definida e leitura independente que confirme a restauração.

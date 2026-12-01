@@ -138,3 +138,10 @@ Data: 2026-11-30. Mantida a regra do usuário: antes de qualquer teste que alter
 - `/mail-template/create` havia retornado HTTP 403 e sem formulário. A área permanece bloqueada pelo acesso observado.
 - Inventário atualizado com os parâmetros `id` de permissões e o método GET do seletor de gerentes. A cobertura não mudou: 62/100 operações, 27 Tools de negócio e 38 operações sem Tool.
 - Nenhum POST de negócio, alteração real, push GitHub ou deployment Vercel foi executado. Validações anteriores de typecheck, 66 testes, build e smoke permanecem válidas para o checkpoint funcional; a geração do inventário foi repetida após a correção de metadados.
+
+## Preparação do deploy Vercel — 2026-12-01
+
+- Após autorização do usuário para subir na Vercel, a CLI foi autenticada por fluxo OAuth. A conta só encontrou um escopo Hobby; não havia projeto correspondente. Foi criado `congres-mcp`, configurado como Next.js, sem domínio ou integração Git associados.
+- As variáveis `USUARIO_CONGRES`, `PASSWORD_CONGRES` e `MCP_ACCESS_TOKEN` foram armazenadas como secrets somente no ambiente Preview. Nenhum valor foi registrado aqui. `.vercelignore` passou a excluir arquivos `.env*`, harness, documentação e testes. `vercel deploy --dry` detectou Next.js, listou 17 arquivos e confirmou a exclusão do `.env.vercel` e Skills.
+- A CLI recusou o primeiro deploy Preview e informou que o primeiro deploy deste projeto é obrigatoriamente Production. Nenhum deployment foi criado; Production ainda não tem variáveis.
+- Aguardar aprovação explícita para copiar as três variáveis para Production e publicar. Não usar `--prod` sem essa autorização. Nenhum deployment Production/Preview ou operação de negócio foi executado.

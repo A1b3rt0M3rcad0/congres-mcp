@@ -158,3 +158,14 @@ O shell atual injeta `CONGRES_USERNAME` e `CONGRES_PASSWORD`; o cliente usa os n
 | Cobertura do MCP | Continua em 62/100 operações e 27 Tools de negócio; 38 operações sem Tool |
 | Segurança e dados | Somente GETs de leitura. Nenhum POST de negócio, alteração real, push ou deployment |
 | Ambiente Vercel | `.env.vercel` contém as credenciais existentes do ambiente e uma chave MCP aleatória; está ignorado pelo Git e com modo `600`. Nenhum valor foi impresso ou commitado |
+
+## Preparação da Vercel — 2026-12-01
+
+| Verificação | Resultado |
+|---|---|
+| Build local | `npm run build` passou com Next.js 16.4.6; rotas `/api/health` e `/api/mcp` dinâmicas |
+| Escopo Vercel | Conta autenticada no plano Hobby; criado projeto `congres-mcp` como Next.js, sem domínio ou integração Git |
+| Variáveis Preview | `USUARIO_CONGRES`, `PASSWORD_CONGRES` e `MCP_ACCESS_TOKEN` estão armazenadas como secrets; valores não foram lidos de volta nem registrados |
+| Arquivos do deployment | `.vercelignore` exclui `.env*`, harness, documentação e testes. `vercel deploy --dry` detectou Next.js e 17 arquivos, sem `.env.vercel` ou Skills |
+| Tentativa Preview | A Vercel recusou porque o primeiro deployment do projeto precisa ser Production; nenhum deployment foi criado |
+| Production | Nenhuma variável Production configurada. Aguarda autorização explícita antes de copiar secrets e realizar o primeiro deploy |

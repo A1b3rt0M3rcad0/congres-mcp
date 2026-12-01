@@ -993,12 +993,13 @@ test('reads bounded work views through fixed GET routes and omits internal recor
   }
 });
 
-test('reads six fixed page structures without returning table row values or CSRF', async () => {
+test('reads seven fixed page structures without returning table row values or CSRF', async () => {
   const html = '<title>Reference Structure</title><h1>Calendar access levels</h1><form><input name="_csrf" value="secret-token"><select name="CalendarConfig[level]"><option value="42">Private</option></select></form><table><thead><tr><th>Level</th><th>Description</th></tr></thead><tbody><tr><td>Private</td><td>Private row content</td></tr></tbody></table>';
   const pages = [
     ['calendars', '/client/view-calendars-structure'], ['panels', '/client/view-panel-structure'],
     ['user_calendar', '/user/calendar'], ['user_directory', '/user/index'],
     ['user_performance', '/user/performance'], ['routine_view', '/task/routine/view'],
+    ['model_performance', '/performance/model/dashboard'],
   ] as const;
   for (const [kind, path] of pages) {
     const fixture = authenticatedFetch(html, path);
@@ -1014,6 +1015,21 @@ test('reads six fixed page structures without returning table row values or CSRF
     assert.equal(JSON.stringify(result).includes('secret-token'), false);
     assert(fixture.calls.filter((call) => call.url.pathname === path).every((call) => (call.init.method ?? 'GET') === 'GET'));
   }
+});
+
+test('allows a bounded large performance page and still returns structure only', async () => {
+  const html = `<title>Model performance</title><table><tr><th>Metric</th></tr><tr><td>Private model value</td></tr></table><script>${'x'.repeat(1_500_001)}</script>`;
+  const fixture = authenticatedFetch(html, '/performance/model/dashboard');
+  const result = await new CongresClient(fixture.fetcher, env).getPageStructure({ kind: 'model_performance' });
+  assert.deepEqual(result, {
+    kind: 'model_performance',
+    title: 'Model performance',
+    headings: [],
+    tables: [{ columns: ['Metric'], rowCount: 1 }],
+    formFields: [],
+  });
+  assert.equal(JSON.stringify(result).includes('Private model value'), false);
+  assert(fixture.calls.filter((call) => call.url.pathname === '/performance/model/dashboard').every((call) => (call.init.method ?? 'GET') === 'GET'));
 });
 
 test('reads only distinct template names from the authenticated email template list', async () => {

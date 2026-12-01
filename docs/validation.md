@@ -131,3 +131,17 @@ O shell atual injeta `CONGRES_USERNAME` e `CONGRES_PASSWORD`; o cliente usa os n
 | POST de filtro de escopo | Não enviado ao Congres; a mudança altera o filtro da página na sessão. Resposta e permissão efetiva permanecem desconhecidas |
 | Escritas sem confirmação | Recusadas pelo schema/handler MCP local; não alcançaram o Congres |
 | Dados e publicação | Nenhum dado do Congres foi alterado; sem push GitHub e sem deployment Vercel |
+
+## Painel de desempenho do modelo — 2026-12-01
+
+| Verificação | Resultado |
+|---|---|
+| `npm run typecheck` | Passou |
+| `npm run test:unit` | Passou com 66 testes; inclui fixture maior que 1,5 MB, limite de 4 MB e saída sem valores de linha |
+| `npm run build` | Passou com Next.js 16.4.6; endpoints MCP/health dinâmicos |
+| `npm run docs:inventory` | Passou; 100 operações em 87 caminhos, 62 habilitadas e 27 Tools de negócio |
+| OpenAPI YAML | PyYAML carregou OpenAPI 3.1.0 com 52 paths e `/performance/model/dashboard` mapeado para `congres_get_page_structure` |
+| MCP smoke autenticado | Passou; 27 Tools de negócio e sete páginas estruturais; executou apenas leituras GET no Congres |
+| Graphify | Atualização incremental local passou; 380 nós e 902 arestas; sem extração semântica de documentos |
+| Arquivo de ambiente | `.env.vercel` está ignorado pelo Git com permissão 600; a cópia temporária `.env.local` foi removida |
+| Escritas/publicação | Nenhum POST de negócio, alteração de dados, push GitHub ou deployment Vercel |

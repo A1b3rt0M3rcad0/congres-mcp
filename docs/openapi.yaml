@@ -1415,6 +1415,24 @@ paths:
       x-mcp-tool: congres_get_page_structure
       x-access-evidence: route_http_200
       x-mcp-kind: panels
+  /performance/model/dashboard:
+    get:
+      summary: Read model performance dashboard structure
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated HTML bounded to 4 MB and summarized to title, table column labels, row counts and field names; record values are omitted.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_page_structure
+      x-access-evidence: route_http_200
+      x-response-evidence: mcp_output_contract_validated
+      x-mcp-kind: model_performance
   /user/calendar:
     get:
       summary: Read personal calendar page structure

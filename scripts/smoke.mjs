@@ -266,7 +266,7 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
     assert(references.structuredContent.items.every((item) => typeof item === 'string' && item.length > 0));
   }
 
-  for (const kind of ['calendars', 'panels', 'user_calendar', 'user_directory', 'user_performance', 'routine_view']) {
+  for (const kind of ['calendars', 'panels', 'user_calendar', 'user_directory', 'user_performance', 'routine_view', 'model_performance']) {
     const structure = await rpc('tools/call', { name: 'congres_get_page_structure', arguments: { kind } });
     assert.equal(structure.isError, undefined, structure.content?.map((item) => item.text).join(' ') ?? `Page structure GET failed: ${kind}`);
     assert.equal(structure.structuredContent.kind, kind);
@@ -354,7 +354,7 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.equal(new Set(operations.map((operation) => operation.path)).size, 87);
   assert.equal(capabilities.structuredContent.capabilityGroups.length, 6);
   assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.operationCount, 0), 100);
-  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.executableOperations, 0), 61);
+  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.executableOperations, 0), 62);
   const groupCounts = operations.reduce((counts, operation) => {
     counts[operation.capabilityGroup] = (counts[operation.capabilityGroup] ?? 0) + 1;
     return counts;
@@ -374,7 +374,7 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.equal(planningCatalog.isError, undefined, planningCatalog.content?.map((item) => item.text).join(' ') ?? 'Filtered capability lookup failed without a sanitized message');
   assert.equal(planningCatalog.structuredContent.observedOperations.length, 30);
   assert(planningCatalog.structuredContent.observedOperations.every((operation) => operation.capabilityGroup === 'planning_reference'));
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 61);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 62);
   assert.equal(operations.filter((operation) => operation.mcpEnabled && operation.method === 'POST').length, 31);
   assert(operations.filter((operation) => operation.mcpEnabled && operation.method !== 'POST').every((operation) => operation.method === 'GET'));
   const projectUpdate = operations.find((operation) => operation.module === 'projects' && operation.operation === 'update');
@@ -384,7 +384,8 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   const globalSearch = operations.find((operation) => operation.path === '/site/search');
   assert.deepEqual(globalSearch?.queryParameters, ['search']);
   const performance = operations.find((operation) => operation.path === '/performance/model/dashboard');
-  assert.equal(performance?.accessEvidence, 'route_visible_uninspected');
+  assert(performance?.mcpEnabled);
+  assert.equal(performance?.accessEvidence, 'route_http_200');
   const deleteAction = capabilities.structuredContent.observedOperations.find((operation) => operation.operation === 'delete' && operation.module === 'projects');
   assert(deleteAction && deleteAction.mcpEnabled === true && deleteAction.method === 'POST');
   const tagDelete = capabilities.structuredContent.observedOperations.find((operation) => operation.path === '/tag/delete');
@@ -482,5 +483,5 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
 }
 
 console.log(process.env.CONGRES_MCP_LIVE === '1'
-  ? 'MCP smoke: endpoint privado, handshake, 27 Tools de negócio, buscas autenticadas, tarefas, rotinas, quadros/dashboards minimizados, estruturas de seis páginas e catálogo de modelos passaram; nenhuma escrita de negócio foi executada.'
+  ? 'MCP smoke: endpoint privado, handshake, 27 Tools de negócio, buscas autenticadas, tarefas, rotinas, quadros/dashboards minimizados, estruturas de sete páginas e catálogo de modelos passaram; nenhuma escrita de negócio foi executada.'
   : 'MCP smoke: auth negativa/positiva, Origin, limite de corpo, handshake, tools/list, chamada estruturada e validação de argumentos passaram. Use CONGRES_MCP_LIVE=1 para leitura autenticada limitada.');

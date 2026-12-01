@@ -223,7 +223,7 @@ const referenceCatalogMutationResultSchema = z.strictObject({
   verified: z.literal(true),
 }) satisfies z.ZodType<ReferenceCatalogMutationResult>;
 const pageStructureSchema = z.strictObject({
-  kind: z.enum(['calendars', 'panels', 'user_calendar', 'user_directory', 'user_performance', 'routine_view']),
+  kind: z.enum(['calendars', 'panels', 'user_calendar', 'user_directory', 'user_performance', 'routine_view', 'model_performance']),
   title: z.string().nullable(),
   headings: z.array(z.string()),
   tables: z.array(z.strictObject({ columns: z.array(z.string()), rowCount: z.number().int().nonnegative() })),
@@ -781,8 +781,8 @@ const mcp = createMcpHandler((server) => {
     'congres_get_page_structure',
     {
       title: 'Consultar estrutura de páginas autenticadas',
-      description: 'Faz GET somente em seis páginas fixas observadas: estruturas de calendários e painéis, calendário pessoal, diretório de usuários, desempenho de usuários e visão de rotinas. Retorna título, cabeçalhos, nomes de colunas/campos e contagem de linhas; nunca valores das linhas, IDs, CSRF ou HTML. Não altera registros e não demonstra permissões efetivas.',
-      inputSchema: z.strictObject({ kind: z.enum(['calendars', 'panels', 'user_calendar', 'user_directory', 'user_performance', 'routine_view']).describe('Escolha uma página fixa: calendars, panels, user_calendar, user_directory, user_performance ou routine_view.') }),
+      description: 'Faz GET somente em sete páginas fixas observadas: estruturas de calendários e painéis, calendário pessoal, diretório de usuários, desempenho de usuários, desempenho de projetos e visão de rotinas. Retorna título, cabeçalhos, nomes de colunas/campos e contagem de linhas; nunca valores das linhas, IDs, CSRF ou HTML. A página de desempenho de projetos aceita resposta limitada a 4 MB para extrair a mesma estrutura. Não altera registros e não demonstra permissões efetivas.',
+      inputSchema: z.strictObject({ kind: z.enum(['calendars', 'panels', 'user_calendar', 'user_directory', 'user_performance', 'routine_view', 'model_performance']).describe('Escolha uma página fixa: calendars, panels, user_calendar, user_directory, user_performance, routine_view ou model_performance.') }),
       outputSchema: pageStructureSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },

@@ -2,6 +2,7 @@ import { parse, parseFragment, serialize, type DefaultTreeAdapterTypes } from 'p
 
 const ORIGIN = 'https://imbituba.congres.com.br';
 const MAX_RESPONSE_BYTES = 1_500_000;
+const MAX_MODEL_DASHBOARD_RESPONSE_BYTES = 4_000_000;
 const MAX_VISIBLE_MENU_ROUTES = 200;
 const REQUEST_TIMEOUT_MS = 8_000;
 const OPERATION_TIMEOUT_MS = 24_000;
@@ -144,7 +145,7 @@ export type WorkViewResult = {
   hasMore: boolean;
   items: Array<{ title: string; status: TaskStatus | ProjectStatus | null; priority: ProjectPriority | null }>;
 };
-export type PageStructureKind = 'calendars' | 'panels' | 'user_calendar' | 'user_directory' | 'user_performance' | 'routine_view';
+export type PageStructureKind = 'calendars' | 'panels' | 'user_calendar' | 'user_directory' | 'user_performance' | 'routine_view' | 'model_performance';
 export type PageStructure = {
   kind: PageStructureKind;
   title: string | null;
@@ -173,6 +174,7 @@ const PAGE_STRUCTURE_PATHS: Record<PageStructureKind, string> = {
   user_directory: '/user/index',
   user_performance: '/user/performance',
   routine_view: '/task/routine/view',
+  model_performance: '/performance/model/dashboard',
 };
 const SCOPE_FILTER_PAGE_PATHS: Record<ScopeFilterPage, string> = {
   mail_templates: '/mail-template/task',
@@ -371,7 +373,7 @@ export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'tasks', operation: 'alternate_personal_task', method: 'POST', path: '/task/task/alternate-personal-task', evidence: 'script', mcpEnabled: false },
   { module: 'notifications', operation: 'push_subscription', method: 'unknown', path: '/push/subscribe', evidence: 'script', mcpEnabled: false },
   { module: 'mail_templates', operation: 'open_task_templates', method: 'GET', path: '/mail-template/task', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
-  { module: 'performance', operation: 'open_model_dashboard', method: 'GET', path: '/performance/model/dashboard', evidence: 'menu', mcpEnabled: false, accessEvidence: 'route_visible_uninspected' },
+  { module: 'performance', operation: 'open_model_dashboard', method: 'GET', path: '/performance/model/dashboard', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
   { module: 'projects', operation: 'open_boards', method: 'GET', path: '/project/project/boards', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
   { module: 'projects', operation: 'open_dashboard', method: 'GET', path: '/project/project/dashboard', evidence: 'menu', mcpEnabled: true, accessEvidence: 'route_http_200' },
   { module: 'tags', operation: 'open_project_tags', method: 'GET', path: '/tag/project-index', evidence: 'menu', mcpEnabled: true, accessEvidence: 'read_http_200' },
@@ -715,7 +717,7 @@ function parsePageStructure(html: string, kind: PageStructureKind): PageStructur
     .filter((node) => ['h1', 'h2', 'h3'].includes(node.tagName ?? ''))
     .map((node) => bounded(text(node), 160))
     .filter(Boolean))].slice(0, 12);
-  const headings = ['user_calendar', 'user_directory', 'user_performance', 'routine_view'].includes(kind)
+  const headings = ['user_calendar', 'user_directory', 'user_performance', 'routine_view', 'model_performance'].includes(kind)
     ? headingCandidates.filter((heading) => heading === title)
     : headingCandidates;
   const tables = walk(root).filter((node) => node.tagName === 'table').slice(0, 20).map((table) => {
@@ -1843,7 +1845,7 @@ function assertAuthenticatedPage(result: { response: Response; url: URL; html: s
   }
 }
 
-type UpstreamRequest = (url: URL, init?: RequestInit, expectedType?: 'html' | 'json') => Promise<{ response: Response; url: URL; html: string }>;
+type UpstreamRequest = (url: URL, init?: RequestInit, expectedType?: 'html' | 'json', maxResponseBytes?: number) => Promise<{ response: Response; url: URL; html: string }>;
 
 function projectIndexPath(projectName: string, page: number, status?: ProjectStatus): string {
   const params = new URLSearchParams({ page: String(page), 'per-page': '10', 'ProjectSearch[search]': projectName });
@@ -2500,8 +2502,12 @@ export class CongresClient {
   async getPageStructure(input: { kind: PageStructureKind }, signal?: AbortSignal): Promise<PageStructure> {
     const path = PAGE_STRUCTURE_PATHS[input.kind];
     if (!path) throw new CongresError('Choose one observed page structure.', 'contract');
-    const html = await this.getList(path, signal);
-    return parsePageStructure(html, input.kind);
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const limit = input.kind === 'model_performance' ? MAX_MODEL_DASHBOARD_RESPONSE_BYTES : MAX_RESPONSE_BYTES;
+      const result = await request(new URL(path, ORIGIN), { headers: { referer: ORIGIN + path } }, 'html', limit);
+      assertAuthenticatedPage(result, path, 'page structure');
+      return parsePageStructure(result.html, input.kind);
+    });
   }
 
   async setScopeFilter(input: { page: ScopeFilterPage; scope: string; confirm: true }, signal?: AbortSignal): Promise<ScopeFilterResult> {
@@ -3256,7 +3262,7 @@ export class CongresClient {
     if (!credentials) throw new CongresError('Configure credenciais Congres válidas no ambiente seguro do servidor.', 'configuration');
     const operationSignal = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(OPERATION_TIMEOUT_MS)]);
     const jar = new CookieJar();
-    const request: UpstreamRequest = async (url, init = {}, expectedType = 'html') => {
+    const request: UpstreamRequest = async (url, init = {}, expectedType = 'html', maxResponseBytes = MAX_RESPONSE_BYTES) => {
       let currentUrl = url;
       let currentMethod = (init.method ?? 'GET').toUpperCase();
       let currentBody = init.body;
@@ -3313,7 +3319,7 @@ export class CongresClient {
             const { done, value } = await reader.read();
             if (done) break;
             size += value.byteLength;
-            if (size > MAX_RESPONSE_BYTES) {
+            if (size > maxResponseBytes) {
               await reader.cancel();
               throw new CongresError('Congres returned a response larger than the configured safety limit.', 'contract');
             }

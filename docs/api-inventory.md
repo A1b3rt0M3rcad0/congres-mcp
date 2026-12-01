@@ -1,8 +1,8 @@
 # Inventário autenticado do frontend
 
-Atualizado em 2026-11-30 a partir de `getObservedOperations()`. O arquivo registra nomes de rotas/campos, nunca valores de registros, IDs, cookies ou credenciais.
+Atualizado em 2026-12-01 a partir de `getObservedOperations()`. O arquivo registra nomes de rotas/campos, nunca valores de registros, IDs, cookies ou credenciais.
 
-**Cobertura:** 100 entradas, 87 caminhos distintos, 61 operações habilitadas, mapeadas para 27 Tools de negócio.
+**Cobertura:** 100 entradas, 87 caminhos distintos, 62 operações habilitadas, mapeadas para 27 Tools de negócio.
 
 `accessEvidence` descreve o que foi visto: `read_http_200` confirma apenas a leitura observada; `route_http_200` confirma carregamento de página; `form_visible`/`control_visible` confirmam controles visíveis; `script_reference` confirma referência estática. `write_readback_verified` registra criação, atualização, cópia e exclusão limitadas e confirmadas em registros de teste; não comprova permissão para outros registros ou operações.
 `capabilityGroup` agrupa todas as operações em seis domínios funcionais. O grupo organiza o catálogo; apenas os registros com Tool MCP têm execução disponível.
@@ -82,7 +82,7 @@ Os campos `TagGroup[<groupId>][inputTags]` representam os grupos numéricos din�
 | work_management | tasks | alternate_personal_task | POST | `/task/task/alternate-personal-task` | script | script_reference | not_observed | — | — | — |
 | communications | notifications | push_subscription | unknown | `/push/subscribe` | script | script_reference | not_observed | — | — | — |
 | communications | mail_templates | open_task_templates | GET | `/mail-template/task` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_mail_templates |
-| analytics | performance | open_model_dashboard | GET | `/performance/model/dashboard` | menu | route_visible_uninspected | not_observed | — | — | — |
+| analytics | performance | open_model_dashboard | GET | `/performance/model/dashboard` | menu | route_http_200 | mcp_output_contract_validated | — | — | — |
 | work_management | projects | open_boards | GET | `/project/project/boards` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_work_view |
 | work_management | projects | open_dashboard | GET | `/project/project/dashboard` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_work_view |
 | planning_reference | tags | open_project_tags | GET | `/tag/project-index` | menu | read_http_200 | mcp_output_contract_validated | — | — | congres_get_tag_catalog |

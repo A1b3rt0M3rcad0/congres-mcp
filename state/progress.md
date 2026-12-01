@@ -120,3 +120,11 @@ Data: 2026-11-30. Mantida a regra do usuário: antes de qualquer teste que alter
 - **Testes:** typecheck, 65 testes unitários, build, inventário e smoke MCP autenticado passaram. O teste sintético do filtro restaurou o estado em `finally`. O smoke autenticado confirmou as Tools/leituras; chamadas de escrita sem `confirm` foram recusadas localmente.
 - **POST live:** nenhum filtro de escopo foi alterado no Congres; resposta e permissões dos sete POSTs permanecem sem validação. Teste ao vivo requer aprovação do usuário antes de mudar o filtro da sessão.
 - **Remoto:** nenhum push GitHub, deployment Vercel ou dado de negócio alterado.
+
+## Painel de desempenho do modelo — 2026-12-01
+
+- **Tool reutilizada:** `congres_get_page_structure` agora cobre também `/performance/model/dashboard`; não foi criada Tool adicional.
+- **Limite e saída:** teto de 4 MB somente para esse GET fixo; demais respostas continuam limitadas a 1,5 MB. A saída mostra título, colunas/campos e contagem de linhas, sem valores, IDs, CSRF ou HTML.
+- **Cobertura:** 62/100 operações habilitadas e 38 restantes; continuam 27 Tools de negócio (14 leitura e 13 escrita).
+- **Validação:** typecheck e 66 testes unitários passaram; fixture grande validou o limite específico e a minimização; `npm run build`, inventário e OpenAPI passaram; smoke MCP autenticado leu as sete páginas estruturais; Graphify foi atualizado incrementalmente para 380 nós e 902 arestas.
+- **Escritas:** nenhum POST de negócio foi enviado e nenhum dado do Congres foi alterado.

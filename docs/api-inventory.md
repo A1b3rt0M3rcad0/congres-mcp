@@ -49,7 +49,7 @@ Os campos `TagGroup[<groupId>][inputTags]` representam os grupos numéricos din�
 | work_management | tasks | open_detail | GET | `/task/task/view` | action | read_http_200 | mcp_output_contract_validated | `id` | — | congres_get_task_details |
 | identity_access | users | open_detail | GET | `/user/view` | action | control_visible | not_observed | — | — | — |
 | identity_access | users | open_update_form | GET | `/user/update` | action | control_visible | not_observed | — | — | — |
-| identity_access | users | list_permissions | GET | `/user/list-permission` | action | read_http_200 | http_200_schema_unknown | — | — | — |
+| identity_access | users | list_permissions | GET | `/user/list-permission` | action | read_http_200 | http_200_schema_unknown | `id` | — | — |
 | identity_access | users | delete_permission | unknown | `/user/del-permission` | action | control_visible | not_observed | — | — | — |
 | search | search | site_search | GET | `/site/search` | script | read_http_200 | mcp_output_contract_validated | `search` | — | congres_search_global |
 | work_management | projects | get_scopes_for_user | GET | `/project/project/get-project-scopes-from-user` | script | read_http_200 | mcp_output_contract_validated | `user_id` | — | congres_get_project_create_fields |
@@ -82,7 +82,7 @@ Os campos `TagGroup[<groupId>][inputTags]` representam os grupos numéricos din�
 | work_management | tasks | alternate_personal_task | POST | `/task/task/alternate-personal-task` | script | script_reference | not_observed | — | — | — |
 | communications | notifications | push_subscription | unknown | `/push/subscribe` | script | script_reference | not_observed | — | — | — |
 | communications | mail_templates | open_task_templates | GET | `/mail-template/task` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_mail_templates |
-| analytics | performance | open_model_dashboard | GET | `/performance/model/dashboard` | menu | route_http_200 | mcp_output_contract_validated | — | — | — |
+| analytics | performance | open_model_dashboard | GET | `/performance/model/dashboard` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_page_structure |
 | work_management | projects | open_boards | GET | `/project/project/boards` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_work_view |
 | work_management | projects | open_dashboard | GET | `/project/project/dashboard` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_work_view |
 | planning_reference | tags | open_project_tags | GET | `/tag/project-index` | menu | read_http_200 | mcp_output_contract_validated | — | — | congres_get_tag_catalog |
@@ -104,7 +104,7 @@ Os campos `TagGroup[<groupId>][inputTags]` representam os grupos numéricos din�
 | communications | mail_templates | open_create_form | unknown | `/mail-template/create` | action | control_visible | not_observed | — | — | — |
 | communications | mail_templates | open_update_form | unknown | `/mail-template/update` | action | control_visible | not_observed | — | — | — |
 | communications | mail_templates | open_detail | unknown | `/mail-template/view` | action | control_visible | not_observed | — | — | — |
-| identity_access | users | select_managers | unknown | `/user/managers` | action | control_visible | not_observed | — | — | — |
+| identity_access | users | select_managers | GET | `/user/managers` | action | read_http_200 | http_200_schema_unknown | — | — | — |
 | identity_access | session | select_scope_filter | POST | `/mail-template/task` | form | form_visible | not_observed | — | `scopeSelected`, `_csrf` | congres_set_scope_filter |
 | identity_access | session | select_scope_filter | POST | `/project/project/dashboard` | form | form_visible | not_observed | — | `scopeSelected`, `_csrf` | congres_set_scope_filter |
 | identity_access | session | select_scope_filter | POST | `/tag/project-index` | form | form_visible | not_observed | — | `scopeSelected`, `_csrf` | congres_set_scope_filter |

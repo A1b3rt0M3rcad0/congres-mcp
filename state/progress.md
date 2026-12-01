@@ -128,3 +128,13 @@ Data: 2026-11-30. Mantida a regra do usuário: antes de qualquer teste que alter
 - **Cobertura:** 62/100 operações habilitadas e 38 restantes; continuam 27 Tools de negócio (14 leitura e 13 escrita).
 - **Validação:** typecheck e 66 testes unitários passaram; fixture grande validou o limite específico e a minimização; `npm run build`, inventário e OpenAPI passaram; smoke MCP autenticado leu as sete páginas estruturais; Graphify foi atualizado incrementalmente para 380 nós e 902 arestas.
 - **Escritas:** nenhum POST de negócio foi enviado e nenhum dado do Congres foi alterado.
+
+## Integração local e nova leitura de contratos — 2026-12-01
+
+- A branch local `master` contém a integração dos commits `b76e2e5` e `da027ea`, além dos commits anteriores do harness/MCP. Não existe branch de feature pendente para merge. O remoto `origin/master` permanece sem atualização porque a instrução vigente é não publicar.
+- `.env.vercel` foi montado a partir das variáveis seguras já disponíveis (`USUARIO_CONGRES`, `PASSWORD_CONGRES`) e inclui `MCP_ACCESS_TOKEN` aleatório e `MCP_ALLOWED_ORIGINS` vazio. Está ignorado pelo Git e com modo `600`; não contém valores registrados em documentação. Não houve vínculo nem deployment Vercel.
+- Nova leitura autenticada GET do projeto de teste confirmou detalhe e formulário de edição acessíveis. O detalhe não tem formulários nem controles de etapas/itens; os caminhos `create-step`, `update-step`, `delete-step`, `re-order` e `delete-item` seguem sem contexto/resposta suficiente e desabilitados.
+- `/user/managers` respondeu HTTP 200 como JSON que encapsula HTML de opções, mas o contrato semântico dos valores permanece desconhecido. `/user/list-permission` sem `id` retornou HTTP 400; a rota é ligada por `id` no índice, mas não foi possível obter schema de permissões sem selecionar outra conta. Não expor dados de terceiros.
+- `/mail-template/create` havia retornado HTTP 403 e sem formulário. A área permanece bloqueada pelo acesso observado.
+- Inventário atualizado com os parâmetros `id` de permissões e o método GET do seletor de gerentes. A cobertura não mudou: 62/100 operações, 27 Tools de negócio e 38 operações sem Tool.
+- Nenhum POST de negócio, alteração real, push GitHub ou deployment Vercel foi executado. Validações anteriores de typecheck, 66 testes, build e smoke permanecem válidas para o checkpoint funcional; a geração do inventário foi repetida após a correção de metadados.

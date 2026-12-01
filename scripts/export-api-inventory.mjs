@@ -47,6 +47,7 @@ const toolsByOperation = new Map([
   ['calendar.open_user_calendar', 'congres_get_page_structure'],
   ['users.open_index', 'congres_get_page_structure'],
   ['performance.open_user_performance', 'congres_get_page_structure'],
+  ['performance.open_model_dashboard', 'congres_get_page_structure'],
   ['routines.open_view', 'congres_get_page_structure'],
   ['references.create_event_type', 'congres_manage_reference_catalog'],
   ['references.update_event_type', 'congres_manage_reference_catalog'],

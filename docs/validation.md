@@ -145,3 +145,16 @@ O shell atual injeta `CONGRES_USERNAME` e `CONGRES_PASSWORD`; o cliente usa os n
 | Graphify | Atualização incremental local passou; 380 nós e 902 arestas; sem extração semântica de documentos |
 | Arquivo de ambiente | `.env.vercel` está ignorado pelo Git com permissão 600; a cópia temporária `.env.local` foi removida |
 | Escritas/publicação | Nenhum POST de negócio, alteração de dados, push GitHub ou deployment Vercel |
+
+## Verificação adicional de contratos — 2026-12-01
+
+| Verificação | Resultado |
+|---|---|
+| GET do projeto TESTE | A busca pelo título exato encontrou um único registro. A página de detalhe não contém formulários nem controles de etapas/itens; o formulário de edição mostra somente os campos de projeto já cobertos. Nenhuma alteração foi enviada |
+| Operações de etapas/itens | Os caminhos `create-step`, `update-step`, `delete-step`, `re-order` e `delete-item` permanecem somente como referências POST do frontend; o detalhe não fornece contexto ou contrato de leitura para habilitá-los com segurança |
+| GET `/user/managers` | HTTP 200, JSON contendo HTML de opções. O formato e o significado dos valores não foram validados; permanece sem Tool |
+| GET `/user/list-permission` | Sem `id`, responde HTTP 400. O índice de usuários mostra que a rota recebe `id`; o schema de permissões continua desconhecido e nenhum outro usuário foi consultado |
+| GET `/mail-template/create` | HTTP 403 na verificação anterior, sem formulário; a criação de modelos continua bloqueada por acesso |
+| Cobertura do MCP | Continua em 62/100 operações e 27 Tools de negócio; 38 operações sem Tool |
+| Segurança e dados | Somente GETs de leitura. Nenhum POST de negócio, alteração real, push ou deployment |
+| Ambiente Vercel | `.env.vercel` contém as credenciais existentes do ambiente e uma chave MCP aleatória; está ignorado pelo Git e com modo `600`. Nenhum valor foi impresso ou commitado |

@@ -1,0 +1,16 @@
+.env*
+.agents/
+.codex/
+graphify-out/
+tests/
+docs/
+state/
+specs/
+scripts/
+*.tsbuildinfo
+AGENTS.md
+ACCEPTANCE.md
+EXECUTE.md
+LOOP.md
+README.md
+.graphifyignore

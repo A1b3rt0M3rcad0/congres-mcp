@@ -168,4 +168,7 @@ O shell atual injeta `CONGRES_USERNAME` e `CONGRES_PASSWORD`; o cliente usa os n
 | Variáveis Preview | `USUARIO_CONGRES`, `PASSWORD_CONGRES` e `MCP_ACCESS_TOKEN` estão armazenadas como secrets; valores não foram lidos de volta nem registrados |
 | Arquivos do deployment | `.vercelignore` exclui `.env*`, harness, documentação e testes. `vercel deploy --dry` detectou Next.js e 17 arquivos, sem `.env.vercel` ou Skills |
 | Tentativa Preview | A Vercel recusou porque o primeiro deployment do projeto precisa ser Production; nenhum deployment foi criado |
-| Production | Nenhuma variável Production configurada. Aguarda autorização explícita antes de copiar secrets e realizar o primeiro deploy |
+| Production | Após autorização explícita, os mesmos três secrets foram configurados e o primeiro deployment ficou `READY` |
+| URL | `https://congres-mcp.vercel.app`; deployment URL `https://congres-rfj4k7xon-a1b3rt0m3rcad0s-projects.vercel.app` |
+| Health e autenticação | Health HTTP 200 com `no-store`; MCP sem bearer HTTP 401; inicialização MCP e `tools/list` HTTP 200, protocolo `2025-06-18`, 29 Tools |
+| GET autenticado | `congres_accessible_capabilities` passou via MCP; 30 rotas visíveis, 100 operações, seis grupos. Nenhuma Tool de escrita foi chamada |

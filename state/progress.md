@@ -144,4 +144,13 @@ Data: 2026-11-30. Mantida a regra do usuário: antes de qualquer teste que alter
 - Após autorização do usuário para subir na Vercel, a CLI foi autenticada por fluxo OAuth. A conta só encontrou um escopo Hobby; não havia projeto correspondente. Foi criado `congres-mcp`, configurado como Next.js, sem domínio ou integração Git associados.
 - As variáveis `USUARIO_CONGRES`, `PASSWORD_CONGRES` e `MCP_ACCESS_TOKEN` foram armazenadas como secrets somente no ambiente Preview. Nenhum valor foi registrado aqui. `.vercelignore` passou a excluir arquivos `.env*`, harness, documentação e testes. `vercel deploy --dry` detectou Next.js, listou 17 arquivos e confirmou a exclusão do `.env.vercel` e Skills.
 - A CLI recusou o primeiro deploy Preview e informou que o primeiro deploy deste projeto é obrigatoriamente Production. Nenhum deployment foi criado; Production ainda não tem variáveis.
-- Aguardar aprovação explícita para copiar as três variáveis para Production e publicar. Não usar `--prod` sem essa autorização. Nenhum deployment Production/Preview ou operação de negócio foi executado.
+- Esse checkpoint foi atualizado após o usuário autorizar Production; o estado final está registrado abaixo.
+
+## Deployment Production Vercel — 2026-12-01
+
+- O usuário autorizou o primeiro deploy Production. As três variáveis (`USUARIO_CONGRES`, `PASSWORD_CONGRES`, `MCP_ACCESS_TOKEN`) foram adicionadas como secrets de Production e o deployment terminou `READY`.
+- URL estável: `https://congres-mcp.vercel.app`. URL do deployment: `https://congres-rfj4k7xon-a1b3rt0m3rcad0s-projects.vercel.app`.
+- Verificação remota via proxy: health HTTP 200 com `no-store`; chamada ao MCP sem bearer retorna 401; initialize e `tools/list` retornam 200 no protocolo `2025-06-18`, com 29 Tools. `congres_accessible_capabilities` passou por GET autenticado, retornando 30 rotas visíveis, 100 operações e seis grupos. Nenhuma Tool de escrita foi chamada.
+- `MCP_ALLOWED_ORIGINS` permanece vazio; clientes MCP que enviem `Origin` precisarão ter a origem autorizada nessa variável. Chamadas sem `Origin` passaram.
+- O token não foi copiado para arquivos versionáveis nem para este estado. `.env.vercel` continua ignorado pelo Git e com modo `600`.
+- Nenhum push GitHub ou alteração de negócio foi executado.

@@ -1,8 +1,8 @@
 # Inventário autenticado do frontend
 
-Atualizado em 2026-12-01 a partir de `getObservedOperations()`. O arquivo registra nomes de rotas/campos, nunca valores de registros, IDs, cookies ou credenciais.
+Atualizado em 2026-12-03 a partir de `getObservedOperations()`. O arquivo registra nomes de rotas/campos, nunca valores de registros, IDs, cookies ou credenciais.
 
-**Cobertura:** 104 entradas, 90 caminhos distintos, 65 operações habilitadas, mapeadas para 30 Tools de negócio.
+**Cobertura:** 111 entradas, 92 caminhos distintos, 75 operações habilitadas, mapeadas para 38 Tools de negócio.
 
 `accessEvidence` descreve o que foi visto: `read_http_200` confirma apenas a leitura observada; `route_http_200` confirma carregamento de página; `form_visible`/`control_visible` confirmam controles visíveis; `script_reference` confirma referência estática; `write_http_200` registra apenas que um POST real recebeu HTTP 200, sem confirmar o efeito; `write_readback_verified` registra mutações limitadas confirmadas por leitura independente e não comprova permissão para outros registros ou operações.
 `capabilityGroup` agrupa todas as operações em seis domínios funcionais. O grupo organiza o catálogo; apenas os registros com Tool MCP têm execução disponível.
@@ -28,8 +28,11 @@ Os campos `TagGroup[<groupId>][inputTags]` representam os grupos numéricos din�
 | work_management | projects | materialize | unknown | `/project/project/materialize` | action | control_visible | not_observed | — | — | — |
 | work_management | projects | toggle_favorite | unknown | `/favorite/alternate` | action | control_visible | not_observed | — | — | — |
 | work_management | projects | add_note | unknown | `/note/add` | action | control_visible | not_observed | — | — | — |
-| identity_access | users | create | POST | `/user/create` | form | form_visible | not_observed | — | `_csrf`, `Person[avatarUpload]`, `User[name]`, `User[scope_id]`, `User[username]`, `User[email]`, `Person[phone]`, `Person[cellphone]`, `Person[role_id]`, `Person[role_extra]`, `Person[city_id]`, `Person[birthday]`, `Person[advisor_name]`, `Person[advisor_email]`, `Person[advisor_cellphone]`, `Person[obs]` | — |
-| identity_access | users | update | unknown | `/user/update` | action | control_visible | not_observed | — | — | — |
+| identity_access | users | create | POST | `/user/create` | form | form_visible | not_observed | — | `_csrf`, `Person[avatarUpload]`, `User[name]`, `User[scope_id]`, `User[username]`, `User[email]`, `Person[phone]`, `Person[cellphone]`, `Person[role_id]`, `Person[role_extra]`, `Person[city_id]`, `Person[birthday]`, `Person[advisor_name]`, `Person[advisor_email]`, `Person[advisor_cellphone]`, `Person[obs]` | congres_get_user_create_fields, congres_create_user |
+| identity_access | users | open_create_form | GET | `/user/create` | form | read_http_200 | http_200_schema_unknown | — | — | congres_get_user_create_fields |
+| identity_access | users | update | POST | `/user/update` | form | form_visible | not_observed | `id` | `_csrf`, `Person[avatarUpload]`, `User[name]`, `User[scope_id]`, `User[username]`, `User[email]`, `Person[phone]`, `Person[cellphone]`, `Person[role_id]`, `Person[role_extra]`, `Person[city_id]`, `Person[birthday]`, `Person[advisor_name]`, `Person[advisor_email]`, `Person[advisor_cellphone]`, `Person[obs]`, `User[password_old]`, `User[password_raw]`, `User[password_confirm]` | congres_update_user |
+| identity_access | users | search | GET | `/user/index` | form | read_http_200 | http_200_schema_unknown | `UserSearch[username]`, `UserSearch[name]`, `UserSearch[email]`, `UserSearch[scope_id]`, `UserSearch[status]`, `page`, `per-page` | — | congres_search_users |
+| identity_access | users | export | GET | `/user/index` | action | control_visible | not_observed | `export` | — | — |
 | identity_access | users | delete | unknown | `/user/delete` | action | control_visible | not_observed | — | — | — |
 | identity_access | profile | update_profile_or_password | POST | `/user/me` | form | form_visible | not_observed | — | `_csrf`, `Person[avatarUpload]`, `User[name]`, `User[scope_id]`, `User[username]`, `User[email]`, `Person[phone]`, `Person[cellphone]`, `Person[role_id]`, `Person[role_extra]`, `Person[city_id]`, `Person[birthday]`, `Person[advisor_name]`, `Person[advisor_email]`, `Person[advisor_cellphone]`, `Person[obs]`, `User[password_old]`, `User[password_raw]`, `User[password_confirm]` | congres_update_own_profile |
 | identity_access | scopes | create | POST | `/client/create-scope` | form | form_visible | not_observed | — | `_csrf`, `Scope[name]`, `Scope[parent_id]` | — |
@@ -51,10 +54,13 @@ Os campos `TagGroup[<groupId>][inputTags]` representam os grupos numéricos din�
 | work_management | projects | delete_attachment | POST | `/attachment/delete` | form | write_http_200 | http_200_schema_unknown | `id` | `key` | — |
 | work_management | tasks | list_data | unknown | `/task/task/list` | action | control_visible | not_observed | — | — | — |
 | work_management | tasks | open_detail | GET | `/task/task/view` | action | read_http_200 | mcp_output_contract_validated | `id` | — | congres_get_task_details |
-| identity_access | users | open_detail | GET | `/user/view` | action | control_visible | not_observed | — | — | — |
-| identity_access | users | open_update_form | GET | `/user/update` | action | control_visible | not_observed | — | — | — |
-| identity_access | users | list_permissions | GET | `/user/list-permission` | action | read_http_200 | http_200_schema_unknown | `id` | — | — |
+| identity_access | users | open_detail | GET | `/user/view` | action | read_http_200 | mcp_output_contract_validated | `id` | — | congres_get_user_details |
+| identity_access | users | open_update_form | GET | `/user/update` | action | read_http_200 | mcp_output_contract_validated | `id` | — | congres_get_user_details, congres_update_user |
+| identity_access | users | list_permissions | GET | `/user/list-permission` | action | read_http_200 | mcp_output_contract_validated | `id` | — | congres_get_user_permissions |
+| identity_access | users | preflight_add_permission | GET | `/user/add-permission-preflight` | action | read_http_200 | mcp_output_contract_validated | `permission`, `resourceId`, `userId`, `partial`, `depth`, `recursive` | `_csrf`, `UserHasResourceExtra[0][param]`, `UserHasResourceExtra[0][value]`, `UserHasResourceExtra[1][param]`, `UserHasResourceExtra[1][value]`, `UserHasResourceExtra[2][param]`, `UserHasResourceExtra[2][value]` | congres_get_user_permissions |
+| identity_access | users | add_permission | POST | `/user/add-permission-preflight` | form | form_visible | not_observed | — | — | congres_update_user_permission |
 | identity_access | users | delete_permission | unknown | `/user/del-permission` | action | control_visible | not_observed | — | — | — |
+| identity_access | users | send_email | unknown | `/user/send-email` | action | control_visible | not_observed | `id` | — | — |
 | search | search | site_search | GET | `/site/search` | script | read_http_200 | mcp_output_contract_validated | `search` | — | congres_search_global |
 | work_management | projects | get_scopes_for_user | GET | `/project/project/get-project-scopes-from-user` | script | read_http_200 | mcp_output_contract_validated | `user_id` | — | congres_get_project_create_fields, congres_update_project |
 | work_management | projects | create_step | POST | `/project/project/create-step` | script | script_reference | not_observed | — | `name`, `parent_id` | — |
@@ -98,7 +104,7 @@ Os campos `TagGroup[<groupId>][inputTags]` representam os grupos numéricos din�
 | work_management | tasks | open_dashboard | GET | `/task/task/dashboard` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_work_view |
 | identity_access | session | open_home | GET | `/task/task/mine` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_work_view |
 | planning_reference | calendar | open_user_calendar | GET | `/user/calendar` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_page_structure |
-| identity_access | users | open_index | GET | `/user/index` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_page_structure |
+| identity_access | users | open_index | GET | `/user/index` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_page_structure, congres_search_users |
 | analytics | performance | open_user_performance | GET | `/user/performance` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_page_structure |
 | work_management | projects | open_user_projects | GET | `/user/project` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_work_view |
 | work_management | tasks | open_user_tasks | GET | `/user/task` | menu | route_http_200 | mcp_output_contract_validated | — | — | congres_get_work_view |
@@ -108,7 +114,8 @@ Os campos `TagGroup[<groupId>][inputTags]` representam os grupos numéricos din�
 | communications | mail_templates | open_create_form | unknown | `/mail-template/create` | action | control_visible | not_observed | — | — | — |
 | communications | mail_templates | open_update_form | unknown | `/mail-template/update` | action | control_visible | not_observed | — | — | — |
 | communications | mail_templates | open_detail | unknown | `/mail-template/view` | action | control_visible | not_observed | — | — | — |
-| identity_access | users | select_managers | GET | `/user/managers` | action | read_http_200 | http_200_schema_unknown | — | — | — |
+| identity_access | users | select_managers | GET | `/user/managers` | action | read_http_200 | mcp_output_contract_validated | — | `_csrf`, `ManagerAssignment[person_id]`, `ManagerAssignment[calPermission]`, `ManagerAssignment[taskPermission]`, `ManagerAssignment[projPermission]`, `ManagerAssignment[perfPermission]` | congres_get_user_manager_options |
+| identity_access | users | assign_managers | POST | `/user/managers` | form | form_visible | not_observed | — | — | — |
 | identity_access | session | select_scope_filter | POST | `/mail-template/task` | form | form_visible | not_observed | — | `scopeSelected`, `_csrf` | congres_set_scope_filter |
 | identity_access | session | select_scope_filter | POST | `/project/project/dashboard` | form | form_visible | not_observed | — | `scopeSelected`, `_csrf` | congres_set_scope_filter |
 | identity_access | session | select_scope_filter | POST | `/tag/project-index` | form | form_visible | not_observed | — | `scopeSelected`, `_csrf` | congres_set_scope_filter |

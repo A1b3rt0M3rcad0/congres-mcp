@@ -1943,7 +1943,7 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.deepEqual(result.capabilityGroups, [
     { group: 'analytics', modules: ['performance'], operationCount: 2, executableOperations: 2 },
     { group: 'communications', modules: ['mail_templates', 'notifications'], operationCount: 7, executableOperations: 1 },
-    { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 22, executableOperations: 10 },
+    { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 29, executableOperations: 20 },
     { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 25 },
     { group: 'search', modules: ['search'], operationCount: 1, executableOperations: 1 },
     { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 42, executableOperations: 26 },
@@ -1951,7 +1951,7 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.deepEqual(mock.calls.map(({ url, init }) => [url.pathname, init.method ?? 'GET']), [
     ['/auth/login', 'GET'], ['/auth/login', 'POST'], ['/auth/router', 'GET'], ['/task/task/mine', 'GET'], ['/task/task/mine', 'GET'],
   ]);
-  assert.equal(OBSERVED_OPERATIONS.filter((operation) => operation.mcpEnabled).length, 65);
+  assert.equal(OBSERVED_OPERATIONS.filter((operation) => operation.mcpEnabled).length, 75);
   const enabledPostPaths = OBSERVED_OPERATIONS.filter((operation) => operation.method === 'POST' && operation.mcpEnabled).map((operation) => operation.path).sort();
   assert.deepEqual(enabledPostPaths, [
     '/attachment/upload',
@@ -1961,12 +1961,12 @@ test('discovers the authenticated visible menu without calling any observed acti
     '/tag/create', '/tag/create-group', '/tag/delete', '/tag/delete-group', '/tag/project-index', '/tag/project-task-index',
     '/tag/re-order', '/tag/update', '/tag/update-group', '/task/routine/create', '/task/routine/delete', '/task/routine/index',
     '/task/routine/update', '/task/routine/view', '/task/task/create', '/task/task/create-personal-task',
-    '/task/task/dashboard', '/task/task/update', '/user/me',
+    '/task/task/dashboard', '/task/task/update', '/user/add-permission-preflight', '/user/create', '/user/me', '/user/update',
   ]);
   assert(OBSERVED_OPERATIONS.some((operation) => operation.path === '/tag/delete' && operation.method === 'POST' && operation.evidence === 'script' && operation.mcpEnabled && operation.responseEvidence === 'not_observed'));
   assert(OBSERVED_OPERATIONS.some((operation) => operation.path === '/task/routine/clone' && operation.method === 'GET' && !operation.mcpEnabled));
   const operations = getObservedOperations();
-  assert.equal(operations.length, 104);
+  assert.equal(operations.length, 111);
   assert.equal(new Set(operations.map((operation) => `${operation.module}.${operation.operation}|${operation.method}|${operation.path}`)).size, operations.length);
   const groupCounts = operations.reduce<Record<string, number>>((counts, operation) => {
     counts[operation.capabilityGroup] = (counts[operation.capabilityGroup] ?? 0) + 1;
@@ -1975,16 +1975,16 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.deepEqual(Object.fromEntries(Object.entries(groupCounts).sort()), {
     analytics: 2,
     communications: 7,
-    identity_access: 22,
+    identity_access: 29,
     planning_reference: 30,
     search: 1,
     work_management: 42,
   });
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 65);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 75);
   assert(operations.every((operation) => ['mcp_output_contract_validated', 'http_200_schema_unknown', 'json_empty_shape_only', 'not_observed'].includes(operation.responseEvidence)));
-  assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 37);
-  assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 4);
-  assert.equal(operations.filter((operation) => operation.responseEvidence === 'not_observed').length, 63);
+  assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 41);
+  assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 5);
+  assert.equal(operations.filter((operation) => operation.responseEvidence === 'not_observed').length, 65);
   const scopeFilters = operations.filter((operation) => operation.module === 'session' && operation.operation === 'select_scope_filter');
   assert.equal(scopeFilters.length, 7);
   assert(scopeFilters.every((operation) => operation.mcpEnabled && operation.method === 'POST' && operation.responseEvidence === 'not_observed'));
@@ -2001,7 +2001,7 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.equal(planning.observedOperations.length, 30);
   assert(planning.observedOperations.every((operation) => operation.capabilityGroup === 'planning_reference'));
   assert.equal(planning.capabilityGroups.length, 6);
-  assert(operations.every((operation) => operation.mcpEnabled || operation.accessEvidence !== 'read_http_200' || ['/user/list-permission', '/user/managers'].includes(operation.path)));
+  assert(operations.every((operation) => operation.mcpEnabled || operation.accessEvidence !== 'read_http_200' || ['/user/add-permission-preflight'].includes(operation.path)));
   assert(operations.find((operation) => operation.module === 'routines' && operation.operation === 'open_index')?.mcpEnabled);
   assert(operations.find((operation) => operation.module === 'routines' && operation.operation === 'delete')?.responseEvidence === 'not_observed');
   assert.deepEqual(operations.find((operation) => operation.path === '/site/search')?.queryParameters, ['search']);

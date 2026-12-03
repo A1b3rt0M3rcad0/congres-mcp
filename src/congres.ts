@@ -86,6 +86,42 @@ export type OwnProfileUpdateInput = {
   confirm: true;
 };
 export type OwnProfileUpdateResult = { updatedFields: Array<keyof Omit<OwnProfileUpdateInput, 'confirm'>>; verified: true };
+export type UserStatus = 'active' | 'removed' | null;
+export type UserDirectoryEntry = { id: string; name: string; email: string; scope: string | null; status: UserStatus };
+export type UserProfile = {
+  id: string; name: string; email: string; cpf: string; scope: string | null; status: UserStatus;
+  phone: string; cellphone: string; role: string | null; roleExtra: string; city: string | null; birthday: string;
+  advisorName: string; advisorEmail: string; advisorCellphone: string; notes: string;
+};
+export type UserSearchInput = { name?: string; email?: string; cpf?: string; scope?: string; status?: Exclude<UserStatus, null>; page: number };
+export type UserSelectCatalog = { scopes: string[]; roles: string[]; cities: string[] };
+export type UserPermissionCatalog = {
+  userId: string;
+  filters: { scopes: string[]; searchAvailable: boolean };
+  entries: Array<{ resource: string; permission: string; grantModes: string[]; optionSets: string[][]; currentValues: string[] }>;
+};
+export type UserPermissionUpdateInput = {
+  userId: string; resource: string; permission: string; grantMode: 'direct' | 'depth' | 'all_subordinates';
+  hierarchy: string; viewAccess: string; editAccess: string; confirm: true;
+};
+export type UserPermissionUpdateResult = {
+  userId: string; resource: string; permission: string; grantMode: UserPermissionUpdateInput['grantMode'];
+  hierarchy: string; viewAccess: string; editAccess: string; verified: true;
+};
+export type UserManagerOptions = { candidateCount: number; permissions: Array<'calendar' | 'tasks' | 'projects' | 'performance'> };
+export type UserCreateInput = {
+  name: string; email: string; cpf: string; scope: string; role: string; city: string;
+  phone?: string; cellphone?: string; roleExtra?: string; birthday?: string; advisorName?: string;
+  advisorEmail?: string; advisorCellphone?: string; notes?: string; confirm: true;
+};
+export type UserUpdateInput = {
+  userId?: string; targetName?: string; targetEmail?: string; targetCpf?: string;
+  name?: string; email?: string; cpf?: string; scope?: string; role?: string; city?: string;
+  phone?: string; cellphone?: string; roleExtra?: string; birthday?: string; advisorName?: string;
+  advisorEmail?: string; advisorCellphone?: string; notes?: string; confirm: true;
+};
+export type UserCreateResult = { userId: string; name: string; created: true; verified: true; verifiedFields: string[] };
+export type UserUpdateResult = { userId: string; name: string; verified: true; updatedFields: string[] };
 export type Project = { id: string; name: string; year: number | null; status: ProjectStatus | null; priority: ProjectPriority | null; sector: string | null };
 export type ProjectDetails = { id: string; name: string; description: string | null; descriptionHtml: string | null; sector: string | null; managerName: string | null };
 export type ProjectUpdateInput = {
@@ -365,8 +401,11 @@ export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'projects', operation: 'materialize', method: 'unknown', path: '/project/project/materialize', evidence: 'action', mcpEnabled: false },
   { module: 'projects', operation: 'toggle_favorite', method: 'unknown', path: '/favorite/alternate', evidence: 'action', mcpEnabled: false },
   { module: 'projects', operation: 'add_note', method: 'unknown', path: '/note/add', evidence: 'action', mcpEnabled: false },
-  { module: 'users', operation: 'create', method: 'POST', path: '/user/create', evidence: 'form', mcpEnabled: false },
-  { module: 'users', operation: 'update', method: 'unknown', path: '/user/update', evidence: 'action', mcpEnabled: false },
+  { module: 'users', operation: 'create', method: 'POST', path: '/user/create', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
+  { module: 'users', operation: 'open_create_form', method: 'GET', path: '/user/create', evidence: 'form', mcpEnabled: true, accessEvidence: 'read_http_200', responseEvidence: 'http_200_schema_unknown' },
+  { module: 'users', operation: 'update', method: 'POST', path: '/user/update', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
+  { module: 'users', operation: 'search', method: 'GET', path: '/user/index', evidence: 'form', mcpEnabled: true, accessEvidence: 'read_http_200', responseEvidence: 'http_200_schema_unknown', queryParameters: ['UserSearch[username]', 'UserSearch[name]', 'UserSearch[email]', 'UserSearch[scope_id]', 'UserSearch[status]', 'page', 'per-page'] },
+  { module: 'users', operation: 'export', method: 'GET', path: '/user/index', evidence: 'action', mcpEnabled: false, queryParameters: ['export'] },
   { module: 'users', operation: 'delete', method: 'unknown', path: '/user/delete', evidence: 'action', mcpEnabled: false },
   { module: 'profile', operation: 'update_profile_or_password', method: 'POST', path: '/user/me', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
   { module: 'scopes', operation: 'create', method: 'POST', path: '/client/create-scope', evidence: 'form', mcpEnabled: false },
@@ -388,10 +427,13 @@ export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'projects', operation: 'delete_attachment', method: 'POST', path: '/attachment/delete', evidence: 'form', mcpEnabled: false, accessEvidence: 'write_http_200', queryParameters: ['id'], bodyFields: ['key'], responseEvidence: 'http_200_schema_unknown' },
   { module: 'tasks', operation: 'list_data', method: 'unknown', path: '/task/task/list', evidence: 'action', mcpEnabled: false },
   { module: 'tasks', operation: 'open_detail', method: 'GET', path: '/task/task/view', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['id'] },
-  { module: 'users', operation: 'open_detail', method: 'GET', path: '/user/view', evidence: 'action', mcpEnabled: false },
-  { module: 'users', operation: 'open_update_form', method: 'GET', path: '/user/update', evidence: 'action', mcpEnabled: false },
-  { module: 'users', operation: 'list_permissions', method: 'GET', path: '/user/list-permission', evidence: 'action', mcpEnabled: false, accessEvidence: 'read_http_200', responseEvidence: 'http_200_schema_unknown', queryParameters: ['id'] },
+  { module: 'users', operation: 'open_detail', method: 'GET', path: '/user/view', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', responseEvidence: 'mcp_output_contract_validated', queryParameters: ['id'] },
+  { module: 'users', operation: 'open_update_form', method: 'GET', path: '/user/update', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', responseEvidence: 'mcp_output_contract_validated', queryParameters: ['id'] },
+  { module: 'users', operation: 'list_permissions', method: 'GET', path: '/user/list-permission', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', responseEvidence: 'mcp_output_contract_validated', queryParameters: ['id'] },
+  { module: 'users', operation: 'preflight_add_permission', method: 'GET', path: '/user/add-permission-preflight', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', responseEvidence: 'mcp_output_contract_validated', queryParameters: ['permission', 'resourceId', 'userId', 'partial', 'depth', 'recursive'] },
+  { module: 'users', operation: 'add_permission', method: 'POST', path: '/user/add-permission-preflight', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
   { module: 'users', operation: 'delete_permission', method: 'unknown', path: '/user/del-permission', evidence: 'action', mcpEnabled: false },
+  { module: 'users', operation: 'send_email', method: 'unknown', path: '/user/send-email', evidence: 'action', mcpEnabled: false, queryParameters: ['id'] },
   { module: 'search', operation: 'site_search', method: 'GET', path: '/site/search', evidence: 'script', mcpEnabled: true },
   { module: 'projects', operation: 'get_scopes_for_user', method: 'GET', path: '/project/project/get-project-scopes-from-user', evidence: 'script', mcpEnabled: true, accessEvidence: 'read_http_200', queryParameters: ['user_id'] },
   { module: 'projects', operation: 'create_step', method: 'POST', path: '/project/project/create-step', evidence: 'script', mcpEnabled: false },
@@ -445,7 +487,8 @@ export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'mail_templates', operation: 'open_create_form', method: 'unknown', path: '/mail-template/create', evidence: 'action', mcpEnabled: false },
   { module: 'mail_templates', operation: 'open_update_form', method: 'unknown', path: '/mail-template/update', evidence: 'action', mcpEnabled: false },
   { module: 'mail_templates', operation: 'open_detail', method: 'unknown', path: '/mail-template/view', evidence: 'action', mcpEnabled: false },
-  { module: 'users', operation: 'select_managers', method: 'GET', path: '/user/managers', evidence: 'action', mcpEnabled: false, accessEvidence: 'read_http_200', responseEvidence: 'http_200_schema_unknown' },
+  { module: 'users', operation: 'select_managers', method: 'GET', path: '/user/managers', evidence: 'action', mcpEnabled: true, accessEvidence: 'read_http_200', responseEvidence: 'mcp_output_contract_validated' },
+  { module: 'users', operation: 'assign_managers', method: 'POST', path: '/user/managers', evidence: 'form', mcpEnabled: false, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
   { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/mail-template/task', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
   { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/project/project/dashboard', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
   { module: 'session', operation: 'select_scope_filter', method: 'POST', path: '/tag/project-index', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
@@ -469,12 +512,16 @@ const OBSERVED_REQUEST_FIELDS: Record<string, { queryParameters?: string[]; body
   'projects.clone': { queryParameters: ['id'], bodyFields: ['_csrf', 'CloneForm[scope_id]', 'CloneForm[name]', 'CloneForm[start]', 'CloneForm[withAttachments]', 'CloneForm[withTaskAttachments]', 'CloneForm[withTaskWeight]', 'CloneForm[withTaskToPanel]'] },
   'projects.update': { queryParameters: ['id'], bodyFields: ['_csrf', 'Project[name]', 'Project[priority]', 'Project[start]', 'Project[value]', 'Project[user_id]', 'Project[scope_id]', 'Project[status]', 'Project[address]', 'Project[x]', 'Project[y]', 'Project[city_id]', 'Project[indicator_id]', 'Project[interruptedReason]', 'TagGroup[<groupId>][inputTags]', 'TagGroup[<groupId>][inputTags][]', 'Project[body]', 'Attachment[files][]'] },
   'users.create': { bodyFields: ['_csrf', 'Person[avatarUpload]', 'User[name]', 'User[scope_id]', 'User[username]', 'User[email]', 'Person[phone]', 'Person[cellphone]', 'Person[role_id]', 'Person[role_extra]', 'Person[city_id]', 'Person[birthday]', 'Person[advisor_name]', 'Person[advisor_email]', 'Person[advisor_cellphone]', 'Person[obs]'] },
+  'users.update': { queryParameters: ['id'], bodyFields: ['_csrf', 'Person[avatarUpload]', 'User[name]', 'User[scope_id]', 'User[username]', 'User[email]', 'Person[phone]', 'Person[cellphone]', 'Person[role_id]', 'Person[role_extra]', 'Person[city_id]', 'Person[birthday]', 'Person[advisor_name]', 'Person[advisor_email]', 'Person[advisor_cellphone]', 'Person[obs]', 'User[password_old]', 'User[password_raw]', 'User[password_confirm]'] },
   'profile.update_profile_or_password': { bodyFields: ['_csrf', 'Person[avatarUpload]', 'User[name]', 'User[scope_id]', 'User[username]', 'User[email]', 'Person[phone]', 'Person[cellphone]', 'Person[role_id]', 'Person[role_extra]', 'Person[city_id]', 'Person[birthday]', 'Person[advisor_name]', 'Person[advisor_email]', 'Person[advisor_cellphone]', 'Person[obs]', 'User[password_old]', 'User[password_raw]', 'User[password_confirm]'] },
   'scopes.create': { bodyFields: ['_csrf', 'Scope[name]', 'Scope[parent_id]'] },
   'calendar.create_calendar_configuration': { bodyFields: ['_csrf', 'Scope[name]', 'CalendarConfig[person_id]', 'CalendarConfig[logoUpload]', 'CalendarConfig[header]', 'CalendarConfig[level]', 'CalendarConfig[subject_level]', 'CalendarConfig[participants_level]', 'CalendarConfig[description_level]', 'CalendarConfig[attachments_level]', 'CalendarConfig[city_id]', 'CalendarConfig[see_invites]', 'CalendarConfig[show_blocks]', 'CalendarConfig[see_shared_contacts]', 'CalendarConfig[reply_to]', 'Scope[parent_id]'] },
   'session.select_scope_filter': { bodyFields: ['scopeSelected', '_csrf'] },
   'projects.get_scopes_for_user': { queryParameters: ['user_id'] },
+  'users.search': { queryParameters: ['UserSearch[username]', 'UserSearch[name]', 'UserSearch[email]', 'UserSearch[scope_id]', 'UserSearch[status]', 'page', 'per-page'] },
   'users.list_permissions': { queryParameters: ['id'] },
+  'users.preflight_add_permission': { queryParameters: ['permission', 'resourceId', 'userId', 'partial', 'depth', 'recursive'], bodyFields: ['_csrf', 'UserHasResourceExtra[0][param]', 'UserHasResourceExtra[0][value]', 'UserHasResourceExtra[1][param]', 'UserHasResourceExtra[1][value]', 'UserHasResourceExtra[2][param]', 'UserHasResourceExtra[2][value]'] },
+  'users.select_managers': { bodyFields: ['_csrf', 'ManagerAssignment[person_id]', 'ManagerAssignment[calPermission]', 'ManagerAssignment[taskPermission]', 'ManagerAssignment[projPermission]', 'ManagerAssignment[perfPermission]'] },
   'projects.create_step': { bodyFields: ['name', 'parent_id'] },
   'projects.update_step': { queryParameters: ['id'], bodyFields: ['name'] },
   'projects.delete_step': { queryParameters: ['id'] },
@@ -1660,6 +1707,380 @@ function projectFormEntries(form: HtmlNode): URLSearchParams {
       const values = selected.length ? selected : attr(control, 'multiple') === undefined ? options.slice(0, 1) : [];
       for (const option of values) fields.append(name, optionValue(option));
     }
+  }
+  return fields;
+}
+
+const USER_PROFILE_FORM_FIELDS = {
+  name: 'User[name]',
+  email: 'User[email]',
+  cpf: 'User[username]',
+  scope: 'User[scope_id]',
+  phone: 'Person[phone]',
+  cellphone: 'Person[cellphone]',
+  role: 'Person[role_id]',
+  roleExtra: 'Person[role_extra]',
+  city: 'Person[city_id]',
+  birthday: 'Person[birthday]',
+  advisorName: 'Person[advisor_name]',
+  advisorEmail: 'Person[advisor_email]',
+  advisorCellphone: 'Person[advisor_cellphone]',
+  notes: 'Person[obs]',
+} as const;
+type UserProfileField = keyof typeof USER_PROFILE_FORM_FIELDS;
+const USER_PROFILE_FORM_NAMES = new Set<string>([
+  '_csrf', ...Object.values(USER_PROFILE_FORM_FIELDS), 'Person[avatarUpload]',
+  'User[password_old]', 'User[password_raw]', 'User[password_confirm]',
+]);
+
+type ParsedUserForm = { fields: URLSearchParams; form: HtmlNode; action: URL };
+type ParsedUserDirectory = SearchPage<UserDirectoryEntry>;
+
+function userFormEntries(form: HtmlNode): URLSearchParams {
+  const fields = new URLSearchParams();
+  for (const control of walk(form).filter((node) => ['input', 'select', 'textarea'].includes(node.tagName ?? ''))) {
+    const name = attr(control, 'name');
+    if (!name) continue;
+    if (!USER_PROFILE_FORM_NAMES.has(name)) throw new CongresError('The observed user form contains a new field; no account data was submitted.', 'contract');
+    if (name === 'Person[avatarUpload]' || name.startsWith('User[password_')) continue;
+    if (attr(control, 'disabled') !== undefined) continue;
+    if (control.tagName === 'input') {
+      const type = (attr(control, 'type') ?? 'text').toLowerCase();
+      if (['button', 'submit', 'reset', 'image', 'file'].includes(type)) continue;
+      if (['checkbox', 'radio'].includes(type) && attr(control, 'checked') === undefined) continue;
+      fields.append(name, attr(control, 'value') ?? '');
+    } else if (control.tagName === 'textarea') {
+      fields.append(name, rawText(control));
+    } else {
+      const options = walk(control).filter((node) => node.tagName === 'option' && attr(node, 'disabled') === undefined);
+      const selected = options.filter((node) => attr(node, 'selected') !== undefined);
+      const values = selected.length ? selected : attr(control, 'multiple') === undefined ? options.slice(0, 1) : [];
+      for (const option of values) fields.append(name, optionValue(option));
+    }
+  }
+  return fields;
+}
+
+function parseUserForm(html: string, path: '/user/create' | '/user/update', userId?: string): ParsedUserForm {
+  const root = parse(html) as unknown as HtmlNode;
+  const candidates = walk(root).filter((node) => node.tagName === 'form' && (() => {
+    try {
+      const action = new URL(attr(node, 'action') ?? '', ORIGIN);
+      return action.origin === ORIGIN && action.protocol === 'https:' && action.pathname === path;
+    } catch { return false; }
+  })());
+  if (candidates.length !== 1) throw new CongresError('The observed user create/update form changed; no account data was submitted.', 'contract');
+  const form = candidates[0];
+  const action = new URL(attr(form, 'action') ?? '', ORIGIN);
+  if ((attr(form, 'method') ?? 'get').toLowerCase() !== 'post'
+    || (attr(form, 'enctype') ?? 'application/x-www-form-urlencoded').toLowerCase() !== 'multipart/form-data'
+    || (path === '/user/create' && action.search)
+    || (path === '/user/update' && (!userId || action.searchParams.get('id') !== userId || action.searchParams.getAll('id').length !== 1))) {
+    throw new CongresError('The user form method, encoding, or target changed; no account data was submitted.', 'contract');
+  }
+  const fields = userFormEntries(form);
+  const csrf = fields.get('_csrf')?.trim() ?? '';
+  const required = ['User[name]', 'User[email]', 'User[username]', 'User[scope_id]', 'Person[role_id]', 'Person[city_id]'];
+  const names = new Set(walk(form).map((node) => attr(node, 'name')).filter((name): name is string => Boolean(name)));
+  if (csrf.length < 8 || csrf.length > 512 || /[\u0000-\u001f\u007f]/.test(csrf)
+    || required.some((name) => !names.has(name))) {
+    throw new CongresError('The observed user form is missing expected fields or a valid CSRF token; no account data was submitted.', 'contract');
+  }
+  return { fields, form, action };
+}
+
+function userSelectOptions(form: HtmlNode, field: string): ProjectSelectOption[] {
+  return projectSelectOptions(selectForForm(form, field)).filter((option) => option.id && option.label);
+}
+
+function userSelectedLabel(form: HtmlNode, field: string): string | null {
+  const option = selectedOption(selectForForm(form, field));
+  return bounded(text(option), 200) || null;
+}
+
+function userDirectoryPage(html: string, page: number): ParsedUserDirectory {
+  const root = parse(html) as unknown as HtmlNode;
+  const links = itemLinks(root, '/user/view');
+  const entries = new Map<string, UserDirectoryEntry>();
+  for (const link of links) {
+    const row = itemRow(link);
+    const id = rowQueryId(row, '/user/view') ?? rowQueryId(link, '/user/view');
+    if (!id || !/^\d{1,12}$/.test(id)) continue;
+    const columns = children(row).filter((node) => node.tagName === 'div');
+    if (columns.length < 5) throw new CongresError('The user directory row no longer matches its observed columns.', 'contract');
+    const name = bounded(text(columns[1]), 200);
+    const email = bounded(text(columns[2]), 254);
+    const scope = bounded(text(columns[3]), 160) || null;
+    const statusLabel = normalizedLabel(text(columns[4]));
+    const status: UserStatus = statusLabel === normalizedLabel('Ativo') ? 'active'
+      : statusLabel === normalizedLabel('Removido') ? 'removed' : null;
+    if (!name || !email) throw new CongresError('A user directory result is missing an observed identity field.', 'contract');
+    if (!entries.has(id)) entries.set(id, { id, name, email, scope, status });
+  }
+  return { page, count: entries.size, hasMore: hasNextPage(root, '/user/index', page), items: [...entries.values()] };
+}
+
+function selectedUserOption(form: HtmlNode, field: string): ProjectSelectOption | null {
+  const option = selectedOption(selectForForm(form, field));
+  const label = bounded(text(option), 200);
+  const id = optionValue(option).trim();
+  return id && label ? { id, label } : null;
+}
+
+function userProfileFromForm(userId: string, parsed: ParsedUserForm, status: UserStatus): UserProfile {
+  const fields = parsed.fields;
+  const value = (name: string) => bounded(fields.get(name) ?? '', name === 'Person[obs]' ? 4000 : 500);
+  return {
+    id: userId,
+    name: value('User[name]'),
+    email: value('User[email]'),
+    cpf: value('User[username]'),
+    scope: userSelectedLabel(parsed.form, 'User[scope_id]'),
+    status,
+    phone: value('Person[phone]'),
+    cellphone: value('Person[cellphone]'),
+    role: userSelectedLabel(parsed.form, 'Person[role_id]'),
+    roleExtra: value('Person[role_extra]'),
+    city: userSelectedLabel(parsed.form, 'Person[city_id]'),
+    birthday: value('Person[birthday]'),
+    advisorName: value('Person[advisor_name]'),
+    advisorEmail: value('Person[advisor_email]'),
+    advisorCellphone: value('Person[advisor_cellphone]'),
+    notes: value('Person[obs]'),
+  };
+}
+
+function applyUserProfileValues(parsed: ParsedUserForm, values: Partial<Record<UserProfileField, string>>): string[] {
+  const changed: string[] = [];
+  for (const [key, requested] of Object.entries(values) as Array<[UserProfileField, string]>) {
+    if (requested === undefined) continue;
+    const value = requested.trim();
+    const max = key === 'notes' ? 4000 : key === 'advisorEmail' || key === 'email' ? 254 : key === 'birthday' ? 80 : 500;
+    if (value.length > max || /[\u0000-\u0008\u000b-\u001f\u007f]/.test(value) || ['name', 'email', 'cpf', 'scope', 'role', 'city'].includes(key) && !value) {
+      throw new CongresError(`The requested ${key} value is empty or outside its safe text limit; no account data was submitted.`, 'contract');
+    }
+    if (key === 'email' || key === 'advisorEmail') {
+      if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new CongresError(`Provide a valid ${key} address.`, 'contract');
+    }
+    if (key === 'cpf' && normalizeCpf(value).length !== 11) throw new CongresError('Provide an 11-digit CPF.', 'contract');
+    const formName = USER_PROFILE_FORM_FIELDS[key];
+    const current = parsed.fields.get(formName) ?? '';
+    if (['scope', 'role', 'city'].includes(key)) {
+      const options = userSelectOptions(parsed.form, formName);
+      const option = optionForLabel(options, value, `user ${key}`);
+      parsed.fields.set(formName, option.id);
+      if (normalizedLabel(userSelectedLabel(parsed.form, formName) ?? '') !== normalizedLabel(value)) changed.push(key);
+    } else {
+      parsed.fields.set(formName, value);
+      if (key === 'cpf') {
+        if (normalizeCpf(current) !== normalizeCpf(value)) changed.push(key);
+      } else if (current.replace(/\s+/g, ' ').trim() !== value.replace(/\s+/g, ' ').trim()) changed.push(key);
+    }
+  }
+  if (!changed.length) throw new CongresError('The requested user values already match the current profile; no update was sent.', 'contract');
+  return [...new Set(changed)];
+}
+
+function compareUserProfile(profile: UserProfile, values: Partial<Record<UserProfileField, string>>): string[] {
+  const mismatches: string[] = [];
+  for (const [key, value] of Object.entries(values) as Array<[UserProfileField, string]>) {
+    if (value === undefined) continue;
+    const actual = profile[key];
+    const same = key === 'cpf' ? normalizeCpf(actual as string) === normalizeCpf(value)
+      : (actual ?? '').toString().replace(/\s+/g, ' ').trim() === value.trim().replace(/\s+/g, ' ');
+    if (!same) mismatches.push(key);
+  }
+  return mismatches;
+}
+
+function userSearchFieldOptions(html: string, name: string): ProjectSelectOption[] {
+  const root = parse(html) as unknown as HtmlNode;
+  const selects = walk(root).filter((node) => node.tagName === 'select' && attr(node, 'name') === name);
+  if (selects.length !== 1) throw new CongresError('The user directory filter form changed; no search was sent.', 'contract');
+  return projectSelectOptions(selects[0]);
+}
+
+function userSearchParams(input: UserSearchInput, html?: string): URLSearchParams {
+  const params = new URLSearchParams({ page: String(input.page), 'per-page': '10' });
+  if (input.name) params.set('UserSearch[name]', input.name.trim());
+  if (input.email) params.set('UserSearch[email]', input.email.trim());
+  if (input.cpf) params.set('UserSearch[username]', input.cpf.trim());
+  if (input.scope || input.status) {
+    if (!html) throw new CongresError('Current user filters were not loaded; no search was sent.', 'contract');
+    if (input.scope) {
+      const options = userSearchFieldOptions(html, 'UserSearch[scope_id]');
+      const scope = optionForLabel(options, input.scope, 'user scope');
+      if (!/^\d{1,12}$/.test(scope.id)) throw new CongresError('The selected user scope has an unexpected identifier.', 'contract');
+      params.set('UserSearch[scope_id]', scope.id);
+    }
+    if (input.status) {
+      const options = userSearchFieldOptions(html, 'UserSearch[status]');
+      const label = input.status === 'active' ? 'Ativo' : 'Removido';
+      const matches = options.filter((option) => normalizedLabel(option.label) === normalizedLabel(label));
+      if (matches.length !== 1 || !['1', '-1'].includes(matches[0].id)) {
+        throw new CongresError('The requested user status is not available in the current directory filter.', 'contract');
+      }
+      params.set('UserSearch[status]', matches[0].id);
+    }
+  }
+  return params;
+}
+
+async function searchUsersWithRequest(request: UpstreamRequest, input: UserSearchInput): Promise<ParsedUserDirectory> {
+  let filterHtml: string | undefined;
+  if (input.scope || input.status) {
+    const filterUrl = new URL('/user/index', ORIGIN);
+    const filter = await request(filterUrl, { headers: { referer: filterUrl.href } });
+    assertAuthenticatedPage(filter, '/user/index', 'user directory filters');
+    filterHtml = filter.html;
+  }
+  const params = userSearchParams(input, filterHtml);
+  const url = new URL('/user/index?' + params.toString(), ORIGIN);
+  const result = await request(url, { headers: { referer: ORIGIN + '/user/index' } });
+  assertAuthenticatedPage(result, '/user/index', 'user directory search');
+  return userDirectoryPage(result.html, input.page);
+}
+
+function normalizeCpf(value: string): string { return value.replace(/\D/g, ''); }
+
+async function findUniqueUserWithRequest(
+  request: UpstreamRequest,
+  target: { userId?: string; name?: string; email?: string; cpf?: string },
+): Promise<UserDirectoryEntry> {
+  if (target.userId !== undefined) {
+    const userId = target.userId.trim();
+    if (!/^\d{1,12}$/.test(userId)) throw new CongresError('Use a numeric user ID returned by congres_search_users.', 'contract');
+    const url = new URL('/user/view?id=' + encodeURIComponent(userId), ORIGIN);
+    const page = await request(url, { headers: { referer: ORIGIN + '/user/index' } });
+    assertAuthenticatedPage(page, '/user/view', 'user details');
+    if (page.url.searchParams.get('id') !== userId) throw new CongresError('The user detail route returned another user; no data was returned.', 'contract');
+    return { id: userId, name: '', email: '', scope: null, status: null };
+  }
+  const identity = target.name ? { key: 'name' as const, value: target.name.trim() }
+    : target.email ? { key: 'email' as const, value: target.email.trim() }
+      : target.cpf ? { key: 'cpf' as const, value: target.cpf.trim() } : undefined;
+  if (!identity || identity.value.length < 2 || identity.value.length > 254 || /[\u0000-\u001f\u007f]/.test(identity.value)) {
+    throw new CongresError('Find one user by numeric userId or by an exact name, email, or CPF from congres_search_users.', 'contract');
+  }
+  if (identity.key === 'cpf' && normalizeCpf(identity.value).length !== 11) throw new CongresError('A CPF lookup must contain exactly eleven digits.', 'contract');
+  const matches = new Map<string, UserDirectoryEntry>();
+  for (let page = 1; page <= 10; page++) {
+    const result = await searchUsersWithRequest(request, { [identity.key]: identity.value, page });
+    for (const user of result.items) {
+      if (identity.key === 'cpf') {
+        // The directory deliberately does not expose CPF in its rows. Resolve exact CPF via the update form below.
+        matches.set(user.id, user);
+      } else if (identity.key === 'name' && normalizedLabel(user.name) === normalizedLabel(identity.value)
+        || identity.key === 'email' && user.email.toLocaleLowerCase('en-US') === identity.value.toLocaleLowerCase('en-US')) {
+        matches.set(user.id, user);
+      }
+    }
+    if (!result.hasMore) break;
+    if (page === 10) throw new CongresError('The filtered user search exceeds the safe page limit; narrow the exact identity.', 'contract');
+  }
+  if (identity.key === 'cpf') {
+    const candidates = [...matches.values()];
+    const exact = [] as UserDirectoryEntry[];
+    for (const candidate of candidates) {
+      const updateUrl = new URL('/user/update?id=' + encodeURIComponent(candidate.id), ORIGIN);
+      const update = await request(updateUrl, { headers: { referer: ORIGIN + '/user/index' } });
+      assertAuthenticatedPage(update, '/user/update', 'user identity verification');
+      const form = parseUserForm(update.html, '/user/update', candidate.id);
+      if (normalizeCpf(form.fields.get('User[username]') ?? '') === normalizeCpf(identity.value)) exact.push(candidate);
+    }
+    matches.clear();
+    for (const user of exact) matches.set(user.id, user);
+  }
+  if (matches.size !== 1) throw new CongresError(matches.size ? 'More than one user matches that exact identity; no profile was selected.' : 'No visible user matches that exact identity.', 'contract');
+  return [...matches.values()][0];
+}
+
+async function readUserProfileWithRequest(request: UpstreamRequest, userId: string): Promise<UserProfile> {
+  const detailUrl = new URL('/user/view?id=' + encodeURIComponent(userId), ORIGIN);
+  const detail = await request(detailUrl, { headers: { referer: ORIGIN + '/user/index' } });
+  assertAuthenticatedPage(detail, '/user/view', 'user detail');
+  if (detail.url.searchParams.get('id') !== userId) throw new CongresError('The user detail route returned another user; no profile was returned.', 'contract');
+  const detailRoot = parse(detail.html) as unknown as HtmlNode;
+  const updateLinks = itemLinks(detailRoot, '/user/update').filter((link) => rowQueryId(link, '/user/update') === userId);
+  if (!updateLinks.length) throw new CongresError('The user detail page does not link to the requested user form.', 'contract');
+  const updateUrl = new URL('/user/update?id=' + encodeURIComponent(userId), ORIGIN);
+  const update = await request(updateUrl, { headers: { referer: detailUrl.href } });
+  assertAuthenticatedPage(update, '/user/update', 'user profile fields');
+  if (update.url.searchParams.get('id') !== userId) throw new CongresError('The user edit form returned another user; no profile was returned.', 'contract');
+  const form = parseUserForm(update.html, '/user/update', userId);
+  const partial = userProfileFromForm(userId, form, null);
+  let status: UserStatus = null;
+  if (partial.cpf) {
+    const found = await searchUsersWithRequest(request, { cpf: partial.cpf, page: 1 });
+    status = found.items.find((item) => item.id === userId)?.status ?? null;
+  }
+  return { ...partial, status };
+}
+
+function permissionGrantMode(url: URL): string {
+  if (url.searchParams.get('recursive') === '1' || url.searchParams.get('recursive') === 'true') return 'all_subordinates';
+  if (url.searchParams.has('depth')) return 'depth';
+  return 'direct';
+}
+
+function userPermissionResourceLabel(link: HtmlNode): string {
+  const row = itemRow(link);
+  const actionText = bounded(attr(link, 'title') ?? attr(link, 'aria-label') ?? text(link), 160);
+  return bounded(text(row).replace(actionText, '').replace(/Adicionar Permissão(?: até um nível de subordinação| a todos os subordinados)?/gi, ''), 200)
+    || bounded(text(row), 200) || 'Recurso sem rótulo';
+}
+
+function parsePermissionPreflight(html: string, expectedUrl: URL, userId: string): { action: URL; optionSets: string[][]; currentValues: string[]; fields: URLSearchParams; form: HtmlNode } {
+  const root = parse(html) as unknown as HtmlNode;
+  const forms = walk(root).filter((node) => node.tagName === 'form' && (() => {
+    try {
+      const action = new URL(attr(node, 'action') ?? '', ORIGIN);
+      return action.origin === ORIGIN && action.pathname === '/user/add-permission-preflight';
+    } catch { return false; }
+  })());
+  if (forms.length !== 1) throw new CongresError('The observed user permission grant form changed; it remains read-only.', 'contract');
+  const form = forms[0];
+  const action = new URL(attr(form, 'action') ?? '', ORIGIN);
+  if ((attr(form, 'method') ?? 'get').toLowerCase() !== 'post'
+    || (attr(form, 'enctype') ?? 'application/x-www-form-urlencoded').toLowerCase() !== 'application/x-www-form-urlencoded'
+    || action.pathname !== expectedUrl.pathname
+    || action.search !== expectedUrl.search || action.searchParams.get('userId') !== userId) {
+    throw new CongresError('The permission grant action no longer matches the selected user/resource; it remains read-only.', 'contract');
+  }
+  const fields = userFormEntriesForPermission(form);
+  const parameters = [0, 1, 2].map((index) => fields.get(`UserHasResourceExtra[${index}][param]`) ?? '');
+  if (fields.getAll('_csrf').length !== 1 || !fields.get('_csrf') || parameters.some((value) => !value)
+    || new Set(parameters).size !== parameters.length
+    || [0, 1, 2].some((index) => fields.getAll(`UserHasResourceExtra[${index}][value]`).length !== 1)) {
+    throw new CongresError('The permission grant form is missing its CSRF value or expected parameters; it remains read-only.', 'contract');
+  }
+  const optionData = [0, 1, 2].map((index) => {
+    const name = `UserHasResourceExtra[${index}][value]`;
+    const selects = walk(form).filter((node) => node.tagName === 'select' && attr(node, 'name') === name);
+    if (selects.length !== 1) throw new CongresError('A permission grant choice changed; it remains read-only.', 'contract');
+    return { options: projectSelectOptions(selects[0]).map((option) => option.label), current: bounded(text(selectedOption(selects[0])), 100) };
+  });
+  if (optionData[0].options.length !== 5 || optionData[1].options.length !== 3 || optionData[2].options.length !== 3) {
+    throw new CongresError('The permission grant choices changed; it remains read-only.', 'contract');
+  }
+  return { action, optionSets: optionData.map((item) => item.options), currentValues: optionData.map((item) => item.current), fields, form };
+}
+
+function userFormEntriesForPermission(form: HtmlNode): URLSearchParams {
+  const fields = new URLSearchParams();
+  for (const control of walk(form).filter((node) => ['input', 'select', 'textarea'].includes(node.tagName ?? ''))) {
+    const name = attr(control, 'name');
+    if (!name) continue;
+    if (name === '_csrf' || /^UserHasResourceExtra\[\d\]\[param\]$/.test(name)) {
+      if (control.tagName === 'input') fields.append(name, attr(control, 'value') ?? '');
+      continue;
+    }
+    if (/^UserHasResourceExtra\[\d\]\[value\]$/.test(name)) {
+      const selected = control.tagName === 'select' ? selectedOption(control) : control;
+      fields.append(name, optionValue(selected));
+      continue;
+    }
+    throw new CongresError('The permission grant form contains an unreviewed field; it remains read-only.', 'contract');
   }
   return fields;
 }
@@ -3149,6 +3570,243 @@ export class CongresClient {
       const result = await request(new URL(path, ORIGIN), { headers: { referer: ORIGIN + path } }, 'html', limit);
       assertAuthenticatedPage(result, path, 'page structure');
       return parsePageStructure(result.html, input.kind);
+    });
+  }
+
+  async searchUsers(input: UserSearchInput, signal?: AbortSignal): Promise<SearchPage<UserDirectoryEntry>> {
+    const identities = [input.name, input.email, input.cpf].filter((value) => value !== undefined);
+    if (identities.some((value) => !value?.trim() || value.trim().length < 2 || value.length > 254 || /[\u0000-\u001f\u007f]/.test(value))) {
+      throw new CongresError('Provide bounded plain-text values for name, email, or CPF filters.', 'contract');
+    }
+    if (!Number.isInteger(input.page) || input.page < 1 || input.page > 500) throw new CongresError('User directory page must be between 1 and 500.', 'contract');
+    if (input.scope !== undefined && (!input.scope.trim() || input.scope.length > 160 || /[\u0000-\u001f\u007f]/.test(input.scope))) {
+      throw new CongresError('Provide an exact visible user scope label.', 'contract');
+    }
+    if (input.cpf !== undefined && normalizeCpf(input.cpf).length !== 11) throw new CongresError('A CPF search must contain exactly eleven digits.', 'contract');
+    return this.withAuthenticatedSession(signal, (request) => searchUsersWithRequest(request, input));
+  }
+
+  async getUserCreateFields(signal?: AbortSignal): Promise<UserSelectCatalog> {
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const url = new URL('/user/create', ORIGIN);
+      const result = await request(url, { headers: { referer: ORIGIN + '/user/index' } });
+      assertAuthenticatedPage(result, '/user/create', 'user creation options');
+      const parsed = parseUserForm(result.html, '/user/create');
+      const options = (field: string) => userSelectOptions(parsed.form, field).map((item) => item.label);
+      const catalog = {
+        scopes: options('User[scope_id]'),
+        roles: options('Person[role_id]'),
+        cities: options('Person[city_id]'),
+      };
+      if (!catalog.scopes.length || !catalog.roles.length || !catalog.cities.length
+        || catalog.scopes.length > 200 || catalog.roles.length > 200 || catalog.cities.length > 200) {
+        throw new CongresError('The user creation option lists are missing or exceed the observed size limit.', 'contract');
+      }
+      return catalog;
+    });
+  }
+
+  async getUserDetails(input: { userId?: string; name?: string; email?: string; cpf?: string }, signal?: AbortSignal): Promise<UserProfile> {
+    const targets = [input.userId, input.name, input.email, input.cpf].filter((value) => value !== undefined);
+    if (targets.length !== 1) throw new CongresError('Provide exactly one userId, exact name, email, or CPF from a filtered user search.', 'contract');
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const entry = await findUniqueUserWithRequest(request, input);
+      return readUserProfileWithRequest(request, entry.id);
+    });
+  }
+
+  async getUserPermissions(input: { userId: string }, signal?: AbortSignal): Promise<UserPermissionCatalog> {
+    const userId = input.userId?.trim();
+    if (!/^\d{1,12}$/.test(userId)) throw new CongresError('Use a numeric user ID returned by congres_search_users.', 'contract');
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const url = new URL('/user/list-permission?id=' + encodeURIComponent(userId), ORIGIN);
+      const result = await request(url, { headers: { referer: ORIGIN + '/user/view?id=' + encodeURIComponent(userId) } });
+      assertAuthenticatedPage(result, '/user/list-permission', 'user permissions');
+      if (result.url.searchParams.get('id') !== userId) throw new CongresError('The permission page returned another user.', 'contract');
+      const root = parse(result.html) as unknown as HtmlNode;
+      const scopeSelects = walk(root).filter((node) => node.tagName === 'select' && attr(node, 'name') === 'GenericSearch[scope]');
+      const scopes = scopeSelects.length === 1 ? projectSelectOptions(scopeSelects[0]).map((option) => option.label) : [];
+      const links = walk(root).filter((node) => node.tagName === 'a' && (attr(node, 'data-url') ?? '').startsWith('/user/add-permission-preflight'));
+      if (links.length > 100) throw new CongresError('The user permission page contains more actions than the observed bound.', 'contract');
+      const entries = new Map<string, UserPermissionCatalog['entries'][number]>();
+      for (const link of links) {
+        let preflightUrl: URL;
+        try { preflightUrl = new URL(attr(link, 'data-url') ?? '', ORIGIN); }
+        catch { throw new CongresError('A permission action URL is malformed.', 'contract'); }
+        if (preflightUrl.origin !== ORIGIN || preflightUrl.protocol !== 'https:' || preflightUrl.pathname !== '/user/add-permission-preflight'
+          || preflightUrl.searchParams.get('userId') !== userId || !/^\d{1,12}$/.test(preflightUrl.searchParams.get('resourceId') ?? '')
+          || !preflightUrl.searchParams.get('permission')) throw new CongresError('A permission action does not match the selected user.', 'contract');
+        const resource = userPermissionResourceLabel(link);
+        const permission = bounded(preflightUrl.searchParams.get('permission') ?? '', 200);
+        const mode = permissionGrantMode(preflightUrl);
+        const preflight = await request(preflightUrl, { headers: { referer: url.href } });
+        assertAuthenticatedPage(preflight, '/user/add-permission-preflight', 'user permission grant options');
+        const parsed = parsePermissionPreflight(preflight.html, preflightUrl, userId);
+        const key = `${normalizedLabel(resource)}\u0000${permission}\u0000${mode}`;
+        entries.set(key, { resource, permission, grantModes: [mode], optionSets: parsed.optionSets, currentValues: parsed.currentValues });
+      }
+      return {
+        userId,
+        filters: { scopes, searchAvailable: walk(root).some((node) => node.tagName === 'input' && attr(node, 'name') === 'GenericSearch[search]') },
+        entries: [...entries.values()],
+      };
+    });
+  }
+
+  async updateUserPermission(input: UserPermissionUpdateInput, signal?: AbortSignal): Promise<UserPermissionUpdateResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before changing user permissions.', 'contract');
+    const userId = input.userId?.trim();
+    const resource = input.resource?.trim();
+    const permission = input.permission?.trim();
+    if (!/^\d{1,12}$/.test(userId) || !resource || resource.length > 200 || !permission || permission.length > 200
+      || !['direct', 'depth', 'all_subordinates'].includes(input.grantMode)
+      || [input.hierarchy, input.viewAccess, input.editAccess].some((value) => !value?.trim() || value.length > 100)) {
+      throw new CongresError('Use the user, resource, permission, mode, and exact option labels returned by congres_get_user_permissions.', 'contract');
+    }
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const listUrl = new URL('/user/list-permission?id=' + encodeURIComponent(userId), ORIGIN);
+      const listing = await request(listUrl, { headers: { referer: ORIGIN + '/user/view?id=' + encodeURIComponent(userId) } });
+      assertAuthenticatedPage(listing, '/user/list-permission', 'user permission actions');
+      const root = parse(listing.html) as unknown as HtmlNode;
+      const candidates = walk(root).filter((node) => node.tagName === 'a' && (attr(node, 'data-url') ?? '').startsWith('/user/add-permission-preflight'))
+        .filter((link) => {
+          try {
+            const url = new URL(attr(link, 'data-url') ?? '', ORIGIN);
+            return url.origin === ORIGIN && url.searchParams.get('userId') === userId
+              && url.searchParams.get('permission') === permission && permissionGrantMode(url) === input.grantMode
+              && normalizedLabel(userPermissionResourceLabel(link)) === normalizedLabel(resource);
+          } catch { return false; }
+        });
+      if (candidates.length !== 1) throw new CongresError(candidates.length ? 'The permission/resource/mode combination is ambiguous.' : 'That permission action is not available for this user.', 'contract');
+      const actionUrl = new URL(attr(candidates[0], 'data-url')!, ORIGIN);
+      const readOptions = async () => {
+        const page = await request(actionUrl, { headers: { referer: listUrl.href } });
+        assertAuthenticatedPage(page, '/user/add-permission-preflight', 'user permission grant form');
+        return parsePermissionPreflight(page.html, actionUrl, userId);
+      };
+      const parsed = await readOptions();
+      const requested = [input.hierarchy, input.viewAccess, input.editAccess];
+      const selectedIds = [0, 1, 2].map((index) => {
+        const name = `UserHasResourceExtra[${index}][value]`;
+        const selects = walk(parsed.form).filter((node) => node.tagName === 'select' && attr(node, 'name') === name);
+        if (selects.length !== 1) throw new CongresError('The permission fields changed; no update was sent.', 'contract');
+        return optionForLabel(projectSelectOptions(selects[0]), requested[index], 'permission value').id;
+      });
+      if (parsed.currentValues.every((value, index) => normalizedLabel(value) === normalizedLabel(requested[index]))) {
+        return { userId, resource, permission, grantMode: input.grantMode, hierarchy: requested[0], viewAccess: requested[1], editAccess: requested[2], verified: true };
+      }
+      for (let index = 0; index < 3; index++) parsed.fields.set(`UserHasResourceExtra[${index}][value]`, selectedIds[index]);
+      try { await request(parsed.action, { method: 'POST', body: parsed.fields, headers: { referer: actionUrl.href } }); }
+      catch { /* Confirm the one-shot request by a new GET; never repeat an uncertain permission write. */ }
+      try {
+        const current = await readOptions();
+        if (!current.currentValues.every((value, index) => normalizedLabel(value) === normalizedLabel(requested[index]))) {
+          throw new Error('Permission values did not match.');
+        }
+      } catch {
+        throw new CongresError('The permission change could not be confirmed by a fresh preflight read. Inspect the user permissions before retrying; the POST will not be repeated.', 'unavailable');
+      }
+      return { userId, resource, permission, grantMode: input.grantMode, hierarchy: requested[0], viewAccess: requested[1], editAccess: requested[2], verified: true };
+    });
+  }
+
+  async getUserManagerOptions(signal?: AbortSignal): Promise<UserManagerOptions> {
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const url = new URL('/user/managers', ORIGIN);
+      const result = await request(url, { headers: { referer: ORIGIN + '/user/index' } });
+      assertAuthenticatedPage(result, '/user/managers', 'user manager options');
+      const root = parse(result.html) as unknown as HtmlNode;
+      const forms = walk(root).filter((node) => node.tagName === 'form' && (() => {
+        try { return new URL(attr(node, 'action') ?? '', ORIGIN).pathname === '/user/managers'; }
+        catch { return false; }
+      })());
+      if (forms.length !== 1 || (attr(forms[0], 'method') ?? 'get').toLowerCase() !== 'post') {
+        throw new CongresError('The manager assignment form changed; only its read-only options can be returned.', 'contract');
+      }
+      const form = forms[0];
+      const userOptions = userSelectOptions(form, 'ManagerAssignment[person_id]');
+      const modules = [
+        ['ManagerAssignment[calPermission]', 'calendar'],
+        ['ManagerAssignment[taskPermission]', 'tasks'],
+        ['ManagerAssignment[projPermission]', 'projects'],
+        ['ManagerAssignment[perfPermission]', 'performance'],
+      ] as const;
+      if (!userOptions.length || userOptions.length > 1000 || modules.some(([field]) => !walk(form).some((node) => node.tagName === 'input' && attr(node, 'name') === field))) {
+        throw new CongresError('The manager assignment options changed; only a partial result is available.', 'contract');
+      }
+      return { candidateCount: userOptions.length, permissions: modules.map(([, module]) => module) };
+    });
+  }
+
+  async createUser(input: UserCreateInput, signal?: AbortSignal): Promise<UserCreateResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before creating a user.', 'contract');
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const cpf = normalizeCpf(input.cpf);
+      if (cpf.length !== 11) throw new CongresError('Provide a valid 11-digit CPF for the new user.', 'contract');
+      const email = input.email.trim().toLocaleLowerCase('en-US');
+      const cpfMatches = await searchUsersWithRequest(request, { cpf: input.cpf, page: 1 });
+      if (cpfMatches.items.length || cpfMatches.hasMore) throw new CongresError('A user already matches this CPF filter, or the result cannot be safely bounded; no account was created.', 'contract');
+      const emailMatches = await searchUsersWithRequest(request, { email: input.email, page: 1 });
+      if (emailMatches.hasMore || emailMatches.items.some((user) => user.email.toLocaleLowerCase('en-US') === email)) {
+        throw new CongresError('A user already has this email; no account was created.', 'contract');
+      }
+      const formUrl = new URL('/user/create', ORIGIN);
+      const result = await request(formUrl, { headers: { referer: ORIGIN + '/user/index' } });
+      assertAuthenticatedPage(result, '/user/create', 'user creation form');
+      const parsed = parseUserForm(result.html, '/user/create');
+      const inputValues: Partial<Record<UserProfileField, string>> = {
+        name: input.name, email: input.email, cpf: input.cpf, scope: input.scope, role: input.role, city: input.city,
+        phone: input.phone, cellphone: input.cellphone, roleExtra: input.roleExtra, birthday: input.birthday,
+        advisorName: input.advisorName, advisorEmail: input.advisorEmail, advisorCellphone: input.advisorCellphone, notes: input.notes,
+      };
+      const updatedFields = applyUserProfileValues(parsed, inputValues);
+      const formData = new FormData();
+      parsed.fields.forEach((value, key) => formData.append(key, value));
+      try { await request(parsed.action, { method: 'POST', body: formData, headers: { referer: parsed.action.href } }); }
+      catch { /* Resolve a one-shot POST by read-back; never resend an uncertain account creation. */ }
+      try {
+        const created = await findUniqueUserWithRequest(request, { cpf: input.cpf });
+        const profile = await readUserProfileWithRequest(request, created.id);
+        const mismatched = compareUserProfile(profile, inputValues);
+        if (mismatched.length) throw new Error(mismatched.join(','));
+        return { userId: profile.id, name: profile.name, created: true, verified: true, verifiedFields: updatedFields };
+      } catch {
+        throw new CongresError('The account creation could not be confirmed by an independent user search and profile read. Inspect the directory before retrying; the POST will not be repeated.', 'unavailable');
+      }
+    });
+  }
+
+  async updateUser(input: UserUpdateInput, signal?: AbortSignal): Promise<UserUpdateResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit confirmation is required before updating a user.', 'contract');
+    const targetCount = [input.userId, input.targetName, input.targetEmail, input.targetCpf].filter((value) => value !== undefined).length;
+    if (targetCount !== 1) throw new CongresError('Identify exactly one user by userId, exact targetName, targetEmail, or targetCpf.', 'contract');
+    const inputValues: Partial<Record<UserProfileField, string>> = {};
+    for (const key of Object.keys(USER_PROFILE_FORM_FIELDS) as UserProfileField[]) {
+      const value = input[key];
+      if (value !== undefined) inputValues[key] = value;
+    }
+    if (!Object.keys(inputValues).length) throw new CongresError('Provide at least one user profile field to update.', 'contract');
+    return this.withAuthenticatedSession(signal, async (request) => {
+      const target = await findUniqueUserWithRequest(request, {
+        userId: input.userId, name: input.targetName, email: input.targetEmail, cpf: input.targetCpf,
+      });
+      const formUrl = new URL('/user/update?id=' + encodeURIComponent(target.id), ORIGIN);
+      const result = await request(formUrl, { headers: { referer: ORIGIN + '/user/view?id=' + encodeURIComponent(target.id) } });
+      assertAuthenticatedPage(result, '/user/update', 'user update form');
+      const parsed = parseUserForm(result.html, '/user/update', target.id);
+      const updatedFields = applyUserProfileValues(parsed, inputValues);
+      const formData = new FormData();
+      parsed.fields.forEach((value, key) => formData.append(key, value));
+      try { await request(parsed.action, { method: 'POST', body: formData, headers: { referer: parsed.action.href } }); }
+      catch { /* Resolve a one-shot POST by read-back; never resend an uncertain profile update. */ }
+      try {
+        const profile = await readUserProfileWithRequest(request, target.id);
+        const mismatched = compareUserProfile(profile, inputValues);
+        if (mismatched.length) throw new Error(mismatched.join(','));
+        return { userId: profile.id, name: profile.name, verified: true, updatedFields };
+      } catch {
+        throw new CongresError('The account update could not be confirmed by an independent profile read. Inspect this user before retrying; the POST will not be repeated.', 'unavailable');
+      }
     });
   }
 

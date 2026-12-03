@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Congres Imbituba web-list contract (observed subset)
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     Observed HTML forms, AJAX actions and read-only list routes supporting the
     MCP tools. This is not an official public API. Do not generate a generic
@@ -1494,21 +1494,333 @@ paths:
       x-mcp-kind: user_calendar
   /user/index:
     get:
-      summary: Read user directory page structure
+      summary: Search the authenticated user directory
+      description: >-
+        The directory has ten rows per page. The MCP can list one page or
+        filter by name, email, CPF, scope or status; every call returns at most
+        ten rows and omits CPF from list results. The export control is mapped
+        for documentation but is not exposed because it can return a bulk
+        personal-data extract.
       security:
         - CongresSession: []
+      parameters:
+        - name: 'UserSearch[name]'
+          in: query
+          schema: { type: string, minLength: 2, maxLength: 160 }
+        - name: 'UserSearch[email]'
+          in: query
+          schema: { type: string, format: email, maxLength: 254 }
+        - name: 'UserSearch[username]'
+          in: query
+          description: CPF filter; an exact eleven-digit CPF is required by the MCP.
+          schema: { type: string, minLength: 11, maxLength: 14 }
+        - name: 'UserSearch[scope_id]'
+          in: query
+          description: Internal scope identifier, resolved from the exact visible scope label by the MCP.
+          schema: { type: string }
+        - name: 'UserSearch[status]'
+          in: query
+          description: Current directory status; labels are resolved from the live filter form.
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 1 }
+        - name: per-page
+          in: query
+          schema: { type: integer, enum: [10], default: 10 }
+        - name: export
+          in: query
+          description: Visible export control; mapped only and not exposed as an MCP operation.
+          schema: { type: string }
       responses:
         '200':
-          description: Authenticated page summarized to title, headings, table columns/counts and search field names; no user rows or values are returned.
+          description: Authenticated directory HTML. MCP output is limited to ID, name, email, scope and status.
           content:
             text/html:
               schema: { type: string }
         '302':
           description: Session is absent or expired; redirects to login.
       x-mcp-enabled: true
-      x-mcp-tool: congres_get_page_structure
-      x-access-evidence: route_http_200
+      x-mcp-tool: congres_search_users
+      x-mcp-output:
+        page: integer
+        count: integer
+        hasMore: boolean
+        items:
+          - id: string
+            name: string
+            email: string
+            scope: { type: [string, 'null'] }
+            status: { type: [string, 'null'], enum: [active, removed, null] }
+      x-access-evidence: read_http_200
+      x-response-evidence: http_200_schema_unknown
       x-mcp-kind: user_directory
+  /user/create:
+    get:
+      summary: Read current user creation choices
+      security:
+        - CongresSession: []
+      responses:
+        '200':
+          description: Authenticated multipart form; MCP returns only current scope, role and city labels.
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Session is absent or expired; redirects to login.
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_user_create_fields
+      x-access-evidence: read_http_200
+      x-response-evidence: http_200_schema_unknown
+    post:
+      summary: Create a user account
+      description: >-
+        The MCP resolves scope, role and city by exact labels, checks CPF/email
+        duplicates, makes one multipart POST and reads the created profile
+        back. It does not set a password or send an avatar. Requires explicit
+        approval for the new account and its exact values; live POST has not
+        been validated.
+      security:
+        - CongresSession: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [_csrf, 'User[name]', 'User[email]', 'User[username]', 'User[scope_id]', 'Person[role_id]', 'Person[city_id]']
+              properties:
+                _csrf: { type: string, writeOnly: true }
+                'User[name]': { type: string, maxLength: 200 }
+                'User[email]': { type: string, format: email }
+                'User[username]': { type: string, description: CPF }
+                'User[scope_id]': { type: string, writeOnly: true }
+                'Person[role_id]': { type: string, writeOnly: true }
+                'Person[city_id]': { type: string, writeOnly: true }
+                'Person[phone]': { type: string }
+                'Person[cellphone]': { type: string }
+                'Person[role_extra]': { type: string }
+                'Person[birthday]': { type: string }
+                'Person[advisor_name]': { type: string }
+                'Person[advisor_email]': { type: string, format: email }
+                'Person[advisor_cellphone]': { type: string }
+                'Person[obs]': { type: string, maxLength: 4000 }
+      responses:
+        '302': { description: Observed form redirect; live POST and authorization remain unvalidated. }
+        '403': { description: Caller is not authorized to create the account. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_create_user
+      x-mcp-input-fields: [name, email, cpf, scope, role, city, phone, cellphone, roleExtra, birthday, advisorName, advisorEmail, advisorCellphone, notes, confirm]
+      x-mcp-excluded-fields: ['Person[avatarUpload]', 'User[password_old]', 'User[password_raw]', 'User[password_confirm]']
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /user/view:
+    get:
+      summary: Read one user profile
+      description: >-
+        The MCP requires a numeric ID from the directory or an
+        exact unique name, email or CPF. It reads this page and the associated
+        update form, and returns the profile fields visible there. The result
+        contains personal data and is limited to an explicitly requested
+        individual. Passwords, avatar, CSRF and tokens are excluded.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string, pattern: '^\\d{1,12}$' }
+      responses:
+        '200':
+          description: Authenticated user detail HTML.
+          content:
+            text/html:
+              schema: { type: string }
+        '302': { description: Session is absent or expired; redirects to login. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_user_details
+      x-mcp-output: { id: string, name: string, email: string, cpf: string, scope: string|null, status: string|null, phone: string, cellphone: string, role: string|null, roleExtra: string, city: string|null, birthday: string, advisorName: string, advisorEmail: string, advisorCellphone: string, notes: string }
+      x-access-evidence: read_http_200
+      x-response-evidence: mcp_output_contract_validated
+  /user/update:
+    get:
+      summary: Read one user update form
+      description: Read-back source for profile details and updates. The MCP strips password and avatar controls and preserves omitted profile fields.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string, pattern: '^\\d{1,12}$' }
+      responses:
+        '200':
+          description: Authenticated multipart update form.
+          content:
+            text/html:
+              schema: { type: string }
+        '302': { description: Session is absent or expired; redirects to login. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_user_details, congres_update_user
+      x-access-evidence: read_http_200
+      x-response-evidence: mcp_output_contract_validated
+    post:
+      summary: Update a user profile
+      description: >-
+        One multipart POST updates only supplied fields, preserves the
+        remaining visible profile fields and reads the profile back by ID.
+        Explicit approval and confirm: true are required. The live POST has
+        not been validated. Password and avatar controls are never read or
+        sent by the MCP.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string, pattern: '^\\d{1,12}$' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [_csrf]
+              properties:
+                _csrf: { type: string, writeOnly: true }
+                'User[name]': { type: string, maxLength: 200 }
+                'User[email]': { type: string, format: email }
+                'User[username]': { type: string, description: CPF }
+                'User[scope_id]': { type: string, writeOnly: true }
+                'Person[role_id]': { type: string, writeOnly: true }
+                'Person[city_id]': { type: string, writeOnly: true }
+                'Person[phone]': { type: string }
+                'Person[cellphone]': { type: string }
+                'Person[role_extra]': { type: string }
+                'Person[birthday]': { type: string }
+                'Person[advisor_name]': { type: string }
+                'Person[advisor_email]': { type: string, format: email }
+                'Person[advisor_cellphone]': { type: string }
+                'Person[obs]': { type: string, maxLength: 4000 }
+      responses:
+        '302': { description: Observed form redirect; live POST and authorization remain unvalidated. }
+        '403': { description: Caller is not authorized to update this profile. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_update_user
+      x-mcp-input-fields: [userId, targetName, targetEmail, targetCpf, name, email, cpf, scope, role, city, phone, cellphone, roleExtra, birthday, advisorName, advisorEmail, advisorCellphone, notes, confirm]
+      x-mcp-excluded-fields: ['Person[avatarUpload]', 'User[password_old]', 'User[password_raw]', 'User[password_confirm]']
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /user/list-permission:
+    get:
+      summary: Read permission assignments displayed for one user
+      description: >-
+        MCP returns resources, permissions, grant modes and the visible option
+        sets/current selections from associated preflight forms. This is the
+        interface configuration and does not prove effective backend access.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string, pattern: '^\\d{1,12}$' }
+      responses:
+        '200': { description: Authenticated user-permission list HTML. }
+        '302': { description: Session is absent or expired; redirects to login. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_user_permissions
+      x-access-evidence: read_http_200
+      x-response-evidence: mcp_output_contract_validated
+  /user/add-permission-preflight:
+    get:
+      summary: Read user permission preflight form
+      description: GET only; MCP exposes current option labels/selections and never returns CSRF or internal resource IDs.
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: userId, in: query, required: true, schema: { type: string } }
+        - { name: resourceId, in: query, required: true, schema: { type: string } }
+        - { name: permission, in: query, required: true, schema: { type: string } }
+        - { name: partial, in: query, schema: { type: string } }
+        - { name: depth, in: query, schema: { type: string } }
+        - { name: recursive, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Authenticated preflight form HTML. }
+        '400': { description: Required target or permission parameters are missing. }
+        '302': { description: Session is absent or expired; redirects to login. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_user_permissions
+      x-access-evidence: read_http_200
+      x-response-evidence: mcp_output_contract_validated
+    post:
+      summary: Add or update a user permission
+      description: >-
+        One URL-encoded form POST updates the selected hierarchy, view and edit
+        values, followed by a fresh preflight GET. It may grant or revoke
+        access. Requires explicit authorization for the exact user, resource,
+        grant mode and values plus confirm: true. No live POST has been sent.
+      security:
+        - CongresSession: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                _csrf: { type: string, writeOnly: true }
+                'UserHasResourceExtra[0][param]': { type: string, writeOnly: true }
+                'UserHasResourceExtra[0][value]': { type: string, writeOnly: true }
+                'UserHasResourceExtra[1][param]': { type: string, writeOnly: true }
+                'UserHasResourceExtra[1][value]': { type: string, writeOnly: true }
+                'UserHasResourceExtra[2][param]': { type: string, writeOnly: true }
+                'UserHasResourceExtra[2][value]': { type: string, writeOnly: true }
+      responses:
+        '302': { description: Observed form redirect; live POST and effective authorization remain unvalidated. }
+        '403': { description: Caller is not authorized to change the permission. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_update_user_permission
+      x-mcp-input-fields: [userId, resource, permission, grantMode, hierarchy, viewAccess, editAccess, confirm]
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /user/managers:
+    get:
+      summary: Read user manager assignment choices
+      description: MCP returns only the number of selectable users and module labels from the form. User names and existing assignments are not exposed and no POST is available.
+      security:
+        - CongresSession: []
+      responses:
+        '200': { description: Authenticated manager assignment options. }
+        '302': { description: Session is absent or expired; redirects to login. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_user_manager_options
+      x-mcp-output: { candidateCount: integer, permissions: [calendar, tasks, projects, performance] }
+      x-access-evidence: read_http_200
+      x-response-evidence: mcp_output_contract_validated
+    post:
+      summary: Assign manager permissions
+      description: Mapped from a visible form only. Current assignment read-back and response semantics are unknown; not executable via MCP.
+      security:
+        - CongresSession: []
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                _csrf: { type: string, writeOnly: true }
+                'ManagerAssignment[person_id]': { type: string, writeOnly: true }
+                'ManagerAssignment[calPermission]': { type: string, writeOnly: true }
+                'ManagerAssignment[taskPermission]': { type: string, writeOnly: true }
+                'ManagerAssignment[projPermission]': { type: string, writeOnly: true }
+                'ManagerAssignment[perfPermission]': { type: string, writeOnly: true }
+      responses:
+        '302': { description: Form redirect observed; mutation response not validated. }
+      x-mcp-enabled: false
+      x-mcp-status: mapped_only
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
   /user/performance:
     get:
       summary: Read user performance page structure
@@ -1609,7 +1921,7 @@ components:
       in: cookie
       name: PHPSESSID
 x-discovery-status: partial
-x-evidence-date: '2026-11-30'
+x-evidence-date: '2026-12-03'
 x-notes:
   - Login, the task and project read lists, and the authenticated home route have been observed.
   - The authenticated home route supports a menu-only capability catalog; it is not exposed as a generic page reader.
@@ -1619,3 +1931,6 @@ x-notes:
   - Project list page size was observed as ten even when requesting per-page=1.
   - The task and project detail and update forms were inspected only through one item already visible in the corresponding list; no record values were retained.
   - No generic write, attachment upload, generic proxy or unverified route is exposed as a Tool. Project operations and tag/reference catalog actions use only observed forms/scripts, require explicit user approval and confirmation, and use independent reads where a stable read-back exists. Reference catalog POSTs and effective permissions have not been tested live; deleting an in-use reference is blocked.
+  - The user directory Tool returns one page of up to ten names/emails/scopes/statuses, or one filtered page; it does not expose the bulk export. Profile responses include personal data from the selected user's update form, while password/avatar/CSRF values are excluded.
+  - User account creation, profile edits and permission changes have Tools but their POSTs were not executed live. Permission output describes the selected interface values, not effective backend authorization.
+  - User deletion, permission removal, email sending, and manager assignment remain mapped in docs/api-inventory.md but are not executable Tools because the method or response/read-back contract is incomplete. The directory export is also mapped but deliberately has no Tool.

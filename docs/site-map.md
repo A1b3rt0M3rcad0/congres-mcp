@@ -14,7 +14,7 @@ O menu desta conta expôs 30 rotas. Na inspeção inicial, 29 carregaram com HTT
 | Projetos | `/project/project/boards`, `/project/project/create`, `/project/project/dashboard`, `/project/project/index` |
 | Tags | `/tag/project-index`, `/tag/project-task-index` |
 | Rotinas e tarefas | `/task/routine/index`, `/task/routine/view`, `/task/task/boards`, `/task/task/calendar`, `/task/task/create`, `/task/task/create-personal-task`, `/task/task/dashboard`, `/task/task/index`, `/task/task/mine` |
-| Usuários | `/user/calendar`, `/user/create`, `/user/index`, `/user/me`, `/user/performance`, `/user/project`, `/user/task` |
+| Usuários | `/user/calendar`, `/user/create`, `/user/index`, `/user/me`, `/user/performance`, `/user/project`, `/user/task`; ações de detalhe, edição e permissões ficam vinculadas a IDs de registros encontrados |
 
 Também foram catalogados 46 arquivos JavaScript e 15 CSS. Os scripts JavaScript foram lidos por GET no mesmo domínio, varridos em memória (3.924.373 bytes) e não revelaram literais de rota adicionais além dos candidatos do inventário. Durante as 29 páginas examinadas, houve 849 requisições de rede, todas GET. O carregamento inicial automático de imagens não foi salvo. O HAR temporário que continha cabeçalhos de cookie foi removido depois da extração de metadados sanitizados.
 
@@ -26,10 +26,11 @@ Também foram catalogados 46 arquivos JavaScript e 15 CSS. Os scripts JavaScript
 - O formulário GET de edição em `/task/task/update?id=…` retornou HTTP 200 e mostrou os campos da tarefa. O POST não foi enviado.
 - Uma tentativa sem o `id` exigido para `/task/task/view` retornou HTTP 403. Não houve tentativa de descobrir um ID ou contornar o controle.
 - O frontend usa `GET /site/search?search=…`. A resposta contém `events`, `projects`, `tasks` e `minutes`. Consultas com resultados confirmaram itens de projeto e tarefa com um único campo `label` HTML e link interno de detalhe; `congres_search_global` retorna apenas ID/título dessas duas categorias. Eventos e atas permaneceram vazios nas consultas, então a Tool mostra somente suas contagens.
-- Na inspeção inicial, quatorze rotas autenticadas de referência, quadros, dashboards, tags, rotinas, calendário, tarefas e modelos retornaram HTTP 200. Uma releitura em 2026-11-30 consultou 19 rotas GET numa sessão; 18 retornaram HTTP 200 e `/performance/model/dashboard` excedeu o limite padrão. Em 2026-12-01, a rota foi lida com limite específico de 4 MB; `congres_get_page_structure` resume sete páginas fixas sem valores de linha. Os arrays embutidos de tipos de evento/cargos têm contratos MCP minimizados, e quadros/dashboards de trabalho e a lista de modelos têm Tools limitadas. A lista de rotinas estava vazia; o MCP expõe somente nome, ativo/compartilhado e contagens, e suas três ações de mutação usam contratos observados no JavaScript e GET de retorno, sem POST ou permissão validada ao vivo. Clone GET, itens e atribuições seguem desabilitados. `/user/list-permission` respondeu HTTP 200 quando aberto pelo link do usuário autenticado encontrado por busca exata da própria conta, mas a resposta só confirmou o shell da página e não expôs um schema de permissões; segue sem Tool. Nenhuma outra conta foi sondada.
-- `/mail-template/create`, `/mail-template/update`, `/mail-template/view`, `/user/managers`, `/task/task/pick` e uma ação `/task/task/email` apareceram como controles ou destinos. Quando o método ou os parâmetros não estavam declarados, permaneceram `unknown` e não foram acionados.
+- Na inspeção inicial, quatorze rotas autenticadas de referência, quadros, dashboards, tags, rotinas, calendário, tarefas e modelos retornaram HTTP 200. Uma releitura em 2026-11-30 consultou 19 rotas GET numa sessão; 18 retornaram HTTP 200 e `/performance/model/dashboard` excedeu o limite padrão. Em 2026-12-01, a rota foi lida com limite específico de 4 MB; `congres_get_page_structure` resume sete páginas fixas sem valores de linha. Os arrays embutidos de tipos de evento/cargos têm contratos MCP minimizados, e quadros/dashboards de trabalho e a lista de modelos têm Tools limitadas. A lista de rotinas estava vazia; o MCP expõe somente nome, ativo/compartilhado e contagens, e suas três ações de mutação usam contratos observados no JavaScript e GET de retorno, sem POST ou permissão validada ao vivo. Clone GET, itens e atribuições seguem desabilitados.
+- Em 2026-12-03, a página `/user/index` foi lida com busca por nome, email, CPF, setor e status, com dez itens por página. O detalhe GET mais formulário de atualização expõem os campos de perfil descritos em [tools.md](tools.md); as Tools de perfil não retornam senha/avatar/CSRF, e CPF/contatos só aparecem quando um perfil específico foi solicitado. `/user/list-permission` e seis preflights GET mostraram opções/valores de permissão; uma Tool de atualização de permissão exige confirmação e read-back. A página `/user/managers` mostrou opções de usuário e módulos, mas o estado/efeito do POST não foi confirmado.
+- `/user/delete`, `/user/del-permission`, `/user/send-email` e exportação do diretório permanecem mapeados sem Tool: métodos/respostas não foram validados, envio de email pode ter efeito externo e exportação pode retornar dados em massa. `/user/managers` tem POST visível, sem contrato de read-back. Nenhuma dessas ações foi chamada. `/mail-template/create`, `/mail-template/update`, `/mail-template/view` e `/task/task/pick` também permanecem mapeadas; quando o método ou parâmetros não estavam declarados, não foram acionados.
 
-`docs/api-inventory.md` e `getObservedOperations()` mantêm o catálogo com 104 entradas em 90 caminhos distintos. A tabela registra `capabilityGroup`, módulo, operação, método, evidências, parâmetros de query, nomes de campos do body e se há Tool MCP correspondente. O marcador `<groupId>` representa os IDs numéricos dinâmicos dos grupos; nenhum ID real de grupo ou registro é incluído.
+`docs/api-inventory.md` e `getObservedOperations()` mantêm o catálogo com 111 entradas em 92 caminhos distintos. A tabela registra `capabilityGroup`, módulo, operação, método, evidências, parâmetros de query, nomes de campos do body e se há Tool MCP correspondente. O marcador `<groupId>` representa os IDs numéricos dinâmicos dos grupos; nenhum ID real de grupo ou registro é incluído.
 
 | Módulo | Entradas | Tools de negócio habilitadas |
 |---|---:|---:|
@@ -46,8 +47,8 @@ Também foram catalogados 46 arquivos JavaScript e 15 CSS. Os scripts JavaScript
 | Sessão/escopo | 9 | 8 |
 | Tags | 9 | 9 |
 | Tarefas | 15 | 10 |
-| Usuários e permissões | 9 | 1 |
-| **Total** | **104** | **65** |
+| Usuários e permissões | 16 | 11 |
+| **Total** | **111** | **75** |
 
 ## Evidência e permissões
 

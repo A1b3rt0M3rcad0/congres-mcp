@@ -132,7 +132,7 @@ headers['mcp-protocol-version'] = initialized.protocolVersion;
 await rpc('notifications/initialized', {}, true);
 
 const listed = await rpc('tools/list', {});
-assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), ['congres_accessible_capabilities', 'congres_clone_project', 'congres_create_personal_task', 'congres_create_project', 'congres_create_task', 'congres_delete_project', 'congres_download_project_file', 'congres_get_mail_templates', 'congres_get_page_structure', 'congres_get_project_create_fields', 'congres_get_project_details', 'congres_get_project_files', 'congres_get_project_tag_fields', 'congres_get_reference_catalog', 'congres_get_routines', 'congres_get_tag_catalog', 'congres_get_task_create_fields', 'congres_get_task_details', 'congres_get_work_view', 'congres_manage_project_tag_catalog', 'congres_manage_reference_catalog', 'congres_manage_routines', 'congres_search_global', 'congres_search_projects', 'congres_search_tasks', 'congres_set_scope_filter', 'congres_update_own_profile', 'congres_update_project', 'congres_update_project_tags', 'congres_update_task', 'congres_upload_project_file', 'integration_status']);
+assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), ['congres_accessible_capabilities', 'congres_clone_project', 'congres_create_personal_task', 'congres_create_project', 'congres_create_task', 'congres_create_user', 'congres_delete_project', 'congres_download_project_file', 'congres_get_mail_templates', 'congres_get_page_structure', 'congres_get_project_create_fields', 'congres_get_project_details', 'congres_get_project_files', 'congres_get_project_tag_fields', 'congres_get_reference_catalog', 'congres_get_routines', 'congres_get_tag_catalog', 'congres_get_task_create_fields', 'congres_get_task_details', 'congres_get_user_create_fields', 'congres_get_user_details', 'congres_get_user_manager_options', 'congres_get_user_permissions', 'congres_get_work_view', 'congres_manage_project_tag_catalog', 'congres_manage_reference_catalog', 'congres_manage_routines', 'congres_search_global', 'congres_search_projects', 'congres_search_tasks', 'congres_search_users', 'congres_set_scope_filter', 'congres_update_own_profile', 'congres_update_project', 'congres_update_project_tags', 'congres_update_task', 'congres_update_user', 'congres_update_user_permission', 'congres_upload_project_file', 'integration_status']);
 const updateTool = listed.tools.find((tool) => tool.name === 'congres_update_project');
 assert(updateTool && updateTool.inputSchema.properties.projectId && updateTool.inputSchema.properties.projectName && updateTool.inputSchema.properties.newName && updateTool.inputSchema.properties.manager && updateTool.inputSchema.properties.scope && updateTool.inputSchema.properties.descriptionHtml && updateTool.inputSchema.properties.status && updateTool.inputSchema.properties.confirm);
 assert(updateTool.outputSchema.properties.projectId && updateTool.outputSchema.properties.projectName);
@@ -204,7 +204,7 @@ assert(!called.isError && called.content.length > 0);
 assert.deepEqual(called.structuredContent, {
   server: 'ready',
   upstreamCredentialsConfigured: Boolean((process.env.USUARIO_CONGRES || process.env.CONGRES_USERNAME) && (process.env.PASSWORD_CONGRES || process.env.CONGRES_PASSWORD)),
-  businessTools: 30,
+  businessTools: 38,
   writesEnabled: true,
 });
 
@@ -365,11 +365,11 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.equal(capabilities.structuredContent.writesEnabled, true);
   assert(capabilities.structuredContent.visibleRoutes.includes('/task/task/index'));
   const operations = capabilities.structuredContent.observedOperations;
-  assert.equal(operations.length, 104);
-  assert.equal(new Set(operations.map((operation) => operation.path)).size, 90);
+  assert.equal(operations.length, 111);
+  assert.equal(new Set(operations.map((operation) => operation.path)).size, 92);
   assert.equal(capabilities.structuredContent.capabilityGroups.length, 6);
-  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.operationCount, 0), 104);
-  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.executableOperations, 0), 65);
+  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.operationCount, 0), 111);
+  assert.equal(capabilities.structuredContent.capabilityGroups.reduce((count, group) => count + group.executableOperations, 0), 75);
   const groupCounts = operations.reduce((counts, operation) => {
     counts[operation.capabilityGroup] = (counts[operation.capabilityGroup] ?? 0) + 1;
     return counts;
@@ -377,7 +377,7 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.deepEqual(Object.fromEntries(Object.entries(groupCounts).sort()), {
     analytics: 2,
     communications: 7,
-    identity_access: 22,
+    identity_access: 29,
     planning_reference: 30,
     search: 1,
     work_management: 42,
@@ -389,13 +389,13 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
   assert.equal(planningCatalog.isError, undefined, planningCatalog.content?.map((item) => item.text).join(' ') ?? 'Filtered capability lookup failed without a sanitized message');
   assert.equal(planningCatalog.structuredContent.observedOperations.length, 30);
   assert(planningCatalog.structuredContent.observedOperations.every((operation) => operation.capabilityGroup === 'planning_reference'));
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 65);
-  assert.equal(operations.filter((operation) => operation.mcpEnabled && operation.method === 'POST').length, 31);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 75);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled && operation.method === 'POST').length, 35);
   assert(operations.filter((operation) => operation.mcpEnabled && operation.method !== 'POST').every((operation) => operation.method === 'GET'));
   const projectUpdate = operations.find((operation) => operation.module === 'projects' && operation.operation === 'update');
   assert(projectUpdate && projectUpdate.mcpEnabled && projectUpdate.accessEvidence === 'write_readback_verified');
   const detailReads = operations.filter((operation) => operation.accessEvidence === 'read_http_200' && !operation.mcpEnabled);
-  assert.deepEqual(detailReads.map((operation) => operation.path).sort(), ['/user/list-permission']);
+  assert.deepEqual(detailReads, []);
   const globalSearch = operations.find((operation) => operation.path === '/site/search');
   assert.deepEqual(globalSearch?.queryParameters, ['search']);
   const performance = operations.find((operation) => operation.path === '/performance/model/dashboard');
@@ -498,5 +498,5 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
 }
 
 console.log(process.env.CONGRES_MCP_LIVE === '1'
-  ? 'MCP smoke: endpoint privado, handshake, 30 Tools de negócio, buscas autenticadas, tarefas, rotinas, quadros/dashboards minimizados, estruturas de sete páginas e catálogo de modelos passaram; nenhuma escrita de negócio foi executada.'
+  ? 'MCP smoke: endpoint privado, handshake, 38 Tools de negócio, buscas autenticadas, tarefas, usuários, rotinas, quadros/dashboards minimizados, estruturas de sete páginas e catálogo de modelos passaram; nenhuma escrita de negócio foi executada.'
   : 'MCP smoke: auth negativa/positiva, Origin, limite de corpo, handshake, tools/list, chamada estruturada e validação de argumentos passaram. Use CONGRES_MCP_LIVE=1 para leitura autenticada limitada.');

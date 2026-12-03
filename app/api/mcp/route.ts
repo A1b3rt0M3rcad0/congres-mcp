@@ -15,6 +15,18 @@ import {
   type TaskPersonalCreateResult,
   type TaskUpdateResult,
   type OwnProfileUpdateResult,
+  type UserDirectoryEntry,
+  type UserProfile,
+  type UserSelectCatalog,
+  type UserPermissionCatalog,
+  type UserPermissionUpdateInput,
+  type UserPermissionUpdateResult,
+  type UserManagerOptions,
+  type UserCreateInput,
+  type UserCreateResult,
+  type UserUpdateInput,
+  type UserUpdateResult,
+  type UserStatus,
   type TaskDetails,
   type ProjectDetails,
   type ProjectFiles,
@@ -55,7 +67,7 @@ const responseSecurityHeaders = {
 const statusSchema = z.strictObject({
   server: z.literal('ready'),
   upstreamCredentialsConfigured: z.boolean(),
-  businessTools: z.literal(30),
+  businessTools: z.literal(38),
   writesEnabled: z.literal(true),
 });
 const taskSchema = z.strictObject({
@@ -115,6 +127,50 @@ const ownProfileUpdateSchema = z.strictObject({
   updatedFields: z.array(z.enum(['name', 'phone', 'cellphone', 'advisorName', 'advisorEmail', 'advisorCellphone', 'birthday', 'notes'])),
   verified: z.literal(true),
 }) satisfies z.ZodType<OwnProfileUpdateResult>;
+const userText = (max: number, min = 0) => z.string().trim().min(min).max(max).refine((value) => !/[<>\u0000-\u0008\u000b-\u001f\u007f]/.test(value), 'Use texto simples sem HTML ou caracteres de controle.');
+const userEmail = userText(254, 1).refine((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), 'Informe um email válido.');
+const userCpf = userText(18, 11).refine((value) => value.replace(/\D/g, '').length === 11, 'Informe um CPF com 11 dígitos.');
+const userEntrySchema = z.strictObject({
+  id: z.string(), name: z.string(), email: z.string(), scope: z.string().nullable(), status: z.enum(['active', 'removed']).nullable(),
+}) satisfies z.ZodType<UserDirectoryEntry>;
+const userPageSchema = z.strictObject({ page: z.number().int(), count: z.number().int(), hasMore: z.boolean(), items: z.array(userEntrySchema) });
+const userProfileSchema = z.strictObject({
+  id: z.string(), name: z.string(), email: z.string(), cpf: z.string(), scope: z.string().nullable(), status: z.enum(['active', 'removed']).nullable(),
+  phone: z.string(), cellphone: z.string(), role: z.string().nullable(), roleExtra: z.string(), city: z.string().nullable(), birthday: z.string(),
+  advisorName: z.string(), advisorEmail: z.string(), advisorCellphone: z.string(), notes: z.string(),
+}) satisfies z.ZodType<UserProfile>;
+const userSelectCatalogSchema = z.strictObject({ scopes: z.array(z.string()), roles: z.array(z.string()), cities: z.array(z.string()) }) satisfies z.ZodType<UserSelectCatalog>;
+const userPermissionCatalogSchema = z.strictObject({
+  userId: z.string(), filters: z.strictObject({ scopes: z.array(z.string()), searchAvailable: z.boolean() }),
+  entries: z.array(z.strictObject({ resource: z.string(), permission: z.string(), grantModes: z.array(z.string()), optionSets: z.array(z.array(z.string())), currentValues: z.array(z.string()) })),
+}) satisfies z.ZodType<UserPermissionCatalog>;
+const userPermissionUpdateSchema = z.strictObject({
+  userId: z.string().regex(/^\d{1,12}$/), resource: userText(200, 1), permission: userText(200, 1),
+  grantMode: z.enum(['direct', 'depth', 'all_subordinates']), hierarchy: userText(100, 1),
+  viewAccess: userText(100, 1), editAccess: userText(100, 1),
+  confirm: z.literal(true).describe('Exige aprovação explícita para alterar estas três opções de acesso do usuário e recurso exatos.'),
+}) satisfies z.ZodType<UserPermissionUpdateInput>;
+const userPermissionUpdateResultSchema = z.strictObject({
+  userId: z.string(), resource: z.string(), permission: z.string(), grantMode: z.enum(['direct', 'depth', 'all_subordinates']),
+  hierarchy: z.string(), viewAccess: z.string(), editAccess: z.string(), verified: z.literal(true),
+}) satisfies z.ZodType<UserPermissionUpdateResult>;
+const userManagerOptionsSchema = z.strictObject({ candidateCount: z.number().int().nonnegative(), permissions: z.array(z.enum(['calendar', 'tasks', 'projects', 'performance'])) }) satisfies z.ZodType<UserManagerOptions>;
+const userCreateSchema = z.strictObject({
+  name: userText(160, 1), email: userEmail, cpf: userCpf, scope: userText(160, 1), role: userText(200, 1), city: userText(200, 1),
+  phone: userText(160).optional(), cellphone: userText(160).optional(), roleExtra: userText(240).optional(), birthday: userText(80).optional(),
+  advisorName: userText(160).optional(), advisorEmail: z.union([z.literal(''), userEmail]).optional(), advisorCellphone: userText(160).optional(), notes: userText(4000).optional(),
+  confirm: z.literal(true).describe('Exige autorização expressa para criar esta conta e para todos os valores informados.'),
+}) satisfies z.ZodType<UserCreateInput>;
+const userUpdateSchema = z.strictObject({
+  userId: z.string().regex(/^\d{1,12}$/).optional(), targetName: userText(160, 2).optional(), targetEmail: userEmail.optional(), targetCpf: userCpf.optional(),
+  name: userText(160, 1).optional(), email: userEmail.optional(), cpf: userCpf.optional(), scope: userText(160, 1).optional(), role: userText(200, 1).optional(), city: userText(200, 1).optional(),
+  phone: userText(160).optional(), cellphone: userText(160).optional(), roleExtra: userText(240).optional(), birthday: userText(80).optional(),
+  advisorName: userText(160).optional(), advisorEmail: z.union([z.literal(''), userEmail]).optional(), advisorCellphone: userText(160).optional(), notes: userText(4000).optional(),
+  confirm: z.literal(true).describe('Exige autorização expressa para editar este usuário e os campos exatos informados.'),
+}).refine((input) => [input.userId, input.targetName, input.targetEmail, input.targetCpf].filter((value) => value !== undefined).length === 1, 'Informe exatamente um identificador do usuário.')
+  .refine((input) => Object.keys(input).some((key) => !['userId', 'targetName', 'targetEmail', 'targetCpf', 'confirm'].includes(key)), 'Informe ao menos um campo para atualizar.') satisfies z.ZodType<UserUpdateInput>;
+const userCreateResultSchema = z.strictObject({ userId: z.string(), name: z.string(), created: z.literal(true), verified: z.literal(true), verifiedFields: z.array(z.string()) }) satisfies z.ZodType<UserCreateResult>;
+const userUpdateResultSchema = z.strictObject({ userId: z.string(), name: z.string(), verified: z.literal(true), updatedFields: z.array(z.string()) }) satisfies z.ZodType<UserUpdateResult>;
 const scopeFilterResultSchema = z.strictObject({
   page: z.enum(SCOPE_FILTER_PAGES),
   scope: z.string(),
@@ -343,6 +399,14 @@ const projectSectorSchema = z.string().trim().min(1).max(160)
   .refine((value) => !/[\u0000-\u001f\u007f]/.test(value), 'O setor deve ser texto simples sem caracteres de controle.')
   .optional();
 const pageSchema = z.number().int().min(1).max(500).default(1);
+const userSearchInputSchema = z.strictObject({
+  name: userText(160, 2).optional(),
+  email: userEmail.optional(),
+  cpf: userCpf.optional(),
+  scope: userText(160, 1).optional(),
+  status: z.enum(['active', 'removed']).optional(),
+  page: pageSchema,
+});
 
 function toolError(error: unknown): { content: [{ type: 'text'; text: string }]; isError: true } {
   const message = error instanceof CongresError
@@ -365,7 +429,7 @@ const mcp = createMcpHandler((server) => {
       const status = {
         server: 'ready' as const,
         upstreamCredentialsConfigured: credentialsConfigured(),
-        businessTools: 30 as const,
+      businessTools: 38 as const,
         writesEnabled: true as const,
       };
       return { content: [{ type: 'text' as const, text: JSON.stringify(status) }], structuredContent: status };
@@ -376,7 +440,7 @@ const mcp = createMcpHandler((server) => {
     'congres_accessible_capabilities',
     {
       title: 'Consultar capacidades visíveis no Congres',
-      description: 'Faz login normal e leitura limitada da navegação autenticada para listar rotas de menu visíveis nesta conta e operações preservadas da inspeção de formulários, links e scripts. Cada operação inclui grupo funcional, módulo, método, caminho, parâmetros/campos, evidências de acesso/resposta e indicador de Tool MCP. Informe `capabilityGroup` para filtrar o inventário por domínio; sem filtro, retorna as 104 entradas. As Tools de escrita atuais incluem projetos, tarefas, rotinas e catálogos globais de tags e referências; todas exigem autorização explícita do usuário, confirm: true e respeito às permissões do backend. Nenhum POST de tarefa, rotina ou catálogo global foi executado ao vivo; operações não observadas continuam desabilitadas.',
+      description: 'Faz login normal e leitura limitada da navegação autenticada para listar rotas de menu visíveis nesta conta e operações preservadas da inspeção de formulários, links e scripts. Cada operação inclui grupo funcional, módulo, método, caminho, parâmetros/campos, evidências de acesso/resposta e indicador de Tool MCP. Informe `capabilityGroup` para filtrar o inventário por domínio; sem filtro, retorna as 111 entradas em 92 caminhos. O catálogo mapeia 75 operações para 38 Tools de negócio. O diretório de usuários é paginado e retorna apenas ID, nome, email, setor e situação; o perfil individual mostra campos adicionais após pedido específico, sem exportação em massa. As Tools de usuário também consultam/alteram permissões, opções de gerente e cadastro/edição de perfil. Escritas exigem autorização explícita e confirm: true. Nenhum POST de usuário foi executado ao vivo; exclusão, envio de email e atribuição de gerentes continuam sem Tool por contrato/read-back incompleto.',
       inputSchema: z.strictObject({ capabilityGroup: z.enum(CAPABILITY_GROUPS).optional().describe('Opcional: limita observedOperations ao domínio selecionado; omita para listar o inventário completo.') }),
       outputSchema: capabilitiesSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -387,7 +451,7 @@ const mcp = createMcpHandler((server) => {
         const result = capabilitiesSchema.parse({
           ...discovered,
           writesEnabled: true,
-          limitation: 'A lista de rotas é dinâmica para a sessão atual; o catálogo contém referências preservadas da inspeção do frontend, não todo o tráfego possível em runtime. responseEvidence distingue contratos MCP validados, HTTP 200 sem schema aprovado e operações sem resposta observada. Escritas exigem autorização explícita para a ação e valores exatos, com confirm: true. A criação de tarefa usa as opções atuais do formulário e confirma título, situação e prioridade; painel, painéis destinatários e recorrência são informados como não verificados. A criação de tarefa pessoal confirma somente a existência do título na busca e não tem operação de exclusão mapeada. A edição de tarefa confirma somente os campos solicitados por leitura independente. A administração global de tags, referências e rotinas usa contratos observados e GET de retorno, mas os POSTs e permissões dessas operações não foram validados ao vivo. Exclusões em catálogos de referência são bloqueadas se o item estiver em uso. Nenhum POST de teste real foi executado nesta expansão; as demais operações continuam indisponíveis.',
+          limitation: 'A lista de rotas é dinâmica para a sessão atual; o catálogo contém referências preservadas da inspeção do frontend, não todo o tráfego possível em runtime. responseEvidence distingue contratos MCP validados, HTTP 200 sem schema aprovado e operações sem resposta observada. Escritas exigem autorização explícita para a ação e valores exatos, com confirm: true. A criação de tarefa usa as opções atuais do formulário e confirma título, situação e prioridade; painel, painéis destinatários e recorrência são informados como não verificados. A criação de tarefa pessoal confirma somente a existência do título na busca e não tem operação de exclusão mapeada. A edição de tarefa confirma somente os campos solicitados por leitura independente. A administração global de tags, referências e rotinas usa contratos observados e GET de retorno, mas os POSTs e permissões dessas operações não foram validados ao vivo. Exclusões em catálogos de referência são bloqueadas se o item estiver em uso. As Tools de usuário limitam consultas a identidades específicas e não oferecem exportação; perfil, telefone, CPF e outras informações pessoais são retornados somente após uma busca autorizada de um usuário-alvo. Cadastro, edição e alteração de permissões nunca foram enviados como POST nesta validação. A exclusão de usuário/permissão, envio de email e atribuição de gerentes seguem sem Tool executável porque método, resposta ou read-back não estão suficientemente confirmados.',
         });
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) { return toolError(error); }
@@ -544,6 +608,151 @@ const mcp = createMcpHandler((server) => {
       if (input.confirm !== true) return { content: [{ type: 'text', text: 'A aprovação explícita da atualização do próprio perfil é obrigatória.' }], isError: true };
       try {
         const result = ownProfileUpdateSchema.parse(await new CongresClient().updateOwnProfile(input, ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    'congres_search_users',
+    {
+      title: 'Pesquisar usuários do Congres',
+      description: 'Lista uma página do diretório autenticado ou filtra por nome, email ou CPF e, opcionalmente, setor e status. Cada chamada retorna no máximo dez itens com ID, nome, email, setor e situação; use page/hasMore para navegar. CPF e demais dados pessoais aparecem somente em congres_get_user_details. A exportação em massa não está disponível.',
+      inputSchema: userSearchInputSchema,
+      outputSchema: userPageSchema,
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (input, ctx) => {
+      try {
+        const result = userPageSchema.parse(await new CongresClient().searchUsers(input, ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    'congres_get_user_details',
+    {
+      title: 'Consultar o perfil de um usuário',
+      description: 'Lê o perfil de um usuário encontrado em congres_search_users, por ID ou por um único identificador exato (nome, email ou CPF). Retorna os campos visíveis no formulário: CPF, email, setor, status, telefone, celular, cargo, complemento, cidade, aniversário, dados de contato do assessor e observações. Essa resposta contém dados pessoais e deve ser usada somente para a solicitação autorizada. Senhas, tokens, CSRF e avatar não são lidos nem retornados.',
+      inputSchema: z.strictObject({
+        userId: z.string().regex(/^\d{1,12}$/).optional().describe('ID retornado pelo diretório; prefira este quando houver nomes duplicados.'),
+        name: userText(160, 2).optional().describe('Nome completo exato retornado na pesquisa.'),
+        email: userEmail.optional().describe('Email exato retornado na pesquisa.'),
+        cpf: userCpf.optional().describe('CPF exato, quando a consulta autorizada pedir esse identificador.'),
+      }).refine((input) => [input.userId, input.name, input.email, input.cpf].filter((value) => value !== undefined).length === 1,
+        'Informe exatamente um userId, name, email ou CPF.'),
+      outputSchema: userProfileSchema,
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (input, ctx) => {
+      try {
+        const result = userProfileSchema.parse(await new CongresClient().getUserDetails(input, ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    'congres_get_user_create_fields',
+    {
+      title: 'Consultar opções para cadastrar usuários',
+      description: 'Faz GET no formulário autenticado de criação e retorna os rótulos de setor, cargo e cidade disponíveis. Não retorna IDs internos, CSRF, campos de senha, nem cria usuário. Consulte imediatamente antes de chamar congres_create_user.',
+      inputSchema: z.strictObject({}),
+      outputSchema: userSelectCatalogSchema,
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (_input, ctx) => {
+      try {
+        const result = userSelectCatalogSchema.parse(await new CongresClient().getUserCreateFields(ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    'congres_get_user_permissions',
+    {
+      title: 'Consultar permissões e opções de acesso de um usuário',
+      description: 'Lê `/user/list-permission?id=…` e os formulários GET de preflight vinculados àquele usuário. Retorna recursos/permissões visíveis, modos direto/nível/subordinados, filtros e rótulos das opções de acesso. Não envia o POST de concessão ou remoção e não comprova permissões efetivas fora das opções retornadas pela interface.',
+      inputSchema: z.strictObject({ userId: z.string().regex(/^\d{1,12}$/).describe('ID retornado por congres_search_users.') }),
+      outputSchema: userPermissionCatalogSchema,
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (input, ctx) => {
+      try {
+        const result = userPermissionCatalogSchema.parse(await new CongresClient().getUserPermissions(input, ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    'congres_update_user_permission',
+    {
+      title: 'Alterar uma permissão de usuário no Congres',
+      description: 'Seleciona uma combinação única de usuário, recurso, permissão e modo retornada por congres_get_user_permissions. Define os três níveis atuais do formulário (hierarquia, visualização e edição), envia um único POST observado e verifica os valores por novo GET de preflight. Use os rótulos exatos retornados pela leitura. Pode ampliar ou reduzir acesso; exige confirm: true e aprovação explícita para o usuário, recurso, modo e três valores exatos. O POST e a permissão efetiva ainda não foram validados ao vivo.',
+      inputSchema: userPermissionUpdateSchema,
+      outputSchema: userPermissionUpdateResultSchema,
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    },
+    async (input, ctx) => {
+      if (input.confirm !== true) return { content: [{ type: 'text', text: 'A aprovação explícita para alterar esta permissão é obrigatória.' }], isError: true };
+      try {
+        const result = userPermissionUpdateResultSchema.parse(await new CongresClient().updateUserPermission(input, ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    'congres_get_user_manager_options',
+    {
+      title: 'Consultar opções de gerentes de usuário',
+      description: 'Faz GET no formulário `/user/managers` e retorna apenas a quantidade de usuários selecionáveis e os módulos de permissão disponíveis. Não revela nomes em lote nem atribuições atuais, não envia a alteração POST e não declara autorização efetiva.',
+      inputSchema: z.strictObject({}),
+      outputSchema: userManagerOptionsSchema,
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (_input, ctx) => {
+      try {
+        const result = userManagerOptionsSchema.parse(await new CongresClient().getUserManagerOptions(ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    'congres_create_user',
+    {
+      title: 'Criar um usuário no Congres',
+      description: 'Preenche o formulário observado `/user/create` com setor/cargo/cidade resolvidos por rótulos exatos atuais. CPF e email são pré-consultados para evitar duplicidade. A Tool não define senha, não envia avatar nem dispara email; usa um único POST e confirma por busca de CPF e leitura independente do perfil. Exige confirm: true e autorização explícita para cadastrar a conta com todos os valores informados. O POST não foi executado ao vivo nesta implementação.',
+      inputSchema: userCreateSchema,
+      outputSchema: userCreateResultSchema,
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    },
+    async (input, ctx) => {
+      if (input.confirm !== true) return { content: [{ type: 'text', text: 'A confirmação explícita para criar esta conta é obrigatória.' }], isError: true };
+      try {
+        const result = userCreateResultSchema.parse(await new CongresClient().createUser(input, ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    'congres_update_user',
+    {
+      title: 'Atualizar o perfil de um usuário no Congres',
+      description: 'Identifica um usuário por ID da pesquisa filtrada ou por um único nome/email/CPF exato. Atualiza apenas campos enviados, preserva os outros campos visíveis, não lê nem envia senha/avatar e confirma cada campo por novo GET. Pode alterar nome, email, CPF, setor, cargo, cidade, telefones, aniversário, dados do assessor e observações. Exige confirm: true e autorização expressa para o usuário e valores exatos; o POST não foi executado ao vivo nesta implementação.',
+      inputSchema: userUpdateSchema,
+      outputSchema: userUpdateResultSchema,
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    },
+    async (input, ctx) => {
+      if (input.confirm !== true) return { content: [{ type: 'text', text: 'A confirmação explícita para editar esta conta é obrigatória.' }], isError: true };
+      try {
+        const result = userUpdateResultSchema.parse(await new CongresClient().updateUser(input, ctx.mcpReq.signal));
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) { return toolError(error); }
     },

@@ -256,3 +256,19 @@ O shell atual injeta `CONGRES_USERNAME` e `CONGRES_PASSWORD`; o cliente usa os n
 | Graphify | Atualização incremental code-only: 412 nós, 992 arestas |
 | MCP remoto | Production `dpl_C1dFUVKzAYzVsz5GcDojftscqpXP` está READY; `/api/health` e `/.well-known/oauth-protected-resource` retornaram HTTP 200; `/api/mcp` sem token retornou HTTP 401 com challenge OAuth `mcp:access`. `tools/list` autenticado não foi executado por falta de token OAuth de teste (`MCP_OAUTH_TEST_TOKEN`) |
 | Escritas no Congres | Nenhum POST real foi enviado; criação e atualização foram validadas com fixtures sintéticas e leitura autenticada GET |
+
+## Diretório de usuários, perfis e permissões — 2026-12-03
+
+| Verificação | Resultado |
+|---|---|
+| Inventário | 111 operações em 92 caminhos, 75 habilitadas e 36 sem Tool; oito Tools MCP cobrem 11 operações de usuários. |
+| Diretório | `congres_search_users` lista ou pesquisa até dez usuários por chamada e paginação; filtros opcionais: nome, email, CPF, setor e status. A exportação em massa segue sem Tool. |
+| Perfil | `congres_get_user_details` retorna CPF, email, setor, status, telefone/celular, cargo/complemento, cidade, aniversário, contatos do assessor e observações para um usuário identificado. Senhas, avatar, tokens e CSRF ficam omitidos. |
+| Permissões | `congres_get_user_permissions` lê lista e preflights GET; `congres_update_user_permission` faz POST único com `confirm: true` e read-back. O POST e a permissão efetiva não foram validados ao vivo. |
+| Operações de perfil | `congres_get_user_create_fields`, `congres_create_user` e `congres_update_user` usam formulário real, rótulos de opções atuais, confirmação obrigatória, omissão de senha/avatar e tentativa única. Nenhum POST real foi enviado. |
+| Gerentes | `congres_get_user_manager_options` retorna contagem de candidatos e módulos sem expor nomes; atribuição POST não tem read-back conhecido e segue sem Tool. |
+| Outras ações mapeadas | Exportação, exclusão de conta, remoção de permissão e envio de email seguem sem Tool executável por privacidade, método desconhecido ou efeito externo sem confirmação. |
+| Validação local | Inventário, typecheck, `next build`, parse OpenAPI 3.1 (58 paths), sintaxe do smoke e `git diff --check` passaram. A suíte de testes não foi executada. Graphify code-only: 504 nós e 1296 arestas. |
+| Congres | Nenhuma chamada ou alteração de usuário foi feita neste ciclo. |
+| Production | `dpl_EN44dUXJKsbvwAzt3Rpki2nrkj3R` READY em `https://congres-mcp.vercel.app`. Health e metadados OAuth HTTP 200; MCP sem token HTTP 401 com `mcp:access`. `tools/list` autenticado não foi consultado por ausência de token OAuth de teste; reconectar/atualizar o cliente ChatGPT para recarregar as Tools. |
+| Secrets | Dry run do projeto `congres-mcp` confirmou 19 arquivos e exclusão de `.env.vercel`; nenhuma credencial foi copiada para documentação ou código versionável. |

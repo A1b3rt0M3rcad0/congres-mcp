@@ -1,6 +1,6 @@
 # Autenticação upstream
 
-Status: validada com o formulário normal de login do host autorizado, em 2026-11-26.
+Status histórico da integração V1: validada com o formulário normal de login do host autorizado em 2026-11-26. A tentativa inicial de V2 foi incompleta; depois, o login V2 autenticou usando os bindings seguros do ambiente e foi exercitado pelo cliente novo. Consulte `docs/congres-v2-discovery.md` para o fluxo atual. O fluxo descrito abaixo continua sendo exclusivamente V1.
 
 - O processo lê primeiro USUARIO_CONGRES e PASSWORD_CONGRES; quando ausentes, aceita os aliases seguros CONGRES_USERNAME e CONGRES_PASSWORD usados por este ambiente. Um CPF formatado com 11 dígitos é normalizado para dígitos; outros nomes de usuário são enviados como configurados, com limites de tamanho e caracteres de controle. Os valores nunca são escritos no código, Git, saída MCP ou logs.
 - Cada chamada de busca inicia um contexto autenticado efêmero, faz GET /auth/login, extrai o CSRF do formulário, envia POST /auth/login com rememberMe=0 e segue somente redirects HTTPS da origem fixa.

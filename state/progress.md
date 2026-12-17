@@ -244,7 +244,180 @@ Data: 2026-11-30. Mantida a regra do usuário: antes de qualquer teste que alter
 - `congres_get_user_details` lê o detalhe e o formulário GET de uma conta específica, retornando CPF, email, setor, status, telefones, cargo, cidade, aniversário, dados do assessor e observações. Senha, avatar, token e CSRF não são lidos ou retornados.
 - As outras Tools são `congres_get_user_create_fields`, `congres_get_user_permissions`, `congres_update_user_permission`, `congres_get_user_manager_options`, `congres_create_user` e `congres_update_user`. O seletor de gerentes retorna somente a contagem de candidatos e os módulos, sem uma lista nominal.
 - Cadastro/edição cobrem campos de perfil exceto senha e avatar. Alteração de permissão seleciona uma combinação observada e confirma os três valores por GET. Escritas exigem `confirm: true` e autorização explícita para a conta/valores exatos; cada fluxo envia no máximo um POST e não repete uma tentativa incerta.
-- Nenhuma chamada ao Congres nem escrita de usuário foi feita neste ciclo. A exclusão, remoção de permissão, email, exportação e atribuição de gerentes continuam não executáveis porque método, efeito ou confirmação de read-back não estão suficientemente demonstrados.
-- Estado consolidado: 111 operações em 92 caminhos, 75 operações associadas a Tools MCP e 36 sem Tool; 38 Tools de negócio (21 leitura, 17 escrita), mais status e inventário.
+- Nenhuma escrita de usuário foi feita neste ciclo. A exclusão, remoção de permissão, email, exportação e atribuição de gerentes continuam não executáveis porque método, efeito ou confirmação de read-back não estão suficientemente demonstrados.
+- Estado consolidado naquele checkpoint: 111 operações em 92 caminhos, 75 operações associadas a Tools MCP e 36 sem Tool; 38 Tools de negócio (21 leitura, 17 escrita), mais status e inventário. A seção seguinte registra o estado atualizado.
 - Validação: `npm run docs:inventory`, `npm run typecheck`, `npm run build`, parse OpenAPI 3.1 (58 paths), `node --check scripts/smoke.mjs` e `git diff --check` passaram. A suíte de testes não foi executada. Graphify code-only incremental: 504 nós, 1296 arestas; 22 documentos foram deliberadamente ignorados.
 - Vercel Production: deployment `dpl_EN44dUXJKsbvwAzt3Rpki2nrkj3R` está `READY`, alias `https://congres-mcp.vercel.app`. O dry run do projeto `congres-mcp` confirmou 19 arquivos e excluiu `.env.vercel`. Health e Protected Resource Metadata retornaram HTTP 200; `/api/mcp` sem token retornou HTTP 401 com challenge OAuth `mcp:access`. Não foi possível consultar `tools/list` sem token OAuth de teste; atualizar/reconectar o cliente ChatGPT para carregar o novo schema.
+
+## Histórico de primeiro e último acesso — 2026-12-03
+
+- GET autenticado em `/user/index` confirmou que o painel exibe status cadastral e, em uma linha secundária, `Nunca acessou` ou data/hora local no formato `dd/mm/aaaa HH:mm:ss`.
+- `congres_search_users` agora separa esses campos em `hasLoggedIn` e `lastAccessAt`; `congres_get_user_details` inclui os mesmos dados ao resolver um perfil específico. Um formato desconhecido resulta em `null`, sem inferir que a conta nunca acessou nem converter o fuso.
+- O parser foi conferido em duas páginas lidas por GET. Nomes, CPFs e emails não foram gravados em documentação nem em artefatos; a lista pedida foi montada em memória e reportada ao usuário.
+- A Tool existente `congres_create_user` já atende ao cadastro; nenhuma conta foi criada ou alterada neste ciclo.
+
+## Pesquisa remota de cidades no cadastro — 2026-12-03
+
+- A página `/user/create` carrega cidades por Select2 remoto em `GET /city/find?q=…`; o mínimo observado é três caracteres e a resposta é `results[{text,id}]`.
+- `congres_get_user_create_fields` aceita `cityQuery` para mostrar rótulos encontrados. Sem termo, retorna `cities: []`, pois o HTML contém apenas um placeholder; IDs internos nunca aparecem na resposta MCP.
+- `congres_create_user` e `congres_update_user` resolvem a cidade solicitada por rótulo exato usando a rota observada, antes do POST, e preservam confirmação explícita, tentativa única e read-back independente.
+- Teste local sintético exerceu consulta de opções, criação simulada com o ID resolvido e read-back do perfil. Nenhuma conta real foi criada ou alterada.
+- Inventário atualizado: 112 operações em 93 caminhos; 76 operações têm Tool, 36 seguem sem Tool. O total de Tools de negócio continua 38.
+- Validação: 98/98 testes unitários, typecheck, build, OpenAPI YAML (59 caminhos), sintaxe do smoke e diff check passaram. Graphify code-only: 511 nós, 1317 arestas.
+- Vercel Production: deployment `dpl_dXZKnUWJSjU8uAtWTbFw6Qt5uVPJ` `READY` em `https://congres-mcp.vercel.app`. Health e metadados OAuth retornaram 200; `/api/mcp` sem token retornou 401 com challenge `mcp:access`. Erros runtime nos últimos 30 minutos: zero. O smoke autenticado `tools/list` não pôde ser executado sem token OAuth de teste; o cliente ChatGPT pode precisar recarregar os schemas.
+- Dry run confirmou projeto `congres-mcp`, 19 arquivos e exclusão de `.env.vercel`. Nenhuma escrita no Congres foi feita.
+
+## Total de projetos na busca — 2026-12-03
+
+- `congres_search_projects` agora retorna `totalCount` separado de `count`. O parser lê o resumo “Exibindo … de … itens” da listagem HTML para os filtros ativos e usa `null` quando esse resumo não estiver presente ou reconhecível; `hasMore` continua indicando páginas seguintes.
+- Uma leitura autenticada GET da página 1, sem filtros, retornou `count: 10`, `totalCount: 497` e `hasMore: true`, igual ao total mostrado na tela. Foram inspecionados somente o resumo/paginação; nenhum título foi exibido ou gravado e nenhuma escrita foi executada.
+- Schema MCP, `docs/tools.md` e `docs/openapi.yaml` foram atualizados. Typecheck, build e Graphify incremental passaram. A suíte de testes não foi executada.
+- Deployment Production `dpl_5hjL348ycXCpN5LUdCYjHtbUMEDt` terminou `READY` e atualizou `https://congres-mcp.vercel.app`; `/api/health` retornou HTTP 200 e `/api/mcp` sem autenticação HTTP 401. Não havia token OAuth de teste para consultar `tools/list` autenticado.
+
+## Tools de ocorrência e exclusão de anexos — 2026-12-03
+
+- GET autenticado do formulário de edição do projeto 189 confirmou no widget os campos existentes e um controle `/attachment/delete?id=<fileId>` por anexo. A remoção envia POST com `key=fileId`; a Tool nova relê a lista e só declara sucesso quando o ID some. A resposta HTTP upstream continua sem schema conhecido; essa nova rotina ainda não foi exercitada com um arquivo descartável.
+- GET autenticado `/note/add?module=project&target=<projectId>&type=ocurrence` retornou HTTP 200 e um formulário POST com `_csrf` e `ProjectNote[body]`. `congres_add_project_occurrence` valida a rota e campos, envia no máximo uma vez e tenta encontrar o texto exato numa leitura independente. A página do projeto inspecionada não expõe uma lista de ocorrências; a confirmação real de read-back está pendente e não houve POST.
+- O servidor registra agora 40 Tools de negócio (21 leitura, 19 escrita), com 78/112 operações associadas a Tools e 34 sem Tool MCP. As operações de etapas continuam sem Tool: o detalhe GET não revelou uma lista de IDs de etapas nem o formato de `order`/`delete-item`; não foi inferido contrato.
+- `docs/api-inventory.md`, `docs/tools.md`, `docs/openapi.yaml`, `docs/discovery.md` e `docs/coverage.md` foram atualizados. `npm run typecheck`, `npm run build`, `npm run docs:inventory`, parse do OpenAPI 3.1 (61 paths), `git diff --check` e Graphify code-only passaram. Nenhum teste foi adicionado ou executado e nenhum POST de negócio foi enviado nesta etapa.
+- A CLI da Vercel não está instalada nesta instância; esse código ainda não foi publicado em Production.
+
+## Associação do inventário completo a Tools MCP — 2026-12-03
+
+- Revisei as 112 operações preservadas em 93 caminhos e associei cada entrada a uma Tool MCP com tipo de cobertura explícito: direta, equivalente, alternativa limitada ou somente catálogo.
+- As 95 operações executáveis ficam associadas a 48 Tools de negócio. A exportação em massa de usuários tem somente a alternativa limitada `congres_search_users`. As 16 operações sem execução ficam ligadas a `congres_accessible_capabilities`, cada uma com o motivo documentado; nenhuma entrada ficou sem associação.
+- O gerador `scripts/export-api-inventory.mjs` agora valida que todas as associações referenciem Tools realmente registradas em `app/api/mcp/route.ts`, que não haja operações sem associação e que o tipo de cobertura concorde com `mcpEnabled`.
+- Atualizei `docs/api-inventory.md`, `docs/tools.md`, `docs/coverage.md`, `docs/site-map.md`, `docs/discovery.md`, `docs/validation.md` e a contagem no `AGENTS.md`. Corrigi descrições antigas sobre clone de rotina, ações administrativas de usuário e remoção de anexos.
+- Validação: `npm run docs:inventory`, `npm run typecheck` e `git diff --check` passaram. Graphify code-only atualizou o grafo para 569 nós e 1.510 arestas. Nenhuma suíte de testes ou smoke foi executada.
+- Nenhuma chamada de escrita foi enviada ao Congres, nenhum deployment foi feito e o ambiente Production não foi atualizado.
+
+## Status de entrega independente da situação do projeto — 2026-12-04
+
+- Removi a validação que exigia que `Status:` dentro da descrição coincidisse com a situação geral cadastrada. A descrição aceita um status de entrega livre e não vazio, incluindo `Status: PENDENTE — Prazo de entrega: 15/01/2027`.
+- `congres_update_project.status` agora altera somente a situação geral. Quando a descrição inteira é substituída, uma linha `Status:` explícita é preservada independentemente; se estiver ausente, mantém-se a convenção de inserir a situação atual ou solicitada como padrão. Alterações estruturadas na descrição também preservam essa linha.
+- Mantive sanitização de HTML e validação de conteúdo. Atualizei as descrições da Tool, documentação, AGENTS e expectativas existentes do comportamento.
+- Não enviei nenhuma requisição ao Congres, não alterei registros nem fiz deployment. `npm run typecheck` e `git diff --check` passaram; Graphify code-only foi atualizado incrementalmente para 570 nós e 1.509 arestas. A suíte de testes não foi executada.
+
+## Publicação do status de entrega desacoplado — 2026-12-04
+
+- Autentiquei a CLI Vercel desta instância e confirmei o projeto `congres-mcp` e o alias `congres-mcp.vercel.app` antes do deploy. O dry run contou 20 arquivos e confirmou que `.env*`, `.agents`, documentação, testes e dados de progresso foram excluídos do upload.
+- O build local `npm run build` passou. A implantação Production `dpl_BC9K9zhtr8QU9HjbHDjo739cLdvp` ficou `READY` e foi promovida para `https://congres-mcp.vercel.app`.
+- Verificação pública pós-deploy: `/api/health` HTTP 200; `/.well-known/oauth-protected-resource` HTTP 200 com audience e scope MCP esperados; GET não autenticado em `/api/mcp` retorna HTTP 401 com challenge OAuth `mcp:access`, como esperado. `vercel inspect` do alias aponta para o deployment novo. A consulta filtrada de logs do deployment não encontrou erros nos cinco minutos observados.
+- Nenhuma chamada foi enviada ao Congres e nenhum registro foi alterado. O deploy partiu do checkout local; o projeto Vercel ainda não tem repositório Git conectado.
+
+## Transferência de anexos grandes via URL temporária — 2026-12-04
+
+- O formulário do Congres reporta dinamicamente o limite atual por arquivo (102400 KB no HTML observado), mas `congres_upload_project_file` rejeitava tudo acima de 2.500.000 bytes e exigia que o binário viesse inline em Base64. O endpoint MCP limita o JSON-RPC a 4.000.000 bytes; aumentar somente o campo Base64 não resolveria PDFs maiores.
+- A implementação anterior aceitava exatamente uma origem: Base64 inline até 2.500.000 bytes, ou `sourceUrl` HTTPS temporária cujo hostname exato precisava constar em `CONGRES_UPLOAD_SOURCE_HOSTS`; esse mecanismo foi removido em 2026-12-04. O servidor busca a origem sem cookies/credenciais, bloqueia redirects, respeita o limite atual do formulário, grava em arquivo temporário, envia multipart e compara tamanho/SHA-256 por GET após o upload. O POST não é repetido automaticamente e o arquivo temporário é apagado no `finally`.
+- `congres_get_project_files` informa também o tamanho máximo em bytes. A rota MCP permite até 300 segundos, alinhada ao máximo Hobby documentado pela Vercel com Fluid Compute. O limite de download pela resposta MCP permanece separado em 2.500.000 bytes.
+- Na versão anterior, `.env.example`, `AGENTS.md` e docs registravam o fluxo com allowlist. Referências locais do ChatGPT/caminhos locais não podem ser lidas por uma função remota; o cliente precisa enviar uma URL temporária pública.
+- Nenhum arquivo real foi acessado ou enviado; nenhum POST chegou ao Congres nesta implementação anterior. A variável de allowlist exigida nessa versão foi removida posteriormente. `npm run typecheck`, `npm run build` e `git diff --check` passaram; a suíte de testes não foi executada. Graphify code-only foi atualizado incrementalmente para 578 nós e 1.524 arestas. Não houve deployment.
+
+## Resposta do upload de anexo — 2026-12-04
+
+- A pedido do usuário, enviei um TXT sintético de 63 bytes ao projeto Rua José Salvador Vieira (ID 591), capturando em memória a resposta real de `POST /attachment/upload` sem gravar seu corpo bruto.
+- O Congres respondeu HTTP 200 `application/json` com `initialPreview`, `initialPreviewConfig`, `initialPreviewAsData` e `append`. `initialPreview` e `downloadUrl` apontaram para `/attachment/view?id=<fileId>` em `imbituba.congres.com.br`; o GET seguinte do formulário expôs a URL com `id` e `sh`. A resposta também incluiu uma URL de remoção e uma chave; seus valores não foram registrados.
+- O `size` no JSON foi 0, embora o read-back autenticado da Tool tenha confirmado os 63 bytes e o SHA-256. A Tool atual descarta o JSON do POST e retorna o ID, nome, tamanho verificado e estado de verificação.
+- Removi o anexo pela Tool de exclusão e fiz outro GET independente. O arquivo de prova não consta na lista; o projeto ficou com zero anexos. Nenhum campo do projeto foi alterado e não houve deployment.
+
+## Reprodução XHR do frontend e teste de 100 MB — 2026-12-04
+
+- A captura do usuário mostra `/attachment/upload` como POST XHR com `Accept: application/json, text/javascript, */*; q=0.01` e `X-Requested-With: XMLHttpRequest`, seguido do POST `/project/project/update?id=591` do botão Salvar. Um GET autenticado confirmou que o widget envia `Attachment[target_id]=591`, `Attachment[module]=project` e `Attachment[tmp]=false`; a página atual tem apenas o seletor de arquivos entre os campos Attachment. O upload já aparece na listagem antes de qualquer POST de atualização, portanto não enviei o segundo POST, que poderia regravar outros campos do projeto.
+- Ajustei o POST multipart do MCP para reproduzir os cabeçalhos XHR capturados. O teste unitário focado no upload e `npm run typecheck` passaram.
+- Os probes autenticados de 63 bytes e 10.000.000 bytes passaram; ambos foram lidos de volta com tamanho/SHA-256 verificados, excluídos e confirmados ausentes. Após cada teste, o projeto ID 591 continha somente o arquivo preexistente ID 81.
+- O probe de 100.000.000 bytes, com `Accept`, `X-Requested-With`, sessão PHP, cookie CSRF, `X-CSRF-Token`, `Origin` e `Referer`, recebeu HTTP 401 `text/plain` do Envoy, com mensagem curta de falha de autenticação da integração de saída e sem `x-envoy-upstream-service-time`. Também houve probe de 104.857.600 bytes com HTTP 401. Nenhum probe foi anexado. A rejeição ocorre no caminho de egress do ambiente Cloud; não prova um limite do Congres.
+- O `fetch` Node sem proxy falha com `ECONNREFUSED`; `NODE_USE_ENV_PROXY=1` permite GET autenticado 200 e os testes pequenos/médios. A Vercel usa outro caminho de rede, ainda não validado nesta sessão.
+- `https://proof.ovh.net/files/100Mb.dat` respondeu HEAD 200 com tamanho declarado de 104.857.600 bytes. É uma origem pública de teste candidata; não foi baixada pelo MCP nem configurada na Vercel.
+- A CLI Vercel desta instância não tem sessão ativa; o login por dispositivo está pendente. Nenhuma variável de Vercel ou deployment foi alterado.
+
+## Validação de 100 MB pelo runtime Vercel — 2026-12-04
+
+- A CLI Vercel foi autenticada pelo dispositivo e confirmou o projeto `congres-mcp`. Foi criada uma rota temporária somente em Preview, com token aleatório armazenado em `/tmp`, alvo fixo no projeto ID 591 e resposta sem conteúdo binário/credenciais.
+- Um PDF sintético válido de exatamente 104.857.600 bytes foi gerado em streaming no runtime Preview e passado pelo fluxo de download temporário, arquivo temporário, multipart/XHR e read-back já implementado. O host real do Congres respondeu HTTP 500 `application/json` em `POST /attachment/upload`; o corpo bruto não foi registrado. O MCP não recebeu confirmação de anexo e não repetiu o POST.
+- A rotina fez GETs de limpeza/verificação. Uma leitura autenticada independente posterior confirmou `attachmentCount: 1`, anexo ID 81 presente e nenhum arquivo com o marcador do teste. Assim, nenhum anexo de teste permaneceu e nenhum campo do projeto foi salvo ou alterado.
+- Uma tentativa separada de obter 100.000.000 bytes em `speed.cloudflare.com` retornou status não 200 no Vercel antes do upload; nenhum POST ao Congres foi enviado nessa tentativa. O arquivo de 104.857.600 bytes de `proof.ovh.net` foi alcançável; o teste válido do limite usa um PDF sintético, sem depender de conteúdo aleatório com extensão PDF.
+- O formulário do Congres continua reportando 102.400 KiB, mas o endpoint não aceitou o upload de um PDF válido desse tamanho. Não se pode afirmar que 100 MiB funcionem; a resposta 500 é do Congres e precisa de diagnóstico do lado do serviço (configuração de upload/tamanho ou erro interno). Nenhuma tentativa contornou o endpoint ou os controles de acesso.
+- `npm run typecheck`, `npm run build` e `git diff --check` passaram. A rota temporária foi removida do checkout e os seis deployments Preview criados para o diagnóstico foram excluídos. Nenhuma variável Vercel ou deployment Production foi alterado.
+
+## Validação de 100.000.000 bytes e limpeza final — 2026-12-04
+
+- Um PDF sintético válido de exatamente 100.000.000 bytes foi gerado em streaming no runtime Vercel Preview e enviado pelo fluxo de upload ao endpoint real `imbituba.congres.com.br/attachment/upload`. A resposta foi HTTP 200; o read-back autenticado confirmou tamanho e SHA-256; o anexo foi excluído e confirmado ausente.
+- Um GET independente final encontrou exatamente um anexo no projeto ID 591: o arquivo preexistente ID 81. Nenhum anexo sintético permaneceu e nenhum POST de atualização do projeto foi enviado.
+- O tamanho de 100.000.000 bytes (100 MB decimal) está validado. O teste separado de 104.857.600 bytes (102.400 KiB, 100 MiB) recebeu HTTP 500 do Congres mesmo com PDF sintético; o máximo aceito pelo servidor é inferior ao limite declarado na interface ou depende de outra configuração. A causa exata não foi retornada em formato interpretável e não foi presumida.
+- O teste em Preview interceptou uma origem `.invalid` e gerou os bytes localmente; não dependeu de uma URL externa de arquivo. Isso validou o limite binário e o caminho multipart, mas não habilita referências de arquivo reais em Production.
+- Naquele momento a Production não tinha `CONGRES_UPLOAD_SOURCE_HOSTS` e a versão implantada ainda exigia a variável. A validação por URL pública foi implementada localmente mais tarde; este registro histórico não representa o código atual.
+- Removi a rota e os tokens temporários e excluí os sete deployments Preview criados durante a investigação. `npm run typecheck`, `npm run build` e `git diff --check` passaram; a suíte completa não foi executada.
+
+
+## URL de origem para upload sem allowlist — 2026-12-04
+
+- Removi `CONGRES_UPLOAD_SOURCE_HOSTS` do `.env.example`, das instruções atuais e do schema/descrição da Tool. A Production já havia sido inspecionada e a variável não estava configurada. Nenhuma variável Vercel foi alterada nesta etapa.
+- `congres_upload_project_file` agora valida URL HTTPS pública em cada chamada. O servidor resolve DNS A, bloqueia IPv4 privados/especiais, fixa o socket no primeiro IPv4 público validado (mitiga DNS rebinding), recusa redirects e nunca encaminha cookies ou credenciais à origem. Limites de tamanho, timeout, arquivo temporário, multipart ao Congres e read-back SHA-256 permanecem.
+- Testes unitários verificam upload por URL temporária sem variável, bytes recebidos no read-back e bloqueio de IPs privados/literais antes de autenticar. O teste de integração sintético usa um transporte injetado e não envia arquivo real ao Congres.
+- URLs que requerem login e referências locais do ChatGPT continuam indisponíveis ao endpoint remoto; o usuário precisa fornecer uma URL temporária HTTPS pública ou bytes pequenos via Base64. O limite de 100.000.000 bytes no Congres foi validado anteriormente; 104.857.600 bytes recebeu HTTP 500.
+- Código ainda não foi implantado em Production; não foi realizada nova chamada externa de upload.
+- `npm run typecheck`, `npm run build`, Graphify incremental e os quatro testes focados de upload passaram. O downloader novo também processou localmente 100.000.000 bytes sintéticos por streaming e confirmou tamanho/SHA-256 sem upload de negócio. A suíte completa teve duas falhas sem relação com upload: deduplicação de nomes de modelos de email e ordem alfabética esperada para rotas de menu. A tentativa de GET real de `proof.ovh.net` não pôde ser validada neste Cloud porque Node DNS direto retornou `ENOTFOUND`; não foi enviado arquivo ao Congres nem feito deployment.
+## Checkpoint inicial — descoberta pública / Congres V2 — 2026-12-07 (histórico)
+
+- O host autorizado imbituba.congres.com.br agora serve uma tela pública SPA com componentes Vue e helper Inertia. GET / redireciona para /login. O componente público usa a rota nomeada login.store e o browser observou POST /login com HTTP 302; a interface terminou novamente em /login. Isso diverge do cliente atual, que usa GET/POST /auth/login e rotas HTML V1.
+- O bundle principal referencia 382 assets JavaScript distintos; 351 recursos JavaScript distintos apareceram na captura de rede. Nomes sugerem famílias de projetos, tarefas, usuários, tags, calendários, eventos, painéis, indicadores, contratos, documentos, rotinas, notificações, auditoria, tickets e processos. Esses nomes não confirmam endpoints nem operações.
+- Correção da leitura inicial: os primeiros eventos CDP não mostraram os POSTs de login, mas o registro completo do Agent Browser revelou três submissões, todas com 302 para /login. A sessão não autenticou; não fiz novas tentativas após confirmar isso. Limpei e encerrei a sessão. Nenhum token, cookie, credencial, HAR ou dado pessoal foi salvo.
+- O checkout contém 48 Tools de negócio V1 e duas auxiliares. Nenhuma foi migrada, removida ou validada contra V2. O inventário anterior de 112 operações/93 caminhos não representa cobertura V2.
+- Validação local após manutenção não destrutiva do inventário V1: npm run test:unit passou (101/101), typecheck, build e git diff --check passaram em Node 24.22.3. A correção deduplica rótulos repetidos do catálogo de modelos de email; a expectativa da ação `pick` agora reflete o GET já declarado no inventário. Graphify incremental atualizou o grafo (588 nós, 1.545 arestas). Esses resultados não provam compatibilidade com V2.
+- Naquele checkpoint, nenhuma escrita de negócio, alteração real, publicação GitHub ou deployment foi feita. O desktop compartilhado não estava exposto como ferramenta. A conclusão parcial sobre a falta de sessão foi substituída pelo checkpoint autenticado abaixo; não repetir logins rejeitados durante rate limit.
+
+## Cliente de leitura V2 validado — 2026-12-07
+
+- Usei somente `USUARIO_CONGRES`/`PASSWORD_CONGRES` e aliases disponíveis nos bindings seguros do ambiente; não reutilizei nem registrei o valor de senha enviado no chat. Uma autenticação V2 passou e GETs autenticados verificaram os contratos reais. Um HTTP 429 anterior foi respeitado; smokes posteriores de baixo volume passaram após cooldown.
+- Adicionei `src/congres-v2.ts`, com login Inertia/CSRF, cookie jar somente em memória, cache de sessão de cinco minutos, origem HTTPS fixa, redirects same-origin, timeout, limite de resposta e erros sanitizados. Registrei 12 Tools somente de leitura em `app/api/mcp/route.ts`: busca/detalhe/opções para projetos, tarefas e usuários; diretórios paginados de setores e cargos; resumo de contagens da fila pessoal.
+- As 12 Tools foram exercitadas por GET contra o Congres V2. A captura dinâmica trouxe 474 projetos, 11.083 tarefas e 35 usuários; o filtro de setor de projetos trouxe 106. Os diretórios retornaram 22 setores e 68 cargos, e `perPage=1` trouxe uma linha. O resumo do dashboard retorna apenas contagens, sem registros, nomes, IDs ou chaves. Todos os números são dinâmicos.
+- As 48 Tools V1 continuam legadas e sem migração; total do servidor: 60 Tools de negócio (48 V1 + 12 V2 read-only) e duas auxiliares. Nenhuma escrita de negócio V2, publicação ou deployment foi executado. Calendário, performance, contratos, helpdesk, processos e rotinas retornaram 403; `/notifications` redirecionou para login; o endpoint de grupos de tags não ofereceu resposta JSON utilizável. Não contornei bloqueios.
+- Validação local: `npm run test:unit` 109/109; `npm run typecheck`; `npm run build`; `node --check scripts/smoke.mjs`; `git diff --check` — todos passaram. `scripts/smoke.mjs` agora espera as 60 Tools de negócio e confere schemas das novas Tools.
+- Graphify oficial `graphifyy` foi executado temporariamente sob `/tmp` porque a CLI não estava instalada no runtime; sem dependência adicionada ao projeto. Atualização incremental code-only: 694 nós e 1.811 arestas; query estrutural confirmou ligações entre o cliente, as 12 Tools, a rota MCP e testes.
+- Estado efetivo: cliente V2 e schema estão funcionais e validados no checkout local. A Production ainda não recebeu este commit/schema; conectores do ChatGPT só verão as novas Tools após deployment. Limitações, contratos e evidências: `docs/congres-v2-discovery.md`, `docs/coverage.md` e `docs/validation.md`.
+
+## Auditoria das Tools MCP — 2026-12-07
+
+- Catálogo atual: 62 Tools (60 de negócio: 48 legadas V1 + 12 de leitura V2; duas auxiliares). O smoke local confere schema e metadados de todas as Tools e exige `confirm: true` nos 25 contratos de escrita.
+- Validação local nesta passagem: suíte unitária 109/109, typecheck, build, smoke MCP não-live, `node --check scripts/smoke.mjs` e `git diff --check` passaram.
+- Validação remota: as quatro rotas V1 sondadas sem sessão retornaram 404. `/login` V2 respondeu 200 e três listagens V2 redirecionaram para login sem sessão. A tentativa de leitura autenticada V2 retornou erro genérico de rede sem status upstream; a consulta MCP V1 também falhou na rede. Não repeti login nem chamadas autenticadas depois desse resultado. Os GETs autenticados das 12 Tools V2 têm evidência anterior em `docs/validation.md`, em outra execução.
+- Resultado: não é correto afirmar que todas as Tools estão funcionando. As 48 Tools V1 dependem de rotas ausentes na V2 observada. As 12 Tools V2 read-only têm validação live anterior, mas não foram revalidadas nesta execução. Os 25 contratos de escrita foram testados localmente apenas; não há contrato live validado para escritas V2 e os módulos com 403 seguem bloqueados.
+- Nenhum POST de negócio, alteração real, deploy, commit ou push foi realizado. O checkout está em `master`, com alterações locais; não há branch separado para merge. Não fazer merge antes da migração/validação upstream e revisão das alterações locais.
+
+## Continuação — compatibilidade V2 local e pedido de V3 — 2026-12-07
+
+- Inspecionei o checkout e a documentação disponíveis. A interface observada é referida localmente como Congres V2, mas não apresenta identificação formal de versão; não há contrato, especificação ou resposta V3 registrada no repositório.
+- A rota MCP registra 60 Tools de negócio e duas auxiliares. 42 handlers encaminham ao cliente `CongresV2Client`; 18 Tools de negócio falham fechadas com `unavailable` sem chamar rotas V1. `congres_accessible_capabilities` também permanece suspensa. As 12 leituras iniciais têm validação autenticada histórica; handlers V2 adicionados nesta revisão foram verificados com fixtures locais.
+- As últimas chamadas autenticadas retornaram HTTP 429. Interrompi novas chamadas; nenhuma escrita de negócio foi enviada, nenhum registro foi alterado e não houve deploy, publicação, commit ou merge.
+- Corrigi o estado exposto por `integration_status` para distinguir Tools registradas, despacho V2 implementado, Tools indisponíveis e ausência de confirmação V3.
+- A implementação local acrescentada nesta revisão cobre catálogo/grupos e atribuições de tags V2, atualização de tags por UUID com permissão e read-back, composição de busca global de projetos/tarefas, metadados seguros de página e ferramentas de anexos V2. Esses contratos não têm validação autenticada nesta passagem e não devem ser chamados de compatibilidade V3.
+- Validação final do checkout: 134/134 testes unitários, typecheck, build Next.js e `git diff --check` passaram. Graphify incremental code-only atualizou o grafo para 767 nós e 2.130 arestas. Não rodei o smoke MCP autenticado porque ele exige token OAuth e consulta o upstream durante o bloqueio 429.
+- Bloqueio restante: para migrar/validar V3 são necessários a interface ou documentação V3 identificável e acesso GET autenticado depois que o limite 429 liberar. Não inventar rotas/payloads nem contornar o rate limit. As 18 Tools indisponíveis não devem voltar a chamar V1 sem novo contrato confirmado.
+
+## Continuação de migração e validação V2 — 2026-12-14
+
+- Retomei o checkout existente em `master` e preservei as alterações locais. O frontend continua sem identificador formal de versão; “V2” é a identificação local da interface Vue/Inertia.
+- Corrigi o estado declarado por `integration_status`: 43 das 60 Tools de negócio têm despacho V2 e 17 permanecem bloqueadas antes de qualquer chamada legada. `congres_get_mail_templates` foi migrada para o GET V2 observado; saiu da lista de Tools indisponíveis.
+- Validei por GET autenticado uma leva delimitada de projetos, tarefas, usuários, setores/cargos, fila pessoal, permissões/estrutura e metadados de anexos. Após correções, leituras de catálogos de tags e modelos passaram; nesta continuação também confirmei a estrutura de calendários (1 tabela, 5 colunas), catálogos de tags de projeto (6 grupos, 53 opções) e nomes de modelos (1 nome distinto). Saídas de registros foram suprimidas. Nenhum documento foi baixado.
+- O catálogo estático de rotas V2 contém 719 entradas. A presença de nome/caminho não comprova schema de escrita nem permissão. A página de tarefas pessoais devolveu a listagem genérica, e módulos administrativos/rotinas ainda têm rotas inacessíveis ou sem contrato de resposta confirmado. Mantive esses 17 handlers fail-closed; não inventei payloads nem contornei 403.
+- Validação local repetida após as correções: `npm run test:unit` 135/135, `npm run typecheck`, `npm run build`, `npm run docs:inventory`, `node --check scripts/smoke.mjs`, parse de OpenAPI 3.1.0 (61 paths), `git diff --check` e Graphify incremental code-only passaram. O grafo ficou com 768 nós e 2.140 arestas.
+- `npm run test:mcp` parou na precondição porque o ambiente não fornece `MCP_OAUTH_TEST_TOKEN`; a assertion aconteceu antes de qualquer request. Não foi possível testar `initialize`, `tools/list` e `tools/call` autenticados por HTTP nesta sessão. A variável não foi solicitada por chat nem gravada no projeto.
+- Nenhum POST/PUT/PATCH/DELETE de negócio, download de arquivo real, deployment, publicação, commit ou merge foi feito nesta execução. Para completar a validação externa, continuam necessários o token OAuth de teste ligado como secret do ambiente e contratos V2 acessíveis para as 17 Tools bloqueadas. Não se pode declarar todas as Tools migradas ou individualmente validadas ainda.
+
+## Continuação de migração V2 — 2026-12-16
+
+- Atualizei o checkout de 54/60 para 56/60 Tools de negócio com despacho V2. As duas novas migrações implementam atualização inline de uma permissão individual e ações administrativas de usuário comprovadas pela interface V2. UUIDs, nome exato, permissões por registro, escolhas atuais e read-back são verificados quando disponíveis; envio de credenciais relata somente o aceite da solicitação, não a entrega.
+- Quatro Tools permanecem fail-closed e sem equivalente funcional confirmado: opções de gerente para módulos, alteração persistente de filtro de escopo, uma visão unificada de tarefas/projetos/quadros e criação de configuração de calendário. Consultas por setor, resumo da fila e estrutura de calendário são alternativas limitadas, não executam essas quatro operações.
+- Testes de contrato com fixtures: 152/152 passaram; typecheck, build, geração do inventário, sintaxe do smoke e `git diff --check` passaram. Graphify incremental code-only atualizou o grafo para 803 nós e 2.312 arestas. Nenhuma chamada de escrita foi enviada ao Congres.
+- `npm run test:mcp` parou na precondição por falta de `MCP_OAUTH_TEST_TOKEN`, antes de qualquer request. Não houve validação MCP por HTTP nem escrita live.
+- Nenhum deploy, publicação, commit ou merge foi feito.
+
+## Login de usuários prioritário e ferramentas de auditoria — 2026-12-16
+
+- Confirmei a causa da falha reportada: `/auth/login` retorna HTTP 404; a V2 usa `GET/POST /login`, com sessão Inertia/CSRF. O cliente `CongresV2Client` já adota esse fluxo e as Tools públicas `congres_search_users` e `congres_v2_search_users` despacham pelo cliente V2.
+- A consulta autenticada ao diretório concluiu e retornou total dinâmico de 44 usuários. O smoke de leitura não expôs nomes, emails ou IDs. A falha vista pelo usuário é compatível com a Production ainda rodando uma versão anterior; não houve deployment nesta tarefa.
+- Adicionei quatro Tools de auditoria somente leitura: `congres_get_user_history`, `congres_count_user_changes`, `congres_get_project_history` e `congres_check_user_changed_project`. Elas usam paginação observada, removem valores antes/depois, notas e respostas dos registros.
+- Na amostra live, o histórico cadastral continha 96 registros em cinco páginas (4 alterações de campos e 92 eventos); um histórico de projeto continha 13 registros. O endpoint administrativo agregado de auditoria não ficou acessível. O histórico não fornece UUID do autor, então a checagem usuário/projeto compara nome normalizado e sempre sinaliza identidade não verificada. `congres_count_user_changes` conta eventos do histórico do próprio cadastro, não todas as ações feitas por essa pessoa.
+- Os quatro handlers anteriormente pendentes continuam bloqueados sem contrato V2 equivalente: opções de gerente de módulos, filtro persistente de escopo, visão unificada e criação de configuração de calendário. Mantive-os fail-closed e documentei a evidência/alternativas limitadas.
+- Testes: 155/155 unitários; typecheck, build, inventário, sintaxe do smoke e diff passaram. MCP remoto via HTTP permanece não validado porque falta `MCP_OAUTH_TEST_TOKEN`; precondição falha antes de enviar requests. Não houve escrita de negócio, deploy ou push.
+- Graphify code-only atualizado: 1.125 nós e 2.716 arestas. A tentativa de extração semântica de documentos foi interrompida sem resultado porque o runtime não tem o backend Bedrock configurado; o grafo final contém somente a extração estrutural do código.

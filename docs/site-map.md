@@ -2,6 +2,8 @@
 
 Discovery do frontend em 2026-11-27, limitado a `https://imbituba.congres.com.br/`. A inspeção inicial foi somente de leitura, usando credenciais do ambiente seguro e sem enumeração de IDs ou scanning. Depois, o usuário autorizou uma atualização restrita em um projeto de teste; a Tool MCP confirmou os valores por leituras independentes. Nenhum HTML bruto, ID, cookie, CSRF ou credencial foi salvo.
 
+Este mapa descreve a navegação legada V1 e não a interface Vue/Inertia atual. Para rotas V2 observadas em 2026-12-07, consulte `docs/congres-v2-route-catalog.json` e `docs/congres-v2-discovery.md`.
+
 ## Cobertura do frontend
 
 O menu desta conta expôs 30 rotas. Na inspeção inicial, 29 carregaram com HTTP 200; `/performance/model/dashboard` excedeu o limite padrão de 1,5 MB. Em 2026-12-01, a rota foi lida com limite específico de 4 MB e saída estrutural sem valores.
@@ -26,39 +28,39 @@ Também foram catalogados 46 arquivos JavaScript e 15 CSS. Os scripts JavaScript
 - O formulário GET de edição em `/task/task/update?id=…` retornou HTTP 200 e mostrou os campos da tarefa. O POST não foi enviado.
 - Uma tentativa sem o `id` exigido para `/task/task/view` retornou HTTP 403. Não houve tentativa de descobrir um ID ou contornar o controle.
 - O frontend usa `GET /site/search?search=…`. A resposta contém `events`, `projects`, `tasks` e `minutes`. Consultas com resultados confirmaram itens de projeto e tarefa com um único campo `label` HTML e link interno de detalhe; `congres_search_global` retorna apenas ID/título dessas duas categorias. Eventos e atas permaneceram vazios nas consultas, então a Tool mostra somente suas contagens.
-- Na inspeção inicial, quatorze rotas autenticadas de referência, quadros, dashboards, tags, rotinas, calendário, tarefas e modelos retornaram HTTP 200. Uma releitura em 2026-11-30 consultou 19 rotas GET numa sessão; 18 retornaram HTTP 200 e `/performance/model/dashboard` excedeu o limite padrão. Em 2026-12-01, a rota foi lida com limite específico de 4 MB; `congres_get_page_structure` resume sete páginas fixas sem valores de linha. Os arrays embutidos de tipos de evento/cargos têm contratos MCP minimizados, e quadros/dashboards de trabalho e a lista de modelos têm Tools limitadas. A lista de rotinas estava vazia; o MCP expõe somente nome, ativo/compartilhado e contagens, e suas três ações de mutação usam contratos observados no JavaScript e GET de retorno, sem POST ou permissão validada ao vivo. Clone GET, itens e atribuições seguem desabilitados.
+- Na inspeção inicial, quatorze rotas autenticadas de referência, quadros, dashboards, tags, rotinas, calendário, tarefas e modelos retornaram HTTP 200. Uma releitura em 2026-11-30 consultou 19 rotas GET numa sessão; 18 retornaram HTTP 200 e `/performance/model/dashboard` excedeu o limite padrão. Em 2026-12-01, a rota foi lida com limite específico de 4 MB; `congres_get_page_structure` resume sete páginas fixas sem valores de linha. A lista de rotinas estava vazia; o MCP expõe nome, ativo/compartilhado e contagens. `congres_manage_routines` atende criar/editar/excluir e agora clonar com confirmação; nenhuma mutação de rotina foi enviada ao vivo. Exclusão de itens/atribuições permanece catalog-only por falta de IDs e contrato de retorno.
 - Em 2026-12-03, a página `/user/index` foi lida com busca por nome, email, CPF, setor e status, com dez itens por página. O detalhe GET mais formulário de atualização expõem os campos de perfil descritos em [tools.md](tools.md); as Tools de perfil não retornam senha/avatar/CSRF, e CPF/contatos só aparecem quando um perfil específico foi solicitado. `/user/list-permission` e seis preflights GET mostraram opções/valores de permissão; uma Tool de atualização de permissão exige confirmação e read-back. A página `/user/managers` mostrou opções de usuário e módulos, mas o estado/efeito do POST não foi confirmado.
-- `/user/delete`, `/user/del-permission`, `/user/send-email` e exportação do diretório permanecem mapeados sem Tool: métodos/respostas não foram validados, envio de email pode ter efeito externo e exportação pode retornar dados em massa. `/user/managers` tem POST visível, sem contrato de read-back. Nenhuma dessas ações foi chamada. `/mail-template/create`, `/mail-template/update`, `/mail-template/view` e `/task/task/pick` também permanecem mapeadas; quando o método ou parâmetros não estavam declarados, não foram acionados.
+- As ações `/user/delete`, `/user/del-permission`, `/user/send-email` e POST `/user/managers` estão ligadas a `congres_manage_user_admin_action`, com aprovação explícita, alvo exato e uma chamada por ação; nenhuma mutação foi enviada ao vivo. Exportação em massa está bloqueada e tem como alternativa a busca paginada `congres_search_users`. `congres_manage_task_auxiliary_action` cobre anexar, assumir ou enviar email de tarefa; `congres_manage_project_auxiliary_action` cobre compartilhar, materializar e favoritar; ambas ainda não foram exercitadas no Congres. `congres_manage_mail_templates` cobre clone/delete por nome exato. Criar/editar/detalhar modelos e outras operações sem método/schema acessível aparecem como `catalog_only` com motivo no inventário.
 
-`docs/api-inventory.md` e `getObservedOperations()` mantêm o catálogo com 111 entradas em 92 caminhos distintos. A tabela registra `capabilityGroup`, módulo, operação, método, evidências, parâmetros de query, nomes de campos do body e se há Tool MCP correspondente. O marcador `<groupId>` representa os IDs numéricos dinâmicos dos grupos; nenhum ID real de grupo ou registro é incluído.
+`docs/api-inventory.md` e `getObservedOperations()` mantêm o catálogo com 112 entradas em 93 caminhos distintos. A tabela registra `capabilityGroup`, módulo, operação, método, evidências, parâmetros de query, nomes de campos do body e se há Tool MCP correspondente. O marcador `<groupId>` representa os IDs numéricos dinâmicos dos grupos; nenhum ID real de grupo ou registro é incluído.
 
-| Módulo | Entradas | Tools de negócio habilitadas |
+| Módulo | Entradas | Operações executáveis |
 |---|---:|---:|
-| Calendário | 3 | 1 |
-| Modelos de email | 6 | 1 |
+| Calendário | 3 | 2 |
+| Modelos de email | 6 | 3 |
 | Notificações | 1 | 0 |
 | Desempenho | 2 | 1 |
 | Perfil | 1 | 1 |
-| Projetos | 27 | 16 |
+| Projetos | 27 | 22 |
 | Referências | 10 | 10 |
-| Rotinas | 8 | 5 |
-| Escopos | 3 | 0 |
+| Rotinas | 8 | 6 |
+| Escopos | 3 | 1 |
 | Busca | 1 | 1 |
 | Sessão/escopo | 9 | 8 |
 | Tags | 9 | 9 |
-| Tarefas | 15 | 10 |
-| Usuários e permissões | 16 | 11 |
-| **Total** | **111** | **75** |
+| Tarefas | 15 | 14 |
+| Usuários e permissões | 17 | 16 |
+| **Total** | **112** | **95** |
 
 ## Evidência e permissões
 
-O catálogo distingue `read_http_200`, `route_http_200`, `route_visible_uninspected`, `form_visible`, `control_visible`, `script_reference`, `write_http_200` e `write_readback_verified`. Foram validados os contratos de busca e detalhe de tarefas/projetos, formulário de criação, cópia, exclusão, busca global minimizada, campos dinâmicos, catálogos de tags/referências, oito visões de trabalho e sete páginas resumidas por estrutura, incluindo o painel de desempenho do modelo com teto de resposta de 4 MB. As sete ações POST na taxonomia de tags e as seis ações POST dos catálogos de referência foram mapeadas do JavaScript do frontend e testadas somente com transporte sintético; respostas e permissões ainda não foram validadas ao vivo. O POST de exclusão de anexo recebeu HTTP 200 durante a limpeza do arquivo de teste, mas sua resposta não forneceu confirmação de sucesso identificável; permanece sem Tool.
+O catálogo distingue `read_http_200`, `route_http_200`, `route_visible_uninspected`, `form_visible`, `control_visible`, `script_reference`, `write_http_200` e `write_readback_verified`. Foram validados os contratos de busca e detalhe de tarefas/projetos, formulário de criação, cópia, exclusão, busca global minimizada, campos dinâmicos, catálogos de tags/referências, oito visões de trabalho e sete páginas resumidas por estrutura, incluindo o painel de desempenho do modelo com teto de resposta de 4 MB. As sete ações POST na taxonomia de tags e as seis ações POST dos catálogos de referência foram mapeadas do JavaScript do frontend e testadas somente com transporte sintético; respostas e permissões ainda não foram validadas ao vivo. A remoção de anexo agora está associada a `congres_delete_project_file`, que exige confirmação e tenta verificar a ausência do mesmo ID por GET; não foi exercitada ao vivo.
 
-Esses sinais não constituem uma matriz de permissões do Congres. As operações de criação, edição, cópia e exclusão foram validadas em registros sintéticos autorizados; não comprovam autorização para outros registros, papéis ou operações. A página HTTP 200, link ou formulário visível isoladamente não demonstra autorização do backend. O endpoint `/task/routine/clone` usa GET no frontend e foi mantido desabilitado por poder ter efeito colateral.
+Esses sinais não constituem uma matriz de permissões do Congres. As operações de criação, edição, cópia e exclusão foram validadas em registros sintéticos autorizados; não comprovam autorização para outros registros, papéis ou operações. A página HTTP 200, link ou formulário visível isoladamente não demonstra autorização do backend. A clonagem de rotina usa GET no frontend e está associada a `congres_manage_routines`, com confirmação explícita e sem execução ao vivo por poder ter efeito colateral.
 
 ## Comparação com o MCP
 
-O MCP tem 32 Tools: 30 de negócio (dezesseis de leitura e catorze de escrita), status local e catálogo informativo. `congres_get_work_view` atende oito páginas fixas de tarefas/projetos, retornando até dez títulos com situação/prioridade e sem IDs. `congres_get_page_structure` lê sete páginas fixas e expõe somente metadados estruturais, sem valores de registros, IDs, CSRF ou HTML. `congres_update_own_profile` é limitada aos campos descritivos do próprio perfil; não altera credenciais, função, escopo ou avatar, e seu POST não foi testado ao vivo. `congres_set_scope_filter` cobre sete formulários e altera somente o filtro da página na sessão; não edita registros, e seus POSTs não foram testados ao vivo. As Tools de negócio incluem cinco escritas de projeto, três de tarefa, uma atualização de perfil, uma de filtro de escopo e uma para cada taxonomia global de tags/referências e rotinas. Os POSTs de tarefa, perfil, filtro de escopo, rotina e taxonomias não foram testados ao vivo; não há exclusão de tarefa mapeada, portanto não existe reversão para testar criação de tarefa. Sessenta e cinco entradas estão habilitadas e 39 seguem sem execução MCP. As 104 operações estão agrupadas em seis capability groups; essa classificação não habilita outras operações. O catálogo dinâmico lista os caminhos de menu visíveis na sessão atual. Não há proxy HTTP genérico.
+O MCP tem 50 Tools: 48 de negócio (23 de leitura e 25 de escrita), status local e catálogo informativo. `congres_get_work_view` atende oito páginas fixas de tarefas/projetos, retornando até dez títulos com situação/prioridade e sem IDs. `congres_get_page_structure` lê sete páginas fixas e expõe somente metadados estruturais, sem valores de registros, IDs, CSRF ou HTML. `congres_update_own_profile` é limitada aos campos descritivos do próprio perfil; não altera credenciais, função, escopo ou avatar. `congres_set_scope_filter` cobre sete formulários e altera somente o filtro da página na sessão. As novas Tools administrativas usam ações tipadas e confirmação explícita; seus POSTs não foram enviados ao vivo. Das 112 entradas, 95 são executáveis, uma tem alternativa limitada e 16 são apenas catalogadas com razão explícita. As 112 operações estão agrupadas em seis capability groups; a lista de cada entrada e sua associação fica em [api-inventory.md](api-inventory.md). O catálogo dinâmico lista os caminhos de menu visíveis na sessão atual. Não há proxy HTTP genérico.
 
 ## Limites
 

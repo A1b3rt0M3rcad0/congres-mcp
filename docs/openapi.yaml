@@ -3,10 +3,11 @@ info:
   title: Congres Imbituba web-list contract (observed subset)
   version: 1.1.0
   description: >-
-    Observed HTML forms, AJAX actions and read-only list routes supporting the
-    MCP tools. This is not an official public API. Do not generate a generic
-    client or expose session cookies. See docs/discovery.md for evidence and
-    limits.
+    Legacy V1 observed HTML forms, AJAX actions and read-only list routes.
+    This OpenAPI document does not describe the current Vue/Inertia V2
+    integration and is not an official public API. Do not generate a generic
+    client or expose session cookies. See docs/discovery.md and
+    docs/congres-v2-discovery.md for evidence and limits.
 servers:
   - url: https://imbituba.congres.com.br
 paths:
@@ -412,9 +413,11 @@ paths:
         exactly one of plain-text description or sanitized descriptionHtml.
         Formatted HTML retains allowlisted tags, colors, highlights, spacing,
         and text styles; active markup and unsafe attributes/styles are removed.
-        If descriptionHtml has no Status line, MCP adds one matching the
-        selected status so future status edits remain coherent. This is not a
-        generic form submission endpoint.
+        The description's Status line describes delivery progress and may
+        differ from the project's overall status. If descriptionHtml has no
+        Status line, MCP adds one using the selected status as a default; an
+        explicit non-empty line is preserved. This is not a generic form
+        submission endpoint.
       security:
         - CongresSession: []
       requestBody:
@@ -701,12 +704,15 @@ paths:
         enforces Hecson Rodovalho Faria for Banco de Projetos. A sector change
         updates the existing project ID; it does not clone a project or call
         document/task routes.
-        The MCP also replaces the body with allowlisted formatted HTML. It confirms the
-        stored HTML from an independent GET of the same edit form, so style-
-        only changes are recognized. It preserves the current body when only
-        non-description project fields change. When replacing the description,
-        a missing Status line is added using the current/requested status and a
-        conflicting Status line is rejected.
+        The MCP also replaces the body with allowlisted formatted HTML. It
+        confirms the stored HTML from an independent GET of the same edit form,
+        so style-only changes are recognized. It preserves the current body
+        when only non-description project fields change. A description Status
+        line represents delivery status and may differ from Project[status].
+        An explicit non-empty line is preserved; when a replacement omits the
+        line, MCP adds the current/requested overall status as a default. The
+        `status` input changes Project[status] only and does not rewrite an
+        existing description line.
         MCP constructs this form only after resolving one authorized numeric
         project ID or a unique exact project title, keeps the observed CSRF
         value, changes only explicitly requested fields, disables attachment
@@ -788,7 +794,7 @@ paths:
       x-mcp-enabled: true
       x-mcp-tool: congres_get_tag_catalog, congres_manage_project_tag_catalog
       x-access-evidence: read_http_200
-      x-mcp-output: { module: project, groups: [{ name: string, tags: [{ name: string, order: integer }], required: boolean, multiple: boolean, recursive: boolean, minRole: string }] }
+      x-mcp-output: { module: project, groups: [{ name: string, tags: [{ name: string, order: 'integer | null' }], required: boolean, multiple: boolean, recursive: boolean, minRole: string }] }
     post:
       summary: Change the scope filter on the project tag page
       security:
@@ -1368,7 +1374,7 @@ paths:
                   minutes: { type: array, items: {} }
       x-mcp-enabled: true
       x-item-schema-validated: partial
-      x-mcp-output: { projects: [{ id: string, name: string }], tasks: [{ id: string, title: string }], truncated: { projects: boolean, tasks: boolean }, otherResultCounts: { events: integer, minutes: integer } }
+      x-mcp-output: { projects: [{ id: string, name: string }], tasks: [{ id: string, title: string }], truncated: { projects: boolean, tasks: boolean }, otherResultCounts: { events: integer | null, minutes: integer | null } }
       x-access-evidence: read_http_200_with_project_task_results
   /project/project/index:
     get:
@@ -1385,21 +1391,21 @@ paths:
           explode: true
           schema:
             type: array
-            items: { type: string, pattern: '^\\d{1,12}$' }
+            items: { type: string, pattern: '^\d{1,12}$' }
         - name: 'ProjectSearch[scope_id][]'
           in: query
           style: form
           explode: true
           schema:
             type: array
-            items: { type: string, pattern: '^\\d{1,12}$' }
+            items: { type: string, pattern: '^\d{1,12}$' }
         - name: 'ProjectSearch[user_id][]'
           in: query
           style: form
           explode: true
           schema:
             type: array
-            items: { type: string, pattern: '^\\d{1,12}$' }
+            items: { type: string, pattern: '^\d{1,12}$' }
         - name: 'ProjectSearch[status][]'
           in: query
           style: form
@@ -1422,7 +1428,7 @@ paths:
       x-mcp-tool: congres_search_projects
       x-access-evidence: mcp_output_contract_validated
       x-mcp-input-fields: [query, status, tagId, sector, manager, page]
-      x-mcp-output: { page: integer, count: integer, hasMore: boolean, items: [{ id: string, name: string, year: integer|null, status: string|null, priority: string|null, sector: string|null }] }
+      x-mcp-output: { page: integer, count: integer, totalCount: integer|null, hasMore: boolean, items: [{ id: string, name: string, year: integer|null, status: string|null, priority: string|null, sector: string|null }] }
   /client/view-calendars-structure:
     get:
       summary: Read calendar structure metadata
@@ -1498,9 +1504,11 @@ paths:
       description: >-
         The directory has ten rows per page. The MCP can list one page or
         filter by name, email, CPF, scope or status; every call returns at most
-        ten rows and omits CPF from list results. The export control is mapped
-        for documentation but is not exposed because it can return a bulk
-        personal-data extract.
+        ten rows and omits CPF from list results. The status column also shows
+        either "Nunca acessou" or a local date/time. MCP exposes `hasLoggedIn`
+        and the displayed `lastAccessAt` without inferring a timezone. The export
+        control is mapped for documentation but is not exposed because it can
+        return a bulk personal-data extract.
       security:
         - CongresSession: []
       parameters:
@@ -1534,7 +1542,7 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Authenticated directory HTML. MCP output is limited to ID, name, email, scope and status.
+          description: Authenticated directory HTML. MCP output is limited to ID, name, email, scope, account status and the access metadata visible in this row; CPF is omitted.
           content:
             text/html:
               schema: { type: string }
@@ -1552,17 +1560,23 @@ paths:
             email: string
             scope: { type: [string, 'null'] }
             status: { type: [string, 'null'], enum: [active, removed, null] }
+            hasLoggedIn: { type: [boolean, 'null'] }
+            lastAccessAt: { type: [string, 'null'], description: Local date/time as displayed (dd/mm/yyyy HH:mm:ss); timezone is not inferred. }
       x-access-evidence: read_http_200
-      x-response-evidence: http_200_schema_unknown
+      x-response-evidence: mcp_output_contract_validated
       x-mcp-kind: user_directory
   /user/create:
     get:
       summary: Read current user creation choices
+      description: >-
+        The HTML form contains scope and role lists. Cities use a Select2
+        remote search through /city/find?q=…; the MCP optionally returns the
+        matching city labels when cityQuery is supplied. It omits internal IDs.
       security:
         - CongresSession: []
       responses:
         '200':
-          description: Authenticated multipart form; MCP returns only current scope, role and city labels.
+          description: Authenticated multipart form; MCP returns current scope and role labels and can separately query city labels.
           content:
             text/html:
               schema: { type: string }
@@ -1571,7 +1585,7 @@ paths:
       x-mcp-enabled: true
       x-mcp-tool: congres_get_user_create_fields
       x-access-evidence: read_http_200
-      x-response-evidence: http_200_schema_unknown
+      x-response-evidence: mcp_output_contract_validated
     post:
       summary: Create a user account
       description: >-
@@ -1614,6 +1628,43 @@ paths:
       x-mcp-excluded-fields: ['Person[avatarUpload]', 'User[password_old]', 'User[password_raw]', 'User[password_confirm]']
       x-access-evidence: form_visible
       x-response-evidence: not_observed
+  /city/find:
+    get:
+      summary: Search city choices used by user forms
+      description: >-
+        Select2 is configured on the observed user form with a three-character
+        minimum and sends the search term as q. The JSON response contains
+        result labels and internal numeric IDs; MCP returns labels only. This
+        operation is used by the user create and update Tools.
+      security:
+        - CongresSession: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 3, maxLength: 120 }
+      responses:
+        '200':
+          description: JSON results from the observed remote city selector.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      required: [id, text]
+                      properties:
+                        id: { type: [integer, string] }
+                        text: { type: string, maxLength: 160 }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_get_user_create_fields, congres_create_user, congres_update_user
+      x-access-evidence: read_http_200
+      x-response-evidence: mcp_output_contract_validated
   /user/view:
     get:
       summary: Read one user profile
@@ -1629,7 +1680,7 @@ paths:
         - name: id
           in: query
           required: true
-          schema: { type: string, pattern: '^\\d{1,12}$' }
+          schema: { type: string, pattern: '^\d{1,12}$' }
       responses:
         '200':
           description: Authenticated user detail HTML.
@@ -1652,7 +1703,7 @@ paths:
         - name: id
           in: query
           required: true
-          schema: { type: string, pattern: '^\\d{1,12}$' }
+          schema: { type: string, pattern: '^\d{1,12}$' }
       responses:
         '200':
           description: Authenticated multipart update form.
@@ -1678,7 +1729,7 @@ paths:
         - name: id
           in: query
           required: true
-          schema: { type: string, pattern: '^\\d{1,12}$' }
+          schema: { type: string, pattern: '^\d{1,12}$' }
       requestBody:
         required: true
         content:
@@ -1724,7 +1775,7 @@ paths:
         - name: id
           in: query
           required: true
-          schema: { type: string, pattern: '^\\d{1,12}$' }
+          schema: { type: string, pattern: '^\d{1,12}$' }
       responses:
         '200': { description: Authenticated user-permission list HTML. }
         '302': { description: Session is absent or expired; redirects to login. }
@@ -1914,6 +1965,71 @@ paths:
       x-mcp-input-fields: [scope, confirm]
       x-access-evidence: form_visible
       x-response-evidence: not_observed
+  /note/add:
+    get:
+      summary: Load the project occurrence form
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: module, in: query, required: true, schema: { type: string, enum: [project] } }
+        - { name: target, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: type, in: query, required: true, schema: { type: string, enum: [ocurrence] } }
+      responses:
+        '200':
+          description: Observed authenticated HTML form with CSRF and ProjectNote[body].
+          content:
+            text/html:
+              schema: { type: string }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_add_project_occurrence
+      x-access-evidence: read_http_200
+    post:
+      summary: Add a project occurrence
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: module, in: query, required: true, schema: { type: string, enum: [project] } }
+        - { name: target, in: query, required: true, schema: { type: string, pattern: '^\d{1,12}$' } }
+        - { name: type, in: query, required: true, schema: { type: string, enum: [ocurrence] } }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [_csrf, 'ProjectNote[body]']
+              properties:
+                _csrf: { type: string }
+                'ProjectNote[body]': { type: string, minLength: 1, maxLength: 4000 }
+      responses:
+        '200': { description: POST response schema not observed; MCP attempts independent project-detail read-back. }
+        '302': { description: Redirect response schema not observed; MCP attempts independent project-detail read-back. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_add_project_occurrence
+      x-access-evidence: form_visible
+      x-response-evidence: not_observed
+  /attachment/delete:
+    post:
+      summary: Delete one project attachment
+      security:
+        - CongresSession: []
+      parameters:
+        - { name: id, in: query, required: true, description: Attachment ID returned by the selected project form, schema: { type: string, pattern: '^\d{1,12}$' } }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { type: string }
+      responses:
+        '200': { description: Observed once during cleanup; response semantics are unknown. MCP confirms deletion by rereading the project file list. }
+      x-mcp-enabled: true
+      x-mcp-tool: congres_delete_project_file
+      x-access-evidence: write_http_200
+      x-response-evidence: http_200_schema_unknown
 components:
   securitySchemes:
     CongresSession:
@@ -1930,7 +2046,7 @@ x-notes:
   - The MCP client handles CSRF and session cookies internally; callers must not supply raw cookies.
   - Project list page size was observed as ten even when requesting per-page=1.
   - The task and project detail and update forms were inspected only through one item already visible in the corresponding list; no record values were retained.
-  - No generic write, attachment upload, generic proxy or unverified route is exposed as a Tool. Project operations and tag/reference catalog actions use only observed forms/scripts, require explicit user approval and confirmation, and use independent reads where a stable read-back exists. Reference catalog POSTs and effective permissions have not been tested live; deleting an in-use reference is blocked.
+  - No generic write or HTTP proxy is exposed. Attachment upload, download and deletion are separate project-scoped Tools; deletion uses the exact file ID and verifies the updated project file list. Project occurrence creation uses its observed form, requires explicit approval and confirmation, and reports when the detail-page read-back cannot verify the text. These two new write flows have not been tested live. Project operations and tag/reference catalog actions use only observed forms/scripts, require explicit user approval and confirmation, and use independent reads where a stable read-back exists. Reference catalog POSTs and effective permissions have not been tested live; deleting an in-use reference is blocked.
   - The user directory Tool returns one page of up to ten names/emails/scopes/statuses, or one filtered page; it does not expose the bulk export. Profile responses include personal data from the selected user's update form, while password/avatar/CSRF values are excluded.
   - User account creation, profile edits and permission changes have Tools but their POSTs were not executed live. Permission output describes the selected interface values, not effective backend authorization.
   - User deletion, permission removal, email sending, and manager assignment remain mapped in docs/api-inventory.md but are not executable Tools because the method or response/read-back contract is incomplete. The directory export is also mapped but deliberately has no Tool.

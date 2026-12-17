@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CongresClient, CongresError, credentialsConfigured, getObservedOperations, getVisibleMenuRoutes, OBSERVED_OPERATIONS, type ProjectTagCatalogMutationInput } from '../src/congres.ts';
+import { Readable } from 'node:stream';
+import type { IncomingMessage } from 'node:http';
+import { CongresClient, CongresError, credentialsConfigured, getObservedOperations, getVisibleMenuRoutes, isPublicIpv4Address, OBSERVED_OPERATIONS, type ProjectTagCatalogMutationInput } from '../src/congres.ts';
 
 const env = { USUARIO_CONGRES: '111.111.111-11', PASSWORD_CONGRES: 'dummy-password-for-tests' };
 const loginPage = '<form><input name="_csrf" value="csrf-fixture"><input name="LoginForm[username]"><input name="LoginForm[password]"></form>';
@@ -159,6 +161,55 @@ function authenticatedFetch(listHtml: string, listPath: string, options: { redir
     }
     if (options.extraPages?.[url.pathname]) return reply(options.extraPages[url.pathname]);
     throw new Error('Unexpected test URL: ' + url.pathname);
+  };
+  return { fetcher, calls };
+}
+
+function userCreateFetch() {
+  const calls: Array<{ url: URL; init: RequestInit }> = [];
+  let createdFields: Record<string, string> | undefined;
+  const profileForm = (path: '/user/create' | '/user/update', fields: Record<string, string> = {}) => {
+    const create = path === '/user/create';
+    const select = (name: string, options: Array<[string, string]>, value: string) => `<select name="${name}">${options.map(([id, label]) => `<option value="${id}"${id === value ? ' selected' : ''}>${label}</option>`).join('')}</select>`;
+    return `<form action="${path}${create ? '' : '?id=401'}" method="post" enctype="multipart/form-data">
+      <input name="_csrf" value="csrf-fixture-user-create">
+      <input name="User[name]" value="${fields['User[name]'] ?? ''}"><input name="User[email]" value="${fields['User[email]'] ?? ''}"><input name="User[username]" value="${fields['User[username]'] ?? ''}">
+      ${select('User[scope_id]', create ? [['', 'Selecione'], ['8', 'Escopo Sintético']] : [['8', 'Escopo Sintético']], fields['User[scope_id]'] ?? '')}
+      <input name="Person[phone]" value="${fields['Person[phone]'] ?? ''}"><input name="Person[cellphone]" value="${fields['Person[cellphone]'] ?? ''}">
+      ${select('Person[role_id]', create ? [['', 'Selecione'], ['4', 'Cargo Sintético']] : [['4', 'Cargo Sintético']], fields['Person[role_id]'] ?? '')}
+      <input name="Person[role_extra]" value="${fields['Person[role_extra]'] ?? ''}">
+      ${select('Person[city_id]', create ? [['', 'Selecione']] : [['77', 'Cidade Sintética']], fields['Person[city_id]'] ?? '')}
+      <input name="Person[birthday]" value="${fields['Person[birthday]'] ?? ''}"><input name="Person[advisor_name]" value="${fields['Person[advisor_name]'] ?? ''}">
+      <input name="Person[advisor_email]" value="${fields['Person[advisor_email]'] ?? ''}"><input name="Person[advisor_cellphone]" value="${fields['Person[advisor_cellphone]'] ?? ''}">
+      <textarea name="Person[obs]">${fields['Person[obs]'] ?? ''}</textarea>
+    </form>`;
+  };
+  const directory = () => createdFields ? `<div class="row border-bottom">
+    <div>masked</div><div>${createdFields['User[name]']}</div><div>${createdFields['User[email]']}</div><div>Escopo Sintético</div>
+    <div>Ativo<br><small class="text-muted">Nunca acessou</small></div><div><a data-url="/user/view?id=401">Ver</a></div></div>` : '<table><tbody></tbody></table>';
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    calls.push({ url, init });
+    if (url.pathname === '/auth/login' && init.method !== 'POST') return reply(loginPage, 200, { 'set-cookie': '_csrf=csrf-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/login' && init.method === 'POST') return reply('', 302, { location: '/auth/router', 'set-cookie': 'PHPSESSID=session-fixture; Path=/; Secure; HttpOnly' });
+    if (url.pathname === '/auth/router') return reply('', 302, { location: '/task/task/mine' });
+    if (url.pathname === '/task/task/mine') return reply(authenticatedPage);
+    if (url.pathname === '/user/index') return reply(directory());
+    if (url.pathname === '/user/create' && (init.method ?? 'GET') === 'GET') return reply(profileForm('/user/create'));
+    if (url.pathname === '/city/find' && (init.method ?? 'GET') === 'GET') {
+      assert.equal(url.searchParams.get('q'), 'Cidade Sintética');
+      return new Response(JSON.stringify({ results: [{ id: 77, text: 'Cidade Sintética' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    if (url.pathname === '/user/create' && init.method === 'POST') {
+      assert.ok(init.body instanceof FormData);
+      createdFields = {};
+      init.body.forEach((value, key) => { if (typeof value === 'string') createdFields![key] = value; });
+      assert.equal(createdFields['Person[city_id]'], '77');
+      return reply('', 302, { location: '/user/index' });
+    }
+    if (url.pathname === '/user/update' && (init.method ?? 'GET') === 'GET' && url.searchParams.get('id') === '401') return reply(profileForm('/user/update', createdFields));
+    if (url.pathname === '/user/view' && url.searchParams.get('id') === '401') return reply('<a data-url="/user/update?id=401">Editar</a>');
+    throw new Error('Unexpected synthetic user creation request: ' + url.pathname);
   };
   return { fetcher, calls };
 }
@@ -715,6 +766,64 @@ test('searches observed task list with CSRF login, status filter and bounded out
   assert.equal(mock.calls.length, 5);
 });
 
+test('separates user account status from first and last access metadata', async () => {
+  const row = (id: number, name: string, status: string, access: string) => `<div class="row border-bottom">
+    <div class="col-12 col-md-2 text-truncate">masked</div><div class="col-12 col-md-2 text-truncate">${name}</div>
+    <div class="col-12 col-md-2">${name.toLowerCase().replaceAll(' ', '.')}@example.invalid</div><div class="col-12 col-md-2">Secretaria sintética</div>
+    <div class="col-12 col-md-2 text-md-center text-truncate">${status}<br><small class="text-muted">${access}</small></div>
+    <div class="col-12 col-md-2 text-right"><a data-url="/user/view?id=${id}">View</a></div>
+  </div>`;
+  const html = `${row(101, 'Usuária Sintética A', 'Ativo', 'Nunca acessou')}
+    ${row(102, 'Usuário Sintético B', 'Ativo', '03/12/2026 09:08:07')}
+    ${row(103, 'Usuário Sintético C', 'Removido', '31/02/2026 09:08:07')}
+    <a href="/user/index?page=2&amp;per-page=10">2</a>`;
+  const mock = authenticatedFetch(html, '/user/index');
+  const result = await new CongresClient(mock.fetcher, env).searchUsers({ page: 1 });
+
+  assert.deepEqual(result.items.map(({ id, status, hasLoggedIn, lastAccessAt }) => ({ id, status, hasLoggedIn, lastAccessAt })).sort((a, b) => a.id.localeCompare(b.id)), [
+    { id: '101', status: 'active', hasLoggedIn: false, lastAccessAt: null },
+    { id: '102', status: 'active', hasLoggedIn: true, lastAccessAt: '03/12/2026 09:08:07' },
+    { id: '103', status: 'removed', hasLoggedIn: null, lastAccessAt: null },
+  ]);
+  assert.equal(result.hasMore, true);
+});
+
+test('loads remote city options and resolves the exact city before synthetic user creation', async () => {
+  const mock = userCreateFetch();
+  const client = new CongresClient(mock.fetcher, env);
+  const baseOptions = await client.getUserCreateFields();
+  assert.deepEqual(baseOptions, { scopes: ['Escopo Sintético'], roles: ['Cargo Sintético'], cities: [] });
+  const cityOptions = await client.getUserCreateFields({ cityQuery: 'Cidade Sintética' });
+  assert.deepEqual(cityOptions.cities, ['Cidade Sintética']);
+
+  const result = await client.createUser({
+    name: 'Usuário Sintético', email: 'synthetic-user@example.invalid', cpf: '111.222.333-44',
+    scope: 'Escopo Sintético', role: 'Cargo Sintético', city: 'Cidade Sintética', confirm: true,
+  });
+
+  assert.deepEqual({ userId: result.userId, name: result.name, created: result.created, verified: result.verified }, {
+    userId: '401', name: 'Usuário Sintético', created: true, verified: true,
+  });
+  assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/user/create' && init.method === 'POST').length, 1);
+  assert.equal(mock.calls.filter(({ url }) => url.pathname === '/city/find').length, 2);
+});
+
+test('includes directory access metadata in a specifically requested user profile', async () => {
+  const list = `<div class="row border-bottom"><div>masked</div><div>Usuário Sintético</div><div>synthetic@example.invalid</div><div>Secretaria sintética</div><div>Ativo<br><small class="text-muted">03/12/2026 09:08:07</small></div><div><a data-url="/user/view?id=101">View</a></div></div>`;
+  const update = `<form action="/user/update?id=101" method="post" enctype="multipart/form-data">
+    <input name="_csrf" value="csrf-fixture"><input name="User[name]" value="Usuário Sintético"><input name="User[email]" value="synthetic@example.invalid"><input name="User[username]" value="11111111111">
+    <select name="User[scope_id]"><option value="1" selected>Secretaria sintética</option></select>
+    <select name="Person[role_id]"><option value="2" selected>Cargo sintético</option></select><select name="Person[city_id]"><option value="3" selected>Cidade sintética</option></select>
+  </form>`;
+  const detail = '<div><a data-url="/user/update?id=101">Editar</a></div>';
+  const mock = authenticatedFetch(list, '/user/index', { extraPages: { '/user/view': detail, '/user/update': update } });
+  const profile = await new CongresClient(mock.fetcher, env).getUserDetails({ userId: '101' });
+
+  assert.deepEqual({ status: profile.status, hasLoggedIn: profile.hasLoggedIn, lastAccessAt: profile.lastAccessAt }, {
+    status: 'active', hasLoggedIn: true, lastAccessAt: '03/12/2026 09:08:07',
+  });
+});
+
 test('strips the observed task detail id suffix so exact-title lookup uses the actual task name', async () => {
   const html = '<table><tr><td><a href="/task/task/view?id=42">Synthetic task (#42)</a></td><td>Project</td><td>Em andamento</td><td><a href="/project/project/view?id=7">Project</a></td></tr></table>';
   const mock = authenticatedFetch(html, '/task/task/index');
@@ -1073,6 +1182,7 @@ test('searches observed project list and maps verified status and priority label
     page: 1,
     count: 1,
     hasMore: true,
+    totalCount: null,
     items: [{ id: '7', name: 'Synthetic project', year: 2025, status: 'in_progress', priority: 'high', sector: 'GAB' }],
   });
   const url = mock.calls.at(-1)!.url;
@@ -1317,9 +1427,71 @@ test('uploads one allowed project file as multipart and confirms its bytes by re
   const uploadCalls = mock.calls.filter(({ url, init }) => url.pathname === '/attachment/upload' && init.method === 'POST');
   assert.equal(uploadCalls.length, 1);
   assert.equal(uploadCalls[0].url.origin, 'https://imbituba.congres.com.br');
+  const uploadHeaders = new Headers(uploadCalls[0].init.headers);
+  assert.equal(uploadHeaders.get('accept'), 'application/json, text/javascript, */*; q=0.01');
+  assert.equal(uploadHeaders.get('x-requested-with'), 'XMLHttpRequest');
   const fileRead = mock.calls.find(({ url }) => url.pathname === '/attachment/view');
   assert.equal(fileRead?.url.searchParams.get('id'), result.fileId);
   assert.equal(mock.calls.some(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST'), false);
+});
+
+test('uploads from a temporary public HTTPS source with no host environment variable', async () => {
+  const bytes = Buffer.from('temporary public source bytes');
+  const mock = projectUpdateFetch();
+  let requestedAddress = '';
+  const transport = {
+    resolveIpv4: async (hostname: string) => {
+      assert.equal(hostname, 'files.example.com');
+      return ['93.184.216.34'];
+    },
+    request: async (url: URL, address: string) => {
+      assert.equal(url.href, 'https://files.example.com/mcp-file-probe.txt?sig=temporary');
+      requestedAddress = address;
+      const response = Readable.from([bytes]) as IncomingMessage;
+      Object.assign(response, {
+        statusCode: 200,
+        headers: { 'content-type': 'text/plain', 'content-length': String(bytes.byteLength) },
+      });
+      return response;
+    },
+  };
+  const client = new CongresClient(mock.fetcher, env, transport);
+  const result = await client.uploadProjectFile({
+    projectId: '7', fileName: 'mcp-file-probe.txt', sourceUrl: 'https://files.example.com/mcp-file-probe.txt?sig=temporary', confirm: true,
+  });
+  assert.equal(requestedAddress, '93.184.216.34');
+  assert.equal(result.sizeBytes, bytes.byteLength);
+  assert.equal(result.verified, true);
+  const readBack = await client.downloadProjectFile({ projectId: '7', fileId: result.fileId });
+  assert.deepEqual(Buffer.from(readBack.bytes), bytes);
+});
+
+test('rejects private IPv4 address classes and URL literals before opening a session', async () => {
+  for (const address of ['0.1.2.3', '10.1.2.3', '100.64.0.1', '127.0.0.1', '169.254.1.1', '172.16.0.1', '192.168.1.1', '198.18.0.1', '224.0.0.1', '255.255.255.255']) {
+    assert.equal(isPublicIpv4Address(address), false, address);
+  }
+  assert.equal(isPublicIpv4Address('93.184.216.34'), true);
+  let calls = 0;
+  const client = new CongresClient(async () => { calls++; return reply(); }, env);
+  await assert.rejects(client.uploadProjectFile({ projectId: '7', fileName: 'file.txt', sourceUrl: 'https://127.0.0.1/file.txt', confirm: true }), CongresError);
+  assert.equal(calls, 0);
+});
+
+test('rejects a private DNS answer before requesting file bytes or posting an upload', async () => {
+  const mock = projectUpdateFetch();
+  let sourceRequests = 0;
+  const transport = {
+    resolveIpv4: async () => ['93.184.216.34', '192.168.1.1'],
+    request: async () => { sourceRequests++; throw new Error('A blocked source must never be requested.'); },
+  };
+  await assert.rejects(
+    new CongresClient(mock.fetcher, env, transport).uploadProjectFile({
+      projectId: '7', fileName: 'file.txt', sourceUrl: 'https://files.example.com/file.txt', confirm: true,
+    }),
+    (error: unknown) => error instanceof CongresError && error.code === 'contract',
+  );
+  assert.equal(sourceRequests, 0);
+  assert.equal(mock.calls.some(({ url, init }) => url.pathname === '/attachment/upload' && init.method === 'POST'), false);
 });
 
 test('rejects duplicate attachment names and unsupported file types before upload', async () => {
@@ -1381,7 +1553,7 @@ test('updates one exact project title, preserves the form, and verifies its deta
     projectName: updateProjectName,
     status: 'not_started',
     verified: true,
-    updatedFields: ['status', 'description.status', 'description.extension', 'description.pista', 'description.sidewalk', 'description.pavingType', 'description.neighborhood', 'description.designer'],
+    updatedFields: ['status', 'description.extension', 'description.pista', 'description.sidewalk', 'description.pavingType', 'description.neighborhood', 'description.designer'],
   });
   assert.deepEqual(repeated, result);
   assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/project/project/update' && init.method === 'POST').length, 1);
@@ -1406,8 +1578,8 @@ test('updates one exact project title, preserves the form, and verifies its deta
   assert.match(fields.get('Project[body]')!, /Tipo de pavimentação: Edificação/);
   assert.match(fields.get('Project[body]')!, /Village, Imbituba\/SC/);
   assert.match(fields.get('Project[body]')!, /Projetista: amurel/);
-  assert.match(fields.get('Project[body]')!, /Status: NÃO INICIADO/);
-  assert.doesNotMatch(fields.get('Project[body]')!, /180m|Paes Leme|EM ELABORAÇÃO/);
+  assert.match(fields.get('Project[body]')!, /Status: EM ELABORAÇÃO - Prazo de entrega: Aguardando/);
+  assert.doesNotMatch(fields.get('Project[body]')!, /180m|Paes Leme/);
   assert(mock.calls.some(({ url, init }) => url.pathname === '/project/project/view' && (init.method ?? 'GET') === 'GET'));
   assert(mock.calls.some(({ url }) => url.pathname === '/project/project/index'));
 });
@@ -1602,15 +1774,6 @@ test('creates, edits, clones, and deletes one exact synthetic project through ob
     (error: unknown) => error instanceof CongresError && error.code === 'contract',
   );
   assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/project/project/create' && init.method === 'POST').length, 0);
-  await assert.rejects(
-    client.createProject({
-      projectName: title, description: 'Status: Em andamento', startDate: '2026-11-27',
-      manager: 'Project manager', scope: 'GAB', status: 'draft', priority: 'normal', confirm: true,
-    }),
-    (error: unknown) => error instanceof CongresError && error.code === 'contract',
-  );
-  assert.equal(mock.calls.filter(({ url, init }) => url.pathname === '/project/project/create' && init.method === 'POST').length, 0);
-
   const options = await client.getProjectCreateFields({ manager: 'Project manager' });
   assert(options.managers.includes('Project manager'));
   assert(options.scopes?.includes('GAB'));
@@ -1733,7 +1896,7 @@ test('preserves existing rich description markup when updating only the project 
   assert.equal(mock.currentBody, body);
 });
 
-test('keeps project status consistent when replacing the description with formatted HTML', async () => {
+test('uses the requested overall status as the default delivery status when formatted HTML omits Status', async () => {
   const mock = projectUpdateFetch();
   const result = await new CongresClient(mock.fetcher, env).updateProject({
     projectId: '7', status: 'not_started', descriptionHtml: '<p><strong>Nova descrição</strong></p>',
@@ -1942,31 +2105,32 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.deepEqual(result.visibleRoutes, ['/project/project/index', '/task/task/index']);
   assert.deepEqual(result.capabilityGroups, [
     { group: 'analytics', modules: ['performance'], operationCount: 2, executableOperations: 2 },
-    { group: 'communications', modules: ['mail_templates', 'notifications'], operationCount: 7, executableOperations: 1 },
-    { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 29, executableOperations: 20 },
-    { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 25 },
+    { group: 'communications', modules: ['mail_templates', 'notifications'], operationCount: 7, executableOperations: 3 },
+    { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 30, executableOperations: 26 },
+    { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 27 },
     { group: 'search', modules: ['search'], operationCount: 1, executableOperations: 1 },
-    { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 42, executableOperations: 26 },
+    { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 42, executableOperations: 36 },
   ]);
   assert.deepEqual(mock.calls.map(({ url, init }) => [url.pathname, init.method ?? 'GET']), [
     ['/auth/login', 'GET'], ['/auth/login', 'POST'], ['/auth/router', 'GET'], ['/task/task/mine', 'GET'], ['/task/task/mine', 'GET'],
   ]);
-  assert.equal(OBSERVED_OPERATIONS.filter((operation) => operation.mcpEnabled).length, 75);
+  assert.equal(OBSERVED_OPERATIONS.filter((operation) => operation.mcpEnabled).length, 95);
   const enabledPostPaths = OBSERVED_OPERATIONS.filter((operation) => operation.method === 'POST' && operation.mcpEnabled).map((operation) => operation.path).sort();
   assert.deepEqual(enabledPostPaths, [
-    '/attachment/upload',
-    '/client/create-event-type', '/client/create-person-role', '/client/delete-event-type', '/client/delete-person-role',
+    '/attachment/delete', '/attachment/upload', '/calendar/config/create-calendar',
+    '/client/create-event-type', '/client/create-person-role', '/client/create-scope', '/client/delete-event-type', '/client/delete-person-role',
     '/client/update-event-type', '/client/update-person-role',
-    '/mail-template/task', '/project/project/clone', '/project/project/create', '/project/project/dashboard', '/project/project/delete', '/project/project/update',
+    '/favorite/alternate', '/mail-template/clone', '/mail-template/delete', '/mail-template/task', '/note/add',
+    '/project/project/clone', '/project/project/create', '/project/project/dashboard', '/project/project/delete', '/project/project/materialize', '/project/project/share', '/project/project/update',
     '/tag/create', '/tag/create-group', '/tag/delete', '/tag/delete-group', '/tag/project-index', '/tag/project-task-index',
     '/tag/re-order', '/tag/update', '/tag/update-group', '/task/routine/create', '/task/routine/delete', '/task/routine/index',
-    '/task/routine/update', '/task/routine/view', '/task/task/create', '/task/task/create-personal-task',
-    '/task/task/dashboard', '/task/task/update', '/user/add-permission-preflight', '/user/create', '/user/me', '/user/update',
+    '/task/routine/update', '/task/routine/view', '/task/task/create', '/task/task/create-personal-task', '/task/task/dashboard',
+    '/task/task/email', '/task/task/update', '/task/task/view', '/user/add-permission-preflight', '/user/create', '/user/del-permission', '/user/delete', '/user/managers', '/user/me', '/user/update',
   ]);
   assert(OBSERVED_OPERATIONS.some((operation) => operation.path === '/tag/delete' && operation.method === 'POST' && operation.evidence === 'script' && operation.mcpEnabled && operation.responseEvidence === 'not_observed'));
-  assert(OBSERVED_OPERATIONS.some((operation) => operation.path === '/task/routine/clone' && operation.method === 'GET' && !operation.mcpEnabled));
+  assert(OBSERVED_OPERATIONS.some((operation) => operation.path === '/task/routine/clone' && operation.method === 'GET' && operation.mcpEnabled));
   const operations = getObservedOperations();
-  assert.equal(operations.length, 111);
+  assert.equal(operations.length, 112);
   assert.equal(new Set(operations.map((operation) => `${operation.module}.${operation.operation}|${operation.method}|${operation.path}`)).size, operations.length);
   const groupCounts = operations.reduce<Record<string, number>>((counts, operation) => {
     counts[operation.capabilityGroup] = (counts[operation.capabilityGroup] ?? 0) + 1;
@@ -1975,15 +2139,15 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.deepEqual(Object.fromEntries(Object.entries(groupCounts).sort()), {
     analytics: 2,
     communications: 7,
-    identity_access: 29,
+    identity_access: 30,
     planning_reference: 30,
     search: 1,
     work_management: 42,
   });
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 75);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 95);
   assert(operations.every((operation) => ['mcp_output_contract_validated', 'http_200_schema_unknown', 'json_empty_shape_only', 'not_observed'].includes(operation.responseEvidence)));
-  assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 41);
-  assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 5);
+  assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 45);
+  assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 2);
   assert.equal(operations.filter((operation) => operation.responseEvidence === 'not_observed').length, 65);
   const scopeFilters = operations.filter((operation) => operation.module === 'session' && operation.operation === 'select_scope_filter');
   assert.equal(scopeFilters.length, 7);
@@ -1993,8 +2157,8 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.equal(operations.find((operation) => operation.module === 'projects' && operation.operation === 'update')?.accessEvidence, 'write_readback_verified');
   assert.deepEqual(operations.find((operation) => operation.module === 'projects' && operation.operation === 'delete_attachment'), {
     capabilityGroup: 'work_management', module: 'projects', operation: 'delete_attachment', method: 'POST', path: '/attachment/delete',
-    evidence: 'form', accessEvidence: 'write_http_200', responseEvidence: 'http_200_schema_unknown', mcpEnabled: false,
-    queryParameters: ['id'], bodyFields: ['key'],
+    evidence: 'form', accessEvidence: 'write_http_200', responseEvidence: 'http_200_schema_unknown', mcpEnabled: true,
+    queryParameters: ['id'], bodyFields: ['key'], toolAssociations: [{ name: 'congres_delete_project_file', coverage: 'direct' }],
   });
   assert.equal(operations.find((operation) => operation.path === '/project/project/create')?.responseEvidence, 'mcp_output_contract_validated');
   const planning = await new CongresClient(mock.fetcher, env).accessibleCapabilities(undefined, 'planning_reference');
@@ -2010,7 +2174,7 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.deepEqual(operations.find((operation) => operation.module === 'projects' && operation.operation === 'update')?.queryParameters, ['id']);
   assert.equal(operations.find((operation) => operation.module === 'projects' && operation.operation === 'open_detail')?.accessEvidence, 'read_http_200');
   assert.equal(operations.find((operation) => operation.module === 'tasks' && operation.operation === 'open_detail')?.accessEvidence, 'read_http_200');
-  assert.equal(operations.find((operation) => operation.module === 'tasks' && operation.operation === 'pick')?.method, 'unknown');
+  assert.equal(operations.find((operation) => operation.module === 'tasks' && operation.operation === 'pick')?.method, 'GET');
   assert.equal(operations.find((operation) => operation.path === '/performance/model/dashboard')?.accessEvidence, 'route_http_200');
   assert.equal(operations.filter((operation) => operation.module === 'session' && operation.operation === 'select_scope_filter').length, 7);
 });

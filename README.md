@@ -1,11 +1,34 @@
 # Congres MCP
 
-Servidor MCP privado para consultas e operações limitadas de projeto no Congres de Imbituba, em https://imbituba.congres.com.br/. A integração usa as rotas HTML observadas, sem supor uma API pública.
+**Estado atual (2026-12-16):** o MCP registra 64 Tools de negócio e duas auxiliares. 60 Tools de negócio têm despacho pela interface Vue/Inertia observada (referida localmente como V2); quatro permanecem fail-closed porque não há contrato V2 equivalente confirmado. As Tools de histórico incluem consulta e contagem do histórico cadastral e comparação nominal de autoria no histórico de projeto; o V2 não fornece UUID do autor, portanto essa comparação não verifica identidade. A busca do diretório usa `GET/POST /login` (a rota antiga `/auth/login` retorna 404) e uma leitura autenticada informou o total dinâmico de 44 usuários. Não há contrato verificável de uma versão V3 do Congres. O smoke MCP autenticado por HTTP depende de `MCP_OAUTH_TEST_TOKEN`, indisponível neste ambiente.
+
+Servidor MCP privado para consultas e operações autorizadas no Congres de Imbituba, em https://imbituba.congres.com.br/. A integração atual usa contratos observados da interface Inertia; não presume uma API pública nem trata nomes de rota como prova de compatibilidade.
 
 ## Ferramentas
 
+### Congres V2 — somente leitura
+
+- `congres_v2_search_projects`: pesquisa projetos com filtros de texto, setor, gerente, situação, prioridade, ano e tag; inclui total da paginação.
+- `congres_v2_get_project_details`: lê o detalhe por UUID, inclusive descrição rica, gerente, setor, tags e permissões da página.
+- `congres_v2_get_project_create_fields`: lê campos e opções do formulário, sem tokens.
+- `congres_v2_search_tasks`: pesquisa tarefas com situação e total da paginação.
+- `congres_v2_get_task_details`: lê detalhe e permissões por UUID.
+- `congres_v2_get_task_create_fields`: lê campos/opções do formulário e descarta o draft token.
+- `congres_v2_search_users`: pesquisa usuários por texto, setor, situação e inatividade permitida; minimiza dados pessoais.
+- `congres_v2_get_user_details`: lê o perfil por UUID e respeita as permissões V2 para identificador e último acesso.
+- `congres_v2_get_user_create_fields`: lê campos/opções de setor e cargo, sem segredos.
+- `congres_v2_list_scopes`: lista setores paginados e contagens agregadas de projetos, tarefas e usuários.
+- `congres_v2_list_person_roles`: lista cargos paginados, estado ativo e contagem agregada de usuários.
+- `congres_v2_get_work_queue_summary`: retorna contagens da fila pessoal, sem nomes, IDs ou conteúdo.
+
+Essas 12 Tools são somente leitura e consomem páginas autenticadas V2/Inertia observadas. O cliente V2 mantém a sessão em memória e limita chamadas/respostas. Elas têm validação GET autenticada histórica, com saída do smoke limitada a contagens e estrutura. As demais Tools de negócio que não têm contrato confirmado continuam registradas como bloqueios `unavailable`; consulte [docs/tools.md](docs/tools.md).
+
+### Tools de compatibilidade
+
+Os nomes existentes foram preservados. A lista abaixo é um índice histórico de responsabilidades, não uma garantia de disponibilidade na interface atual. Quatro Tools sem contrato V2 confirmado retornam `unavailable` e não chamam a implementação V1. Os schemas e as descrições apresentados pelo servidor MCP são a referência para cada chamada.
+
 - integration_status: informa estado local do servidor e se as credenciais estão configuradas.
-- congres_accessible_capabilities: lista rotas visíveis no menu autenticado e operações mapeadas em formulários, links e scripts; não executa essas ações.
+- congres_accessible_capabilities: suspensa; retorna `unavailable` porque a fonte de capacidades/permissões V2 não foi confirmada.
 - congres_search_tasks: pesquisa tarefas por nome e/ou status, com paginação limitada.
 - congres_get_task_details: consulta descrição, prazo, prioridade, situação e projeto de uma tarefa por título único.
 - congres_get_task_create_fields: consulta opções atuais do formulário de criação de tarefas.
@@ -18,7 +41,7 @@ Servidor MCP privado para consultas e operações limitadas de projeto no Congre
 - congres_get_project_details: consulta por GET o nome, a descrição em texto, o HTML formatado sanitizado e o setor de um projeto já visível.
 - congres_get_project_files: lista anexos e limites atuais de tamanho, quantidade e extensões aceitas, sem baixar conteúdo.
 - congres_download_project_file: baixa um único anexo validado pelo ID do arquivo e do projeto.
-- congres_upload_project_file: envia um arquivo por chamada, com limite de 2.500.000 bytes, validação da extensão e comparação byte a byte após o upload.
+- congres_upload_project_file: envia um arquivo por chamada via Base64 (até 2.500.000 bytes) ou busca uma URL HTTPS pública temporária para transmitir em multipart; valida tamanho e SHA-256 após o upload.
 - congres_search_global: busca projetos e tarefas pela busca global autenticada; para eventos e atas retorna apenas contagens.
 - congres_clone_project: copia um projeto por título exato e desativa cópia de anexos e tarefas.
 - congres_delete_project: exclui um projeto por título exato e confirmação explícita.
@@ -30,7 +53,7 @@ Servidor MCP privado para consultas e operações limitadas de projeto no Congre
 - congres_manage_project_tag_catalog: oferece ações estritas para criar/renomear/excluir/reordenar grupos e opções globais, com confirmação explícita e leitura de retorno.
 - congres_manage_reference_catalog: cria, renomeia ou exclui tipos de eventos e cargos, com confirmação, read-back e bloqueio de exclusão para itens em uso.
 
-Há 30 Tools de negócio: dezesseis de leitura e catorze de escrita. Sessenta e cinco entradas das 104 operações mapeadas têm Tool MCP; 39 ainda não têm execução. Os anexos de projeto podem ser consultados por metadados, baixados individualmente ou enviados um por chamada, sempre com o projeto identificado por ID; cada arquivo tem limite de 2.500.000 bytes e o corpo JSON-RPC do MCP tem limite de 4.000.000 bytes para acomodar Base64. O site também expõe um POST de exclusão de anexo, mapeado mas ainda sem Tool MCP. `congres_get_work_view` lê oito visões fixas de tarefas e projetos, retorna no máximo dez títulos com situação/prioridade quando visíveis e omite IDs e HTML. `congres_get_page_structure` lê sete páginas fixas e retorna somente metadados estruturais, sem valores de registros, IDs, CSRF ou HTML; o dashboard de desempenho do modelo tem teto de resposta de 4 MB. `congres_get_mail_templates` lista no máximo 50 nomes de modelos, sem IDs nem conteúdo. `congres_update_own_profile` altera apenas campos descritivos do próprio perfil e confirma por GET; senha, login, email principal, função, escopo e avatar não são aceitos. `congres_set_scope_filter` altera somente o filtro de página em sete formulários fixos, exige rótulo exato e confirmação e não edita registros; seu POST não foi testado ao vivo. As ferramentas de escrita exigem aprovação expressa do usuário e confirmação. As Tools de tarefa, perfil, filtro de escopo, taxonomias e rotinas ainda têm POSTs sem validação ao vivo; não presuma permissões. Não há exclusão de tarefa mapeada, portanto não faça teste real de criação sem primeiro estabelecer reversão segura e obter aprovação do usuário. Consulte [docs/api-inventory.md](docs/api-inventory.md) e [docs/tools.md](docs/tools.md) para contratos e limites.
+O inventário de 112 operações/93 caminhos é legado V1 e não representa cobertura V2 ou V3. Os 17 bloqueios e a cobertura local estão em [docs/coverage.md](docs/coverage.md); contratos históricos V1 estão em [docs/api-inventory.md](docs/api-inventory.md). Consulte [docs/tools.md](docs/tools.md) para o estado de cada grupo.
 
 ## Configuração local
 
@@ -45,7 +68,7 @@ O MCP valida assinatura RS256, issuer, audience, expiração e a permissão `mcp
 
 ## Vercel e outros provedores
 
-Use Node.js 22.x e configure `MCP_OAUTH_ISSUER`, `MCP_OAUTH_CLIENT_ID`, `MCP_RESOURCE_URI`, `MCP_ALLOWED_ORIGINS`, `USUARIO_CONGRES` e `PASSWORD_CONGRES` no armazenamento do provedor. Não configure `MCP_ACCESS_TOKEN`: a autenticação estática foi removida do checkout. Os aliases `CONGRES_USERNAME` e `CONGRES_PASSWORD` também são aceitos quando os nomes canônicos não estiverem definidos. No Vercel, configure o runtime do projeto para Node 22 e os ambientes Preview/Production necessários. O endpoint MCP é `/api/mcp`; o documento público de recurso fica em `/.well-known/oauth-protected-resource`.
+Use Node.js 22.x e configure `MCP_OAUTH_ISSUER`, `MCP_OAUTH_CLIENT_ID`, `MCP_RESOURCE_URI`, `MCP_ALLOWED_ORIGINS`, `USUARIO_CONGRES` e `PASSWORD_CONGRES` no armazenamento do provedor. Não existe configuração de host para upload; a URL temporária HTTPS é validada em cada chamada e deve ser pública e acessível sem autenticação. Não configure `MCP_ACCESS_TOKEN`: a autenticação estática foi removida do checkout. Os aliases `CONGRES_USERNAME` e `CONGRES_PASSWORD` também são aceitos quando os nomes canônicos não estiverem definidos. No Vercel, configure o runtime do projeto para Node 22 e os ambientes Preview/Production necessários. O endpoint MCP é `/api/mcp`; o documento público de recurso fica em `/.well-known/oauth-protected-resource`.
 
 ## Verificação
 
@@ -58,4 +81,4 @@ Use Node.js 22.x e configure `MCP_OAUTH_ISSUER`, `MCP_OAUTH_CLIENT_ID`, `MCP_RES
 
 ## Estado
 
-O servidor MCP está publicado na Vercel com OAuth Auth0. Os metadados e o desafio sem token foram verificados em produção; a primeira autenticação válida ainda depende da conexão pelo ChatGPT. Consulte docs/validation.md, docs/coverage.md e state/progress.md para os limites e a evidência atual.
+O checkout contém alterações locais e não foi publicado por esta tarefa. Leituras GET limitadas passaram nesta sessão, mas 17 Tools permanecem indisponíveis sem contratos V2 confirmados. Não houve mutações ou downloads de documentos reais. Consulte [docs/validation.md](docs/validation.md), [docs/coverage.md](docs/coverage.md) e [state/progress.md](state/progress.md) para evidências e limites.

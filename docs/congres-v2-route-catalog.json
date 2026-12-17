@@ -1,0 +1,5360 @@
+{
+  "source": "window.route()._config.routes from authenticated Congres V2 frontend",
+  "observedAt": "2026-12-07",
+  "count": 719,
+  "routes": [
+    {
+      "name": "integrations.google.callback",
+      "uri": "integrations/google/callback",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.default",
+      "uri": "calendar/events",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.index",
+      "uri": "calendar/{scope}/events",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.minutes.default",
+      "uri": "calendar/minutes",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.minutes.index",
+      "uri": "calendar/{scope}/minutes",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.minute-template.default",
+      "uri": "calendar/minute-template",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.minute-template.edit",
+      "uri": "calendar/{scope}/minute-template",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.minute-template.update",
+      "uri": "calendar/{scope}/minute-template",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "calendar.day.default",
+      "uri": "calendar/day",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.requests.index",
+      "uri": "calendar/{scope}/requests",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.requests.decide",
+      "uri": "calendar/requests/{agendaRequest}/decide",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.requests.ask-info",
+      "uri": "calendar/requests/{agendaRequest}/ask-info",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.requests.cpf",
+      "uri": "calendar/requests/{agendaRequest}/cpf",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.requests.download",
+      "uri": "calendar/requests/{agendaRequest}/attachment",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.hearing-windows.edit",
+      "uri": "calendar/{scope}/hearing-windows",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.hearing-windows.update",
+      "uri": "calendar/{scope}/hearing-windows",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "calendar.dashboard",
+      "uri": "calendar/{scope}/dashboard",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.availability",
+      "uri": "calendar/{scope}/availability",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.day.show",
+      "uri": "calendar/{scope}/day",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.export",
+      "uri": "calendar/{scope}/events/export",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.export-word",
+      "uri": "calendar/{scope}/events/export-word",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.representatives.lookup",
+      "uri": "calendar/{scope}/representatives/lookup",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.create",
+      "uri": "calendar/events/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.store",
+      "uri": "calendar/events",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.events.import",
+      "uri": "calendar/events/import",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.agendas.create",
+      "uri": "calendar/agendas/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.agendas.owners",
+      "uri": "calendar/agendas/owners",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.agendas.store",
+      "uri": "calendar/agendas",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.agendas.mine.edit",
+      "uri": "calendar/agendas/mine/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.agendas.edit",
+      "uri": "calendar/agendas/{agenda}/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.agendas.update",
+      "uri": "calendar/agendas/{agenda}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "calendar.agendas.inline-update",
+      "uri": "calendar/agendas/{agenda}/field",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "calendar.agendas.initial.update",
+      "uri": "calendar/agendas/{scope}/initial",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "calendar.agendas.selection.update",
+      "uri": "calendar/agendas/selection",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "calendar.agendas.integrations.destroy",
+      "uri": "calendar/agendas/{agenda}/integrations/google",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "calendar.agendas.integrations.google.connect",
+      "uri": "calendar/agendas/{scope}/integrations/google/connect",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.integrations.google.finish",
+      "uri": "calendar/integrations/google/finish",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.show",
+      "uri": "calendar/events/{event}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.attendance.download",
+      "uri": "calendar/events/{event}/attendance",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.minute.edit",
+      "uri": "calendar/events/{event}/minute/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.minute.update",
+      "uri": "calendar/events/{event}/minute",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "calendar.events.minute.preview",
+      "uri": "calendar/events/{event}/minute/preview",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.events.minute.tasks.create",
+      "uri": "calendar/events/{event}/minute/tasks/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.minute.tasks.store",
+      "uri": "calendar/events/{event}/minute/tasks",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.events.open",
+      "uri": "calendar/events/{event}/open",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.participants.edit",
+      "uri": "calendar/events/{event}/participants",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.participants.lookup",
+      "uri": "calendar/events/{event}/participants/lookup",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.participant-groups.index",
+      "uri": "calendar/events/{event}/participant-groups",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.invite.create",
+      "uri": "calendar/events/{event}/invite/options",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.invite.send",
+      "uri": "calendar/events/{event}/invite",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.events.invite.preview",
+      "uri": "calendar/events/{event}/invite/preview",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.events.participants.update",
+      "uri": "calendar/events/{event}/participants",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "calendar.events.participants.confirmation.update",
+      "uri": "calendar/events/{event}/participants/{person}/confirmation",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "calendar.events.participants.presence.update",
+      "uri": "calendar/events/{event}/participants/{person}/presence",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "calendar.events.edit",
+      "uri": "calendar/events/{event}/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.update",
+      "uri": "calendar/events/{event}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "calendar.events.inline-update",
+      "uri": "calendar/events/{event}/field",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "calendar.events.outcome.update",
+      "uri": "calendar/events/{event}/outcome",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "calendar.events.confirmed.inline-update",
+      "uri": "calendar/events/{event}/confirmed",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "calendar.events.obs.inline-update",
+      "uri": "calendar/events/{event}/obs",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "calendar.events.obs.clear",
+      "uri": "calendar/events/{event}/obs",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "calendar.events.restrict-information.store",
+      "uri": "calendar/events/{event}/restrict-information",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.events.restrict-information.update",
+      "uri": "calendar/events/{event}/restrict-information",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "calendar.events.restrict-information.destroy",
+      "uri": "calendar/events/{event}/restrict-information",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "calendar.events.notes.store",
+      "uri": "calendar/events/{event}/notes",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.events.destroy",
+      "uri": "calendar/events/{event}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "calendar.events.restore",
+      "uri": "calendar/events/{event}/restore",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.events.recurrence.edit",
+      "uri": "calendar/events/{event}/recurrence/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.events.recurrence.update",
+      "uri": "calendar/events/{event}/recurrence",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "agenda.public.show",
+      "uri": "agenda/{uuid}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "agenda.invite.show",
+      "uri": "agenda/{scope}/convite",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "agenda.invite.store",
+      "uri": "agenda/{scope}/convite",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "agenda.cities.lookup",
+      "uri": "agenda/{scope}/cities",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "agenda.hearing.show",
+      "uri": "agenda/{scope}/audiencia",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "agenda.hearing.store",
+      "uri": "agenda/{scope}/audiencia",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.invites.confirm.show",
+      "uri": "calendar/invites/{event}/{person}/confirm",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.invites.confirm.store",
+      "uri": "calendar/invites/{event}/{person}/confirm",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.invites.decline.show",
+      "uri": "calendar/invites/{event}/{person}/decline",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.invites.decline.store",
+      "uri": "calendar/invites/{event}/{person}/decline",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.invites.logo",
+      "uri": "calendar/invites/{event}/{person}/logo",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.calendar-structure.show",
+      "uri": "admin/calendar-structure",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contract.dashboard.drill",
+      "uri": "contract/dashboard/drill",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contract.dashboard",
+      "uri": "contract/dashboard/{scope?}/{dashboard?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contract.contracts.index",
+      "uri": "contract/contracts",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contract.contracts.export",
+      "uri": "contract/contracts/export",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contract.contracts.create",
+      "uri": "contract/contracts/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contract.contracts.store",
+      "uri": "contract/contracts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contract.contracts.show",
+      "uri": "contract/contracts/{contract}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contract.contracts.show-data",
+      "uri": "contract/contracts/{contract}/data",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contract.contracts.edit",
+      "uri": "contract/contracts/{contract}/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contract.contracts.update",
+      "uri": "contract/contracts/{contract}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "contract.contracts.inline-update",
+      "uri": "contract/contracts/{contract}/field",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "contract.contracts.destroy",
+      "uri": "contract/contracts/{contract}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "contract.contracts.suspend",
+      "uri": "contract/contracts/{contract}/suspend",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contract.contracts.reactivate",
+      "uri": "contract/contracts/{contract}/reactivate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contract.contracts.terminate",
+      "uri": "contract/contracts/{contract}/terminate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contract.contracts.amendments.preview",
+      "uri": "contract/contracts/{contract}/amendments/preview",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contract.contracts.amendments.store",
+      "uri": "contract/contracts/{contract}/amendments",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contract.contracts.amendments.update",
+      "uri": "contract/contracts/{contract}/amendments/{amendment}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "contract.contracts.amendments.destroy",
+      "uri": "contract/contracts/{contract}/amendments/{amendment}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "contract.contracts.tasks.store",
+      "uri": "contract/contracts/{contract}/tasks",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contract.contracts.users.store",
+      "uri": "contract/contracts/{contract}/users",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contract.contracts.users.unassign",
+      "uri": "contract/contracts/{contract}/users/{user}",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "contract.suppliers.lookup",
+      "uri": "contract/suppliers/lookup",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contract.suppliers.store",
+      "uri": "contract/suppliers",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contract.suppliers.index",
+      "uri": "contract/suppliers",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contract.suppliers.update",
+      "uri": "contract/suppliers/{supplier}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.contract-alert-rules.index",
+      "uri": "admin/contract-alert-rules",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.contract-alert-rules.update",
+      "uri": "admin/contract-alert-rules/{scope?}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.contract-alert-rules.destroy",
+      "uri": "admin/contract-alert-rules/{scope}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "contract.alert-emails.index",
+      "uri": "contract/alert-emails",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contract.alert-emails.store",
+      "uri": "contract/alert-emails/{scope}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contract.alert-emails.update",
+      "uri": "contract/alert-emails/{alertEmail}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "contract.alert-emails.destroy",
+      "uri": "contract/alert-emails/{alertEmail}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "helpdesk.attachments.store",
+      "uri": "helpdesk/attachments",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.attachments.show",
+      "uri": "helpdesk/attachments/{attachment}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "helpdesk.tickets.index",
+      "uri": "helpdesk/tickets",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "helpdesk.tickets.create",
+      "uri": "helpdesk/tickets/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "helpdesk.tickets.store",
+      "uri": "helpdesk/tickets",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.tickets.show",
+      "uri": "helpdesk/tickets/{ticket}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "helpdesk.tickets.show-data",
+      "uri": "helpdesk/tickets/{ticket}/data",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "helpdesk.tickets.messages.store",
+      "uri": "helpdesk/tickets/{ticket}/messages",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.tickets.category.update",
+      "uri": "helpdesk/tickets/{ticket}/category",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "helpdesk.tickets.contest",
+      "uri": "helpdesk/tickets/{ticket}/contest",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.tickets.confirm",
+      "uri": "helpdesk/tickets/{ticket}/confirm",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.tickets.resolve",
+      "uri": "helpdesk/tickets/{ticket}/resolve",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.tickets.approve",
+      "uri": "helpdesk/tickets/{ticket}/approve",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.tickets.refuse",
+      "uri": "helpdesk/tickets/{ticket}/refuse",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.central.index",
+      "uri": "helpdesk/central",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "helpdesk.central.show",
+      "uri": "helpdesk/central/{ticket}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "helpdesk.central.show-data",
+      "uri": "helpdesk/central/{ticket}/data",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "helpdesk.central.update",
+      "uri": "helpdesk/central/{ticket}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "helpdesk.central.messages.store",
+      "uri": "helpdesk/central/{ticket}/messages",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.central.status.update",
+      "uri": "helpdesk/central/{ticket}/status",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "helpdesk.central.close-duplicate",
+      "uri": "helpdesk/central/{ticket}/close-duplicate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.central.notes.store",
+      "uri": "helpdesk/central/{ticket}/notes",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.central.pick",
+      "uri": "helpdesk/central/{ticket}/pick",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.central.assignee.update",
+      "uri": "helpdesk/central/{ticket}/assignee",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "helpdesk.sla-targets.index",
+      "uri": "helpdesk/sla-targets",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "helpdesk.sla-targets.store",
+      "uri": "helpdesk/sla-targets",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.service-calendar.index",
+      "uri": "helpdesk/service-calendar",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "helpdesk.service-calendar.store",
+      "uri": "helpdesk/service-calendar",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.categories.index",
+      "uri": "helpdesk/categories",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "helpdesk.categories.store",
+      "uri": "helpdesk/categories",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "helpdesk.categories.update",
+      "uri": "helpdesk/categories/{category}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "helpdesk.categories.destroy",
+      "uri": "helpdesk/categories/{category}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "helpdesk.categories.reactivate",
+      "uri": "helpdesk/categories/{category}/reactivate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.dashboard",
+      "uri": "performance/dashboard/{model?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.analysis.show",
+      "uri": "performance/analysis/{model?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.models.index",
+      "uri": "performance/models",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.models.create",
+      "uri": "performance/models/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.models.store",
+      "uri": "performance/models",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.models.show",
+      "uri": "performance/models/{model}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.models.structure",
+      "uri": "performance/models/{model}/structure",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.models.redirect",
+      "uri": "performance/models/{model}/redirect",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.models.update",
+      "uri": "performance/models/{model}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "performance.models.inline-update",
+      "uri": "performance/models/{model}/inline-update",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "performance.models.destroy",
+      "uri": "performance/models/{model}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "performance.models.summary",
+      "uri": "performance/models/{model}/summary",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.models.clone",
+      "uri": "performance/models/{model}/clone",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.models.transport.create",
+      "uri": "performance/models/{model}/transport/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.models.transport.store",
+      "uri": "performance/models/{model}/transport",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.models.export",
+      "uri": "performance/models/{model}/export",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.models.items.store",
+      "uri": "performance/models/{model}/items",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.models.items.inline-update",
+      "uri": "performance/models/{model}/items/{item}/inline-update",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "performance.models.items.destroy",
+      "uri": "performance/models/{model}/items/{item}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "performance.models.items.children.reorder",
+      "uri": "performance/models/{model}/items/{item}/children/reorder",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "performance.models.indicators.move",
+      "uri": "performance/models/{model}/indicators/{indicator}/move",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.models.indicators.clone",
+      "uri": "performance/models/{model}/indicators/{indicator}/clone",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.models.snapshots.create",
+      "uri": "performance/models/{model}/snapshots/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.models.snapshots.store",
+      "uri": "performance/models/{model}/snapshots",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.snapshots.fill",
+      "uri": "performance/snapshots/{snapshot}/fill",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.responses.fill",
+      "uri": "performance/responses/{response}",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "performance.responses.score-preview",
+      "uri": "performance/responses/{response}/score-preview",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.responses.show-data",
+      "uri": "performance/responses/{response}/detail",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.snapshots.integration-runs.store",
+      "uri": "performance/snapshots/{snapshot}/integration-runs",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.snapshots.integration-runs.index",
+      "uri": "performance/snapshots/{snapshot}/integration-runs",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.snapshots.progress",
+      "uri": "performance/snapshots/progress",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.snapshots.show",
+      "uri": "performance/snapshots/{snapshot}/view",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.snapshots.ranges.indicators.index",
+      "uri": "performance/snapshots/{snapshot}/ranges/{range}/indicators",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.snapshots.comparative-indicators.index",
+      "uri": "performance/snapshots/{snapshot}/comparative-indicators",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.snapshots.revise",
+      "uri": "performance/snapshots/{snapshot}/revise",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.snapshots.homologate",
+      "uri": "performance/snapshots/{snapshot}/homologate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.snapshots.send-to-revision",
+      "uri": "performance/snapshots/{snapshot}/revision",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.snapshots.period.edit",
+      "uri": "performance/snapshots/{snapshot}/period/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.snapshots.period.update",
+      "uri": "performance/snapshots/{snapshot}/period",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "performance.snapshots.reopen",
+      "uri": "performance/snapshots/{snapshot}/reopen",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.snapshots.destroy",
+      "uri": "performance/snapshots/{snapshot}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "performance.responses.revise",
+      "uri": "performance/responses/{response}/revise",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "performance.models.indicators.create",
+      "uri": "performance/models/{model}/indicators/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.models.indicators.store",
+      "uri": "performance/models/{model}/indicators",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.indicators.show-data",
+      "uri": "performance/indicators/{indicator}/panel",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.indicators.edit",
+      "uri": "performance/indicators/{indicator}/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.indicators.update",
+      "uri": "performance/indicators/{indicator}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "performance.indicators.inline-update",
+      "uri": "performance/indicators/{indicator}/inline-update",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "performance.indicators.destroy",
+      "uri": "performance/indicators/{indicator}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "performance.indicators.level-versions.index",
+      "uri": "performance/indicators/{indicator}/level-versions",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.indicators.level-versions.store",
+      "uri": "performance/indicators/{indicator}/level-versions",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "performance.indicators.level-versions.update",
+      "uri": "performance/indicators/{indicator}/level-versions/{levelVersion}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "performance.indicators.level-versions.destroy",
+      "uri": "performance/indicators/{indicator}/level-versions/{levelVersion}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "performance.indicators.integration.show-data",
+      "uri": "performance/indicators/{indicator}/integration",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "performance.indicators.integration.update",
+      "uri": "performance/indicators/{indicator}/integration",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "performance.indicators.integration.destroy",
+      "uri": "performance/indicators/{indicator}/integration",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.integration-connections.index",
+      "uri": "admin/integration-connections",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.integration-connections.show-data",
+      "uri": "admin/integration-connections/{connection}/data",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.integration-connections.store",
+      "uri": "admin/integration-connections",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.integration-connections.update",
+      "uri": "admin/integration-connections/{connection}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.integration-connections.active.update",
+      "uri": "admin/integration-connections/{connection}/active",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.integration-connections.destroy",
+      "uri": "admin/integration-connections/{connection}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.integration-connections.test",
+      "uri": "admin/integration-connections/{connection}/test",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.integration-connections.draft-test",
+      "uri": "admin/integration-connections/draft-test/{connection?}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.flows.draft.stages.store",
+      "uri": "process/flows/{flow}/draft/stages",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.flows.draft.stages.update",
+      "uri": "process/flows/{flow}/draft/stages/{stage}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "process.flows.draft.stages.move",
+      "uri": "process/flows/{flow}/draft/stages/{stage}/move",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.flows.draft.stages.clone",
+      "uri": "process/flows/{flow}/draft/stages/{stage}/clone",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.flows.draft.stages.destroy",
+      "uri": "process/flows/{flow}/draft/stages/{stage}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "process.flows.draft.outcomes.store",
+      "uri": "process/flows/{flow}/draft/outcomes",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.flows.draft.outcomes.update",
+      "uri": "process/flows/{flow}/draft/outcomes/{outcome}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "process.flows.draft.outcomes.destroy",
+      "uri": "process/flows/{flow}/draft/outcomes/{outcome}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "process.flows.index",
+      "uri": "process/flows",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.flows.store",
+      "uri": "process/flows",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.flows.bulk-inactivate",
+      "uri": "process/flows/bulk-inactivate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.flows.show",
+      "uri": "process/flows/{flow}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.flows.update",
+      "uri": "process/flows/{flow}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "process.flows.destroy",
+      "uri": "process/flows/{flow}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "process.flows.clone",
+      "uri": "process/flows/{flow}/clone",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.flows.versions.store",
+      "uri": "process/flows/{flow}/versions",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.flows.draft.destroy",
+      "uri": "process/flows/{flow}/draft",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "process.flows.draft.check",
+      "uri": "process/flows/{flow}/draft/check",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.flows.draft.publish",
+      "uri": "process/flows/{flow}/draft/publish",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.processes.index",
+      "uri": "process/processes",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.processes.create",
+      "uri": "process/processes/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.processes.store",
+      "uri": "process/processes",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.processes.search",
+      "uri": "process/processes/search",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.processes.uploads.show",
+      "uri": "process/processes/uploads/{token}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.processes.uploads.store",
+      "uri": "process/processes/uploads/{token}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.processes.show",
+      "uri": "process/processes/{process}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.processes.show-data",
+      "uri": "process/processes/{process}/data",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.processes.parent-attachments.download",
+      "uri": "process/processes/{process}/parent-attachments/{attachment}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.processes.cover.edit",
+      "uri": "process/processes/{process}/cover/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.processes.cover.update",
+      "uri": "process/processes/{process}/cover",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "process.processes.move",
+      "uri": "process/processes/{process}/move",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.processes.return-task",
+      "uri": "process/processes/{process}/task-return",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.processes.action-runs.retry",
+      "uri": "process/processes/{process}/action-runs/{run}/retry",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.processes.correct",
+      "uri": "process/processes/{process}/correct",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.processes.force",
+      "uri": "process/processes/{process}/force",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.processes.cancel",
+      "uri": "process/processes/{process}/cancel",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.processes.suspend",
+      "uri": "process/processes/{process}/suspend",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.processes.resume",
+      "uri": "process/processes/{process}/resume",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.processes.executor.update",
+      "uri": "process/processes/{process}/executor",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "process.processes.executor-candidates",
+      "uri": "process/processes/{process}/executor-candidates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.processes.request-cancel",
+      "uri": "process/processes/{process}/cancel-request",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.processes.request-cancel.refuse",
+      "uri": "process/processes/{process}/cancel-request/refuse",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "process.tasks.inline-update",
+      "uri": "process/tasks/{task}/fields",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "process.tasks.attachments.download",
+      "uri": "process/tasks/{task}/attachments/{attachment}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.tasks.parent-attachments.download",
+      "uri": "process/tasks/{task}/parent-attachments/{attachment}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.dashboard",
+      "uri": "process/dashboard",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.dashboard.drill",
+      "uri": "process/dashboard/drill",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.dashboard.execute",
+      "uri": "process/dashboard/execute",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.dashboard.execute.drill",
+      "uri": "process/dashboard/execute/drill",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.dashboard.indicators",
+      "uri": "process/dashboard/indicators",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.dashboard.indicators.drill",
+      "uri": "process/dashboard/indicators/drill",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "process.metrics.index",
+      "uri": "process/metrics",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.dashboard",
+      "uri": "project/dashboard",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.dashboard.list",
+      "uri": "project/dashboard/list",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.dashboard.detail",
+      "uri": "project/dashboard/detail",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.dashboard.updates",
+      "uri": "project/dashboard/updates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.dashboard.location",
+      "uri": "project/dashboard/location",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.dashboard.scope",
+      "uri": "project/dashboard/scope",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.dashboard.panel",
+      "uri": "project/dashboard/{scope}/{dashboard?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.export",
+      "uri": "project/projects/export",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.index",
+      "uri": "project/projects",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.boards",
+      "uri": "project/projects/boards",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.overdue-projects",
+      "uri": "project/overdue-projects",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.expiring-projects",
+      "uri": "project/expiring-projects",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.attention-projects",
+      "uri": "project/attention-projects/{kind}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.scopes.attention-projects",
+      "uri": "project/scopes/{scope}/attention-projects/{kind}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.scopes.overdue-projects",
+      "uri": "project/scopes/{scope}/overdue-projects",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.scopes.expiring-projects",
+      "uri": "project/scopes/{scope}/expiring-projects",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.create",
+      "uri": "project/projects/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.store",
+      "uri": "project/projects",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.show",
+      "uri": "project/projects/{project}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.show-data",
+      "uri": "project/projects/{project}/data",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.inline-update",
+      "uri": "project/projects/{project}/field",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "project.projects.interrupt",
+      "uri": "project/projects/{project}/interrupt",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.scope-impact",
+      "uri": "project/projects/{project}/scope-impact",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.history",
+      "uri": "project/projects/{project}/history",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.update",
+      "uri": "project/projects/{project}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "project.projects.destroy",
+      "uri": "project/projects/{project}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "project.projects.clone.create",
+      "uri": "project/projects/{project}/clone-options",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.clone",
+      "uri": "project/projects/{project}/clone",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.transport.create",
+      "uri": "project/projects/{project}/transport-options",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.transport",
+      "uri": "project/projects/{project}/transport",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.recover.create",
+      "uri": "project/projects/{project}/recover",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.recover",
+      "uri": "project/projects/{project}/recover",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.materialize.create",
+      "uri": "project/projects/{project}/materialize",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.materialize.store",
+      "uri": "project/projects/{project}/materialize",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.share.index",
+      "uri": "project/projects/{project}/share",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.share.store",
+      "uri": "project/projects/{project}/share",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.share.revoke",
+      "uri": "project/projects/{project}/share/{shareLink}/revoke",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.notes.index",
+      "uri": "project/projects/{project}/notes",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.notes.store",
+      "uri": "project/projects/{project}/notes",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.steps.store",
+      "uri": "project/projects/{project}/steps",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.steps.reorder",
+      "uri": "project/projects/{project}/steps/reorder",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "project.projects.steps.inline-update",
+      "uri": "project/projects/{project}/steps/{step}/field",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "project.projects.steps.destroy",
+      "uri": "project/projects/{project}/steps/{step}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "project.projects.steps.items.create",
+      "uri": "project/projects/{project}/steps/{activity}/items/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.steps.items.store",
+      "uri": "project/projects/{project}/steps/{activity}/items",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.assignee-candidates",
+      "uri": "project/projects/{project}/assignee-candidates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.items.field-options",
+      "uri": "project/projects/{project}/items/{item}/field-options",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.items.update",
+      "uri": "project/projects/{project}/items/{item}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "project.projects.items.field.update",
+      "uri": "project/projects/{project}/items/{item}/field",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "project.projects.items.clone",
+      "uri": "project/projects/{project}/items/{item}/clone",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.items.move",
+      "uri": "project/projects/{project}/items/{item}/move",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "project.projects.items.destroy",
+      "uri": "project/projects/{project}/items/{item}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "project.users.editable-scopes",
+      "uri": "project/users/{user}/editable-scopes",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.guest.show",
+      "uri": "project/projects/share/{projectShareLink}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.guest.file",
+      "uri": "project/projects/share/{projectShareLink}/files/{attachment}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.guest.task",
+      "uri": "project/projects/share/{projectShareLink}/tasks/{task}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "project.projects.guest.task.comment",
+      "uri": "project/projects/share/{projectShareLink}/tasks/{task}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.kanban",
+      "uri": "task/kanban",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.kanban.cards",
+      "uri": "task/kanban/cards",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.kanban.card",
+      "uri": "task/kanban/cards/{task}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.dashboard.drill.nav-set",
+      "uri": "task/dashboard/{scope}/drill/nav-set/{dashboard?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.dashboard.drill",
+      "uri": "task/dashboard/{scope}/drill/{dashboard?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.dashboard.export",
+      "uri": "task/dashboard/{scope}/export/{dashboard?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.dashboard",
+      "uri": "task/dashboard/{scope?}/{dashboard?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.queue.drill",
+      "uri": "task/queue/drill",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.queue.drill.nav-set",
+      "uri": "task/queue/drill/nav-set",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.export",
+      "uri": "task/tasks/export",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.nav-set",
+      "uri": "task/tasks/nav-set",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.bulk-update",
+      "uri": "task/tasks/bulk/field",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.bulk-acknowledge",
+      "uri": "task/tasks/bulk/acknowledge",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.assignee-candidates.create",
+      "uri": "task/tasks/assignee-candidates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.mention-candidates.create",
+      "uri": "task/tasks/mention-candidates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.ref-candidates",
+      "uri": "task/tasks/ref-candidates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.spotlight-home",
+      "uri": "task/tasks/spotlight-home",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.send",
+      "uri": "task/tasks/{task}/send",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.homologate",
+      "uri": "task/tasks/{task}/homologate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.reopen",
+      "uri": "task/tasks/{task}/reopen",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.reopen-request.store",
+      "uri": "task/tasks/{task}/reopen-request",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.reopen-request.refuse",
+      "uri": "task/tasks/{task}/reopen-request/refuse",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.email.create",
+      "uri": "task/tasks/{task}/email/options",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.email.send",
+      "uri": "task/tasks/{task}/email",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.email.preview",
+      "uri": "task/tasks/{task}/email/preview",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.comments.store",
+      "uri": "task/tasks/{task}/comments",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.comments.update",
+      "uri": "task/tasks/{task}/comments/{history}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "task.tasks.comments.destroy",
+      "uri": "task/tasks/{task}/comments/{history}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "task.tasks.acknowledge",
+      "uri": "task/tasks/{task}/acknowledge",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.pick",
+      "uri": "task/tasks/{task}/pick",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.internalize",
+      "uri": "task/tasks/{task}/internalize",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.type.edit",
+      "uri": "task/tasks/{task}/type/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.type.update",
+      "uri": "task/tasks/{task}/type",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "task.tasks.parent.update",
+      "uri": "task/tasks/{task}/parent",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "task.tasks.parent-candidates",
+      "uri": "task/tasks/{task}/parent-candidates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.relations.index",
+      "uri": "task/tasks/{task}/relations/{kind}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.move",
+      "uri": "task/tasks/{task}/move",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.inline-update",
+      "uri": "task/tasks/{task}/field",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "task.tasks.tags.update",
+      "uri": "task/tasks/{task}/tags",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "task.tasks.assignees.update",
+      "uri": "task/tasks/{task}/assignees",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "task.tasks.assignee-candidates",
+      "uri": "task/tasks/{task}/assignee-candidates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.mention-candidates",
+      "uri": "task/tasks/{task}/mention-candidates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.index",
+      "uri": "task/tasks",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.create",
+      "uri": "task/tasks/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.show",
+      "uri": "task/tasks/{task}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.show-data",
+      "uri": "task/tasks/{task}/data",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.store",
+      "uri": "task/tasks",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.destroy",
+      "uri": "task/tasks/{task}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "task.personal-tasks.create",
+      "uri": "task/personal-tasks/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.personal-tasks.store",
+      "uri": "task/personal-tasks",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.personal-tasks.complete",
+      "uri": "task/personal-tasks/{task}/complete",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.routines.view",
+      "uri": "task/routines/view/{catalog?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.routines.index",
+      "uri": "task/routines/{catalog?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.routines.store",
+      "uri": "task/routines",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.routines.show-data",
+      "uri": "task/routines/{routine}/data",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.routines.inline-update",
+      "uri": "task/routines/{routine}/inline",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "task.routines.destroy",
+      "uri": "task/routines/{routine}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "task.routines.create-clone",
+      "uri": "task/routines/{routine}/clone-options",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.routines.clone",
+      "uri": "task/routines/{routine}/clone",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.routines.assign",
+      "uri": "task/routines/{routine}/assignments",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.routines.unassign",
+      "uri": "task/routines/{routine}/assignments/{user}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "task.routines.assignee-candidates",
+      "uri": "task/routines/{routine}/assignee-candidates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.routines.items.store",
+      "uri": "task/routines/{routine}/items",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.routines.items.update",
+      "uri": "task/routines/items/{item}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "task.routines.items.destroy",
+      "uri": "task/routines/items/{item}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "task.tasks.share.index",
+      "uri": "task/tasks/{task}/share",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.share.store",
+      "uri": "task/tasks/{task}/share",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.share.revoke",
+      "uri": "task/tasks/{task}/share/{taskShareLink}/revoke",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.guest.show",
+      "uri": "task/tasks/share/{taskShareLink}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.guest.file",
+      "uri": "task/tasks/share/{taskShareLink}/files/{attachment}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "task.tasks.guest.comment",
+      "uri": "task/tasks/share/{taskShareLink}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "task.tasks.guest.inline-update",
+      "uri": "task/tasks/share/{taskShareLink}/custom-field",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "task.tasks.guest.checklist",
+      "uri": "task/tasks/share/{taskShareLink}/checklist-items/{checklistItem}",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "task.tasks.guest.status",
+      "uri": "task/tasks/share/{taskShareLink}/status",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "notifications.acknowledge",
+      "uri": "notifications/{notification}/acknowledge",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "notifications.acknowledge.open",
+      "uri": "notifications/{notification}/acknowledge",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.stats.index",
+      "uri": "horizon/api/stats",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.workload.index",
+      "uri": "horizon/api/workload",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.masters.index",
+      "uri": "horizon/api/masters",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.monitoring.index",
+      "uri": "horizon/api/monitoring",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.monitoring.store",
+      "uri": "horizon/api/monitoring",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "horizon.monitoring-tag.paginate",
+      "uri": "horizon/api/monitoring/{tag}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.monitoring-tag.destroy",
+      "uri": "horizon/api/monitoring/{tag}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "horizon.jobs-metrics.index",
+      "uri": "horizon/api/metrics/jobs",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.jobs-metrics.show",
+      "uri": "horizon/api/metrics/jobs/{id}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.queues-metrics.index",
+      "uri": "horizon/api/metrics/queues",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.queues-metrics.show",
+      "uri": "horizon/api/metrics/queues/{id}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.jobs-batches.index",
+      "uri": "horizon/api/batches",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.jobs-batches.show",
+      "uri": "horizon/api/batches/{id}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.jobs-batches.retry",
+      "uri": "horizon/api/batches/retry/{id}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "horizon.pending-jobs.index",
+      "uri": "horizon/api/jobs/pending",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.completed-jobs.index",
+      "uri": "horizon/api/jobs/completed",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.silenced-jobs.index",
+      "uri": "horizon/api/jobs/silenced",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.failed-jobs.index",
+      "uri": "horizon/api/jobs/failed",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.failed-jobs.show",
+      "uri": "horizon/api/jobs/failed/{id}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.retry-jobs.show",
+      "uri": "horizon/api/jobs/retry/{id}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "horizon.jobs.show",
+      "uri": "horizon/api/jobs/{id}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "horizon.index",
+      "uri": "horizon/{view?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "passport.token",
+      "uri": "oauth/token",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "mcp.oauth.protected-resource",
+      "uri": ".well-known/oauth-protected-resource",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "mcp.oauth.authorization-server",
+      "uri": ".well-known/oauth-authorization-server",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "mcp.oauth.protected-resource.nested",
+      "uri": ".well-known/oauth-protected-resource/{path}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "mcp.oauth.authorization-server.nested",
+      "uri": ".well-known/oauth-authorization-server/{path}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "passport.authorizations.authorize",
+      "uri": "oauth/authorize",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "passport.authorizations.approve",
+      "uri": "oauth/authorize",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "passport.authorizations.deny",
+      "uri": "oauth/authorize",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "sanctum.csrf-cookie",
+      "uri": "sanctum/csrf-cookie",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "attachments.store",
+      "uri": "attachments/{target}/{targetId}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "attachments.embed",
+      "uri": "attachments/{target}/{targetId}/embed",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "attachments.drafts.status",
+      "uri": "attachments/{target}/{variant}/drafts/{scopeUuid}/{token}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "attachments.drafts.store",
+      "uri": "attachments/{target}/{variant}/drafts/{scopeUuid}/{token}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "attachments.show",
+      "uri": "attachments/{attachment}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "attachments.destroy",
+      "uri": "attachments/{attachment}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "checklists.items.update",
+      "uri": "checklists/items/{checklistItem}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "checklists.items.destroy",
+      "uri": "checklists/items/{checklistItem}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "checklists.items.check",
+      "uri": "checklists/items/{checklistItem}/check",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "checklists.index",
+      "uri": "checklists/{target}/{targetId}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "checklists.store",
+      "uri": "checklists/{target}/{targetId}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "checklists.drafts",
+      "uri": "checklists/{target}/{variant}/drafts/{scopeUuid}/{entityTypeUuid}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "checklists.template-options",
+      "uri": "checklists/{target}/{variant}/template-options/{scopeUuid}/{entityTypeUuid}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "checklists.templates",
+      "uri": "checklists/{target}/{targetId}/templates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "checklists.apply-template",
+      "uri": "checklists/{target}/{targetId}/apply-template",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "checklists.reorder",
+      "uri": "checklists/{target}/{targetId}/reorder",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "checklists.update",
+      "uri": "checklists/{checklist}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "checklists.destroy",
+      "uri": "checklists/{checklist}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "checklists.items.store",
+      "uri": "checklists/{checklist}/items",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "checklists.items.reorder",
+      "uri": "checklists/{checklist}/items/reorder",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.checklist-templates.items.update",
+      "uri": "admin/checklist-templates/items/{checklistTemplateItem}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.checklist-templates.items.destroy",
+      "uri": "admin/checklist-templates/items/{checklistTemplateItem}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.checklist-templates.index",
+      "uri": "admin/checklist-templates/{target}/{catalog?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.checklist-templates.store",
+      "uri": "admin/checklist-templates/{target}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.checklist-templates.reorder",
+      "uri": "admin/checklist-templates/{target}/reorder",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.checklist-templates.update",
+      "uri": "admin/checklist-templates/{checklistTemplate}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.checklist-templates.destroy",
+      "uri": "admin/checklist-templates/{checklistTemplate}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.checklist-templates.items.store",
+      "uri": "admin/checklist-templates/{checklistTemplate}/items",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.checklist-templates.items.reorder",
+      "uri": "admin/checklist-templates/{checklistTemplate}/items/reorder",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "custom-fields.scopes.lookup",
+      "uri": "custom-fields/{customField}/scopes/lookup",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "custom-fields.users.lookup",
+      "uri": "custom-fields/{customField}/users/lookup",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "custom-fields.form.record",
+      "uri": "custom-fields/form/{target}/record/{targetId}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "custom-fields.form.scope.variant",
+      "uri": "custom-fields/form/{target}/{variant}/{scopeUuid}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "custom-fields.form.scope",
+      "uri": "custom-fields/form/{target}/{scopeUuid}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "custom-fields.record.inline-update",
+      "uri": "custom-fields/{target}/record/{targetId}",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.custom-fields.index",
+      "uri": "admin/custom-fields/{target}/{catalog?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.custom-fields.groups.store",
+      "uri": "admin/custom-fields/{target}/groups",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.custom-fields.groups.reorder",
+      "uri": "admin/custom-fields/{target}/groups/reorder",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.custom-fields.groups.update",
+      "uri": "admin/custom-fields/groups/{customFieldGroup}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.custom-fields.groups.clone",
+      "uri": "admin/custom-fields/groups/{customFieldGroup}/clone",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.custom-fields.groups.scope.update",
+      "uri": "admin/custom-fields/groups/{customFieldGroup}/scope",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.custom-fields.groups.destroy",
+      "uri": "admin/custom-fields/groups/{customFieldGroup}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.custom-fields.fields.store",
+      "uri": "admin/custom-fields/groups/{customFieldGroup}/fields",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.custom-fields.fields.clone",
+      "uri": "admin/custom-fields/groups/{customFieldGroup}/fields/{customField}/clone",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.custom-fields.fields.reorder",
+      "uri": "admin/custom-fields/groups/{customFieldGroup}/fields/reorder",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.custom-fields.fields.update",
+      "uri": "admin/custom-fields/fields/{customField}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.custom-fields.fields.destroy",
+      "uri": "admin/custom-fields/fields/{customField}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.dashboards.index",
+      "uri": "admin/dashboards",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.dashboards.queue.edit",
+      "uri": "admin/dashboards/queue/{dashboard}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.dashboards.queue.update",
+      "uri": "admin/dashboards/queue/{dashboard}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.dashboards.queue.reset",
+      "uri": "admin/dashboards/queue/{dashboard}/layout",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.dashboards.client.edit",
+      "uri": "admin/dashboards/{module}/client/{dashboard}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.dashboards.client.update",
+      "uri": "admin/dashboards/{module}/client/{dashboard}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.dashboards.client.reset",
+      "uri": "admin/dashboards/{module}/client/{dashboard}/layout",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.dashboards.edit",
+      "uri": "admin/dashboards/{module}/{scope}/{dashboard}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.dashboards.store",
+      "uri": "admin/dashboards/{module}/{scope}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.dashboards.define",
+      "uri": "admin/dashboards/{module}/{scope}/{dashboard}",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.dashboards.update",
+      "uri": "admin/dashboards/{module}/{scope}/{dashboard}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.dashboards.reset",
+      "uri": "admin/dashboards/{module}/{scope}/{dashboard}/layout",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.dashboards.destroy",
+      "uri": "admin/dashboards/{module}/{scope}/{dashboard}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.document-templates.edit",
+      "uri": "admin/document-templates/templates/{documentTemplate}/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.document-templates.update",
+      "uri": "admin/document-templates/templates/{documentTemplate}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.document-templates.clone",
+      "uri": "admin/document-templates/templates/{documentTemplate}/clone",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.document-templates.destroy",
+      "uri": "admin/document-templates/templates/{documentTemplate}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.document-templates.create",
+      "uri": "admin/document-templates/{target}/create/{catalog}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.document-templates.store",
+      "uri": "admin/document-templates/{target}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.document-templates.index",
+      "uri": "admin/document-templates/{target}/{catalog?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "documents.index",
+      "uri": "documents/{target}/{targetId}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "documents.templates",
+      "uri": "documents/{target}/{targetId}/templates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "documents.store",
+      "uri": "documents/{target}/{targetId}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "documents.upload",
+      "uri": "documents/{target}/{targetId}/upload",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "documents.edit",
+      "uri": "documents/{document}/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "documents.download",
+      "uri": "documents/{document}/download",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "documents.update",
+      "uri": "documents/{document}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "documents.destroy",
+      "uri": "documents/{document}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "documents.versions.store",
+      "uri": "documents/{document}/versions",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "documents.regenerate",
+      "uri": "documents/{document}/regenerate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.entity-types.index",
+      "uri": "admin/entity-types/{target}/{catalog?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.entity-types.store",
+      "uri": "admin/entity-types/{target}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.entity-types.bulk-destroy",
+      "uri": "admin/entity-types/{target}/bulk-destroy",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.entity-types.update",
+      "uri": "admin/entity-types/{entityType}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.entity-types.inline-update",
+      "uri": "admin/entity-types/{entityType}/inline-update",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.entity-types.destroy",
+      "uri": "admin/entity-types/{entityType}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "history.index",
+      "uri": "history/{target}/{targetId}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "history.replies.index",
+      "uri": "history/{target}/{targetId}/{history}/replies",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.mail-templates.index",
+      "uri": "admin/mail-templates/{target}/{catalog?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.mail-templates.store",
+      "uri": "admin/mail-templates/{target}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.mail-templates.show-data",
+      "uri": "admin/mail-templates/{mailTemplate}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.mail-templates.update",
+      "uri": "admin/mail-templates/{mailTemplate}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.mail-templates.inline-update",
+      "uri": "admin/mail-templates/{mailTemplate}/inline-update",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.mail-templates.clone",
+      "uri": "admin/mail-templates/{mailTemplate}/clone",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.mail-templates.destroy",
+      "uri": "admin/mail-templates/{mailTemplate}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.reports.index",
+      "uri": "admin/reports",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.reports.create",
+      "uri": "admin/reports/{module}/{scope}/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.reports.store",
+      "uri": "admin/reports/{module}/{scope}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.reports.edit",
+      "uri": "admin/reports/templates/{reportTemplate}/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.reports.update",
+      "uri": "admin/reports/templates/{reportTemplate}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.reports.destroy",
+      "uri": "admin/reports/templates/{reportTemplate}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "reports.templates.runs.create",
+      "uri": "reports/templates/{reportTemplate}/runs/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "reports.templates.runs.store",
+      "uri": "reports/templates/{reportTemplate}/runs",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "reports.runs.download",
+      "uri": "reports/runs/{reportRun}/download",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "reports.index",
+      "uri": "reports/{module}/{scope?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "signature.term.show",
+      "uri": "signature/term",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "signature.term.accept",
+      "uri": "signature/term/accept",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "signature.term.dismiss",
+      "uri": "signature/term/dismiss",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "documents.signature-request.create",
+      "uri": "documents/{document}/signature-request/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "documents.signature-request.store",
+      "uri": "documents/{document}/signature-request",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "signature-requests.cancel",
+      "uri": "signature-requests/{signatureRequest}/cancel",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "my-signatures.index",
+      "uri": "my-signatures",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "signatures.sign-batch",
+      "uri": "signatures/sign-batch",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "signature-signers.show",
+      "uri": "signature-signers/{signer}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "signature-signers.sign",
+      "uri": "signature-signers/{signer}/sign",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "signature-signers.refuse",
+      "uri": "signature-signers/{signer}/refuse",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "verify.show",
+      "uri": "verify/{code?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "verify.file",
+      "uri": "verify/file",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "conferir.show",
+      "uri": "conferir/{code?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.signature-settings.show",
+      "uri": "admin/signature-settings",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.signature-settings.update",
+      "uri": "admin/signature-settings",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.signature-terms.store",
+      "uri": "admin/signature-terms",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.tags.index",
+      "uri": "admin/tags/{target}/{catalog?}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.tags.groups.store",
+      "uri": "admin/tags/{target}/groups",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.tags.groups.reorder",
+      "uri": "admin/tags/{target}/groups/reorder",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.tags.groups.update",
+      "uri": "admin/tags/groups/{tagGroup}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.tags.groups.destroy",
+      "uri": "admin/tags/groups/{tagGroup}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.tags.tags.store",
+      "uri": "admin/tags/groups/{tagGroup}/tags",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.tags.tags.update",
+      "uri": "admin/tags/tags/{tag}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.tags.tags.destroy",
+      "uri": "admin/tags/tags/{tag}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.tags.tags.merge",
+      "uri": "admin/tags/tags/{tag}/merge",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "tags.assignable-groups",
+      "uri": "tags/{target}/assignable-groups",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "api.user.show",
+      "uri": "api/user",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "api.events.store",
+      "uri": "api/events",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "api.events.update",
+      "uri": "api/events/{event}",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "api.events.destroy",
+      "uri": "api/events/{event}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "api.events.confirm",
+      "uri": "api/events/{event}/confirm",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "api.projects.index",
+      "uri": "api/projects",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "api.projects.show-data",
+      "uri": "api/projects/{project}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "api.users.inactivate",
+      "uri": "api/users/inactivate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "branding.logo",
+      "uri": "branding/logo",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "branding.manifest",
+      "uri": "manifest.json",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "privacy.show",
+      "uri": "privacy",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "site.privacy-police",
+      "uri": "site/privacy-police",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "login",
+      "uri": "login",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "login.store",
+      "uri": "login",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "oauth.redirect",
+      "uri": "auth/oauth-redirect",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "oauth.callback",
+      "uri": "auth/oauth-callback",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "password.request",
+      "uri": "forgot-password",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "password.email",
+      "uri": "forgot-password",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "password.set",
+      "uri": "set-password/{token}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "password.set.store",
+      "uri": "set-password",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "two-factor.challenge",
+      "uri": "two-factor/challenge",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "two-factor.verify",
+      "uri": "two-factor/challenge",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "two-factor.cancel",
+      "uri": "two-factor/challenge",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "two-factor.setup",
+      "uri": "two-factor/setup",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "two-factor.begin-setup",
+      "uri": "two-factor/setup",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "two-factor.confirm",
+      "uri": "two-factor/confirm",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "two-factor.disable",
+      "uri": "two-factor/disable",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "two-factor.recovery-codes.regenerate",
+      "uri": "two-factor/recovery-codes",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "two-factor.status",
+      "uri": "two-factor/status",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "logout",
+      "uri": "logout",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "home",
+      "uri": "home",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "help.manual.show-data",
+      "uri": "help/manual",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "root",
+      "uri": "/",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "dashboard",
+      "uri": "dashboard",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "cities.lookup",
+      "uri": "cities/lookup",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "users.lookup",
+      "uri": "users/lookup",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "search.index",
+      "uri": "search",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "client-errors.store",
+      "uri": "client-errors",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "calendar.index",
+      "uri": "calendar",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "calendar.items.move",
+      "uri": "calendar/items/{source}/{calendarItem}/move",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "favorites.store",
+      "uri": "favorites/{target}/{targetId}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "favorites.destroy",
+      "uri": "favorites/{target}/{targetId}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "contacts.index",
+      "uri": "contacts",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contacts.reveal",
+      "uri": "contacts/{catalog}/{person}/reveal",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contacts.create",
+      "uri": "contacts/{catalog}/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contacts.store",
+      "uri": "contacts/{catalog}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contacts.lookup",
+      "uri": "contacts/{catalog}/lookup",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contacts.groups.create",
+      "uri": "contacts/{catalog}/groups/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contacts.groups.store",
+      "uri": "contacts/{catalog}/groups",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contacts.groups.edit",
+      "uri": "contacts/{catalog}/groups/{group}/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contacts.groups.update",
+      "uri": "contacts/{catalog}/groups/{group}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "contacts.groups.destroy",
+      "uri": "contacts/{catalog}/groups/{group}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "contacts.groups.contacts",
+      "uri": "contacts/{catalog}/groups/{group}/contacts",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contacts.groups.contacts.sync",
+      "uri": "contacts/{catalog}/groups/{group}/contacts",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "contacts.groups.contacts.add",
+      "uri": "contacts/{catalog}/groups/{group}/contacts",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contacts.groups.options",
+      "uri": "contacts/{catalog}/{person}/groups",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contacts.edit",
+      "uri": "contacts/{catalog}/{person}/edit-data",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "contacts.inline-update",
+      "uri": "contacts/{catalog}/{person}",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "contacts.move",
+      "uri": "contacts/{catalog}/{person}/move/{destination}",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "contacts.sharing.update",
+      "uri": "contacts/{catalog}/{person}/sharing",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "contacts.destroy",
+      "uri": "contacts/{catalog}/{person}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "contacts.avatar.update",
+      "uri": "contacts/{catalog}/{person}/avatar",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "notifications.index",
+      "uri": "notifications",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "notifications.read-all",
+      "uri": "notifications/read-all",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "notifications.push.store",
+      "uri": "notifications/push-subscriptions",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "notifications.push.destroy",
+      "uri": "notifications/push-subscriptions",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "notifications.read",
+      "uri": "notifications/{notification}/read",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "account.show",
+      "uri": "account",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "account.ai-connections.index",
+      "uri": "account/ai-connections",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "account.ai-connections.destroy",
+      "uri": "account/ai-connections/{client}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "account.inline-update",
+      "uri": "account/field",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "account.avatar.update",
+      "uri": "account/avatar",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "account.password.update",
+      "uri": "account/password",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "account.profile",
+      "uri": "account/profile",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "account.special-advisors.store",
+      "uri": "account/special-advisors",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "account.special-advisors.update",
+      "uri": "account/special-advisors/{user}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "account.special-advisors.destroy",
+      "uri": "account/special-advisors/{user}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.users.impersonate",
+      "uri": "admin/users/{user}/impersonate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "impersonation.stop",
+      "uri": "impersonate/stop",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.implementation.index",
+      "uri": "admin/implementation",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.implementation.inspect",
+      "uri": "admin/implementation/inspect",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.implementation.validate",
+      "uri": "admin/implementation/validate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.implementation.run",
+      "uri": "admin/implementation/run",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.implementation.status",
+      "uri": "admin/implementation/{import}/status",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.users.store",
+      "uri": "admin/users",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.users.create",
+      "uri": "admin/users/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.users.show-data",
+      "uri": "admin/users/{user}/data",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.users.inline-update",
+      "uri": "admin/users/{user}/inline-update",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.users.avatar.update",
+      "uri": "admin/users/{user}/avatar",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.users.password.update",
+      "uri": "admin/users/{user}/password",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.users.permissions",
+      "uri": "admin/users/{user}/permissions",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.users.permissions.destroy-module",
+      "uri": "admin/users/{user}/permissions/{module}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.users.inactivate",
+      "uri": "admin/users/{user}/inactivate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.users.reactivate",
+      "uri": "admin/users/{user}/reactivate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.users.send-credentials",
+      "uri": "admin/users/{user}/send-credentials",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.users.grant-client-admin",
+      "uri": "admin/users/{user}/client-admin",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.users.revoke-client-admin",
+      "uri": "admin/users/{user}/client-admin",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.users.mark-key-person",
+      "uri": "admin/users/{user}/key-person",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.users.unmark-key-person",
+      "uri": "admin/users/{user}/key-person",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.users.grant-mcp-access",
+      "uri": "admin/users/{user}/mcp-access",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.users.revoke-mcp-access",
+      "uri": "admin/users/{user}/mcp-access",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.users.bulk-update-mcp-access",
+      "uri": "admin/users/mcp-access/bulk-update",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.users.index",
+      "uri": "admin/users",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.users.export",
+      "uri": "admin/users/export",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.users.module",
+      "uri": "admin/users/module/{module}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.users.show",
+      "uri": "admin/users/{user}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.permissions.create",
+      "uri": "admin/permissions/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.permissions.store",
+      "uri": "admin/permissions",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.permissions.bulk-update",
+      "uri": "admin/permissions/bulk-update",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.permissions.bulk-destroy",
+      "uri": "admin/permissions/bulk-destroy",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.permissions.export",
+      "uri": "admin/permissions/export",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.permissions.update",
+      "uri": "admin/permissions/{permission}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.permissions.inline-update",
+      "uri": "admin/permissions/{permission}/inline-update",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.permissions.destroy",
+      "uri": "admin/permissions/{permission}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.tenants.index",
+      "uri": "admin/tenants",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.tenants.logo",
+      "uri": "admin/tenants/{tenant}/logo",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.tenants.create",
+      "uri": "admin/tenants/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.tenants.show-data",
+      "uri": "admin/tenants/{tenant}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.tenants.inline-update",
+      "uri": "admin/tenants/{tenant}/inline-update",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.tenants.store",
+      "uri": "admin/tenants",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.tenants.edit",
+      "uri": "admin/tenants/{tenant}/edit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.tenants.update",
+      "uri": "admin/tenants/{tenant}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.tenants.inactivate",
+      "uri": "admin/tenants/{tenant}/inactivate",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.tenants.maintenance.store",
+      "uri": "admin/tenants/{tenant}/maintenance",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.tenants.maintenance.destroy",
+      "uri": "admin/tenants/{tenant}/maintenance",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.tenants.notices.create",
+      "uri": "admin/tenants/{tenant}/notices/create",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.tenants.notices.candidates",
+      "uri": "admin/tenants/{tenant}/notices/candidates",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.tenants.notices.store",
+      "uri": "admin/tenants/{tenant}/notices",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.tenants.destroy",
+      "uri": "admin/tenants/{tenant}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.scheduler.index",
+      "uri": "admin/scheduler",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.scheduler.schedules.store",
+      "uri": "admin/scheduler/schedules",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.scheduler.schedules.update",
+      "uri": "admin/scheduler/schedules/{schedule}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.scheduler.schedules.active.update",
+      "uri": "admin/scheduler/schedules/{schedule}/active",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.scheduler.schedules.destroy",
+      "uri": "admin/scheduler/schedules/{schedule}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.scheduler.runs.store",
+      "uri": "admin/scheduler/runs",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.scheduler.runs.show",
+      "uri": "admin/scheduler/runs/{scheduleRun}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.observability.overview",
+      "uri": "admin/observability",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.observability.telemetry",
+      "uri": "admin/observability/telemetry",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.observability.errors",
+      "uri": "admin/observability/errors",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.observability.errors.status.update",
+      "uri": "admin/observability/errors/{fingerprint}/status",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.observability.errors.show",
+      "uri": "admin/observability/errors/{fingerprint}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.observability.destroy",
+      "uri": "admin/observability",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.observability.audit",
+      "uri": "admin/observability/audit",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.observability.usage",
+      "uri": "admin/observability/usage",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.observability.requests.show",
+      "uri": "admin/observability/requests/{requestId}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.observability.explore",
+      "uri": "admin/observability/explore",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.panel-structure.show",
+      "uri": "admin/panel-structure",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.advisory.index",
+      "uri": "admin/advisory",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.person-roles.index",
+      "uri": "admin/person-roles",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.person-roles.store",
+      "uri": "admin/person-roles",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.person-roles.bulk-destroy",
+      "uri": "admin/person-roles/bulk-destroy",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.person-roles.update",
+      "uri": "admin/person-roles/{personRole}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.person-roles.inline-update",
+      "uri": "admin/person-roles/{personRole}/inline-update",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.person-roles.destroy",
+      "uri": "admin/person-roles/{personRole}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "admin.scopes.store",
+      "uri": "admin/scopes",
+      "methods": [
+        "POST"
+      ]
+    },
+    {
+      "name": "admin.scopes.index",
+      "uri": "admin/scopes",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.scopes.update",
+      "uri": "admin/scopes/{scope}",
+      "methods": [
+        "PUT"
+      ]
+    },
+    {
+      "name": "admin.scopes.inline-update",
+      "uri": "admin/scopes/{scope}/inline-update",
+      "methods": [
+        "PATCH"
+      ]
+    },
+    {
+      "name": "admin.scopes.show-data",
+      "uri": "admin/scopes/{scope}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.scopes.deletion-preview",
+      "uri": "admin/scopes/{scope}/deletion-preview",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "admin.scopes.destroy",
+      "uri": "admin/scopes/{scope}",
+      "methods": [
+        "DELETE"
+      ]
+    },
+    {
+      "name": "storage.local",
+      "uri": "storage/{path}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ]
+    },
+    {
+      "name": "storage.local.upload",
+      "uri": "storage/{path}",
+      "methods": [
+        "PUT"
+      ]
+    }
+  ]
+}

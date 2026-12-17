@@ -1,6 +1,6 @@
 # Congres MCP
 
-**Estado atual (2026-12-16):** o MCP registra 64 Tools de negócio e duas auxiliares. 60 Tools de negócio têm despacho pela interface Vue/Inertia observada (referida localmente como V2); quatro permanecem fail-closed porque não há contrato V2 equivalente confirmado. As Tools de histórico incluem consulta e contagem do histórico cadastral e comparação nominal de autoria no histórico de projeto; o V2 não fornece UUID do autor, portanto essa comparação não verifica identidade. A busca do diretório usa `GET/POST /login` (a rota antiga `/auth/login` retorna 404) e uma leitura autenticada informou o total dinâmico de 44 usuários. Não há contrato verificável de uma versão V3 do Congres. O smoke MCP autenticado por HTTP depende de `MCP_OAUTH_TEST_TOKEN`, indisponível neste ambiente.
+**Estado atual (2026-12-17):** o MCP registra 64 Tools de negócio e duas auxiliares. 61 Tools de negócio despacham pelo cliente da interface Vue/Inertia observada (referida localmente como V2); três permanecem fail-closed sem chamar rotas V1. O inventário associa 59 operações exatas a Tools executáveis, 20 a alternativas limitadas e 33 ao catálogo apenas. `congres_get_work_view` combina listas paginadas de projetos/tarefas com contagens da fila, mas não reproduz quadros, calendário ou dashboards analíticos. A busca do diretório usa `GET/POST /login`; `/auth/login` retorna 404. Não há contrato verificável de uma versão V3. O smoke MCP autenticado por HTTP depende de `MCP_OAUTH_TEST_TOKEN`, indisponível neste ambiente.
 
 Servidor MCP privado para consultas e operações autorizadas no Congres de Imbituba, em https://imbituba.congres.com.br/. A integração atual usa contratos observados da interface Inertia; não presume uma API pública nem trata nomes de rota como prova de compatibilidade.
 
@@ -25,7 +25,7 @@ Essas 12 Tools são somente leitura e consomem páginas autenticadas V2/Inertia 
 
 ### Tools de compatibilidade
 
-Os nomes existentes foram preservados. A lista abaixo é um índice histórico de responsabilidades, não uma garantia de disponibilidade na interface atual. Quatro Tools sem contrato V2 confirmado retornam `unavailable` e não chamam a implementação V1. Os schemas e as descrições apresentados pelo servidor MCP são a referência para cada chamada.
+Os nomes existentes foram preservados. A lista abaixo é um índice histórico de responsabilidades, não uma garantia de disponibilidade na interface atual. Três Tools sem contrato V2 confirmado retornam `unavailable` e não chamam a implementação V1. Os schemas e as descrições apresentados pelo servidor MCP são a referência para cada chamada.
 
 - integration_status: informa estado local do servidor e se as credenciais estão configuradas.
 - congres_accessible_capabilities: suspensa; retorna `unavailable` porque a fonte de capacidades/permissões V2 não foi confirmada.
@@ -81,4 +81,4 @@ Use Node.js 22.x e configure `MCP_OAUTH_ISSUER`, `MCP_OAUTH_CLIENT_ID`, `MCP_RES
 
 ## Estado
 
-O checkout contém alterações locais e não foi publicado por esta tarefa. Leituras GET limitadas passaram nesta sessão, mas 17 Tools permanecem indisponíveis sem contratos V2 confirmados. Não houve mutações ou downloads de documentos reais. Consulte [docs/validation.md](docs/validation.md), [docs/coverage.md](docs/coverage.md) e [state/progress.md](state/progress.md) para evidências e limites.
+Esta atualização é local e não foi publicada. Nenhum POST/PATCH/DELETE de negócio ou download de documento real foi enviado. Três Tools continuam indisponíveis sem contratos V2 confirmados. Consulte [docs/validation.md](docs/validation.md), [docs/coverage.md](docs/coverage.md) e [state/progress.md](state/progress.md) para evidências e limites.

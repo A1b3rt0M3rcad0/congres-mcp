@@ -52,13 +52,11 @@ import {
   type MailTemplateCatalog,
   type MailTemplateMutationInput,
   type MailTemplateMutationResult,
-  type WorkViewResult,
-  WORK_VIEW_NAMES,
   SCOPE_FILTER_PAGES,
   type ResponseEvidence,
   credentialsConfigured,
 } from '../../../src/congres';
-import { CongresV2Client, type V2AuditHistoryPage, type V2GlobalSearchResult, type V2ProjectFiles, type V2ProjectFileDeleteResult, type V2ProjectFileUploadResult, type V2ScopeCreateFields, type V2ScopeCreateResult, type V2UserChangeCount, type V2UserProjectChangeCheck, type V2UserCreateResult, type V2UserMutationResult, type V2UserPermissionCatalog, type V2UserPermissionUpdateInput, type V2UserPermissionUpdateResult, type V2UserAdminActionInput, type V2UserAdminActionResult, type V2PersonalTaskCreateResult, type V2RoutineCatalog, type V2RoutineMutationInput, type V2RoutineMutationResult } from '../../../src/congres-v2';
+import { CongresV2Client, type V2AuditHistoryPage, type V2GlobalSearchResult, type V2ProjectFiles, type V2ProjectFileDeleteResult, type V2ProjectFileUploadResult, type V2ScopeCreateFields, type V2ScopeCreateResult, type V2UserChangeCount, type V2UserProjectChangeCheck, type V2UserCreateResult, type V2UserMutationResult, type V2UserPermissionCatalog, type V2UserPermissionUpdateInput, type V2UserPermissionUpdateResult, type V2UserAdminActionInput, type V2UserAdminActionResult, type V2PersonalTaskCreateResult, type V2RoutineCatalog, type V2RoutineMutationInput, type V2RoutineMutationResult, type V2WorkOverview } from '../../../src/congres-v2';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -70,8 +68,8 @@ const responseSecurityHeaders = {
   'Referrer-Policy': 'no-referrer',
 };
 const BUSINESS_TOOL_COUNT = 64;
-const V2_IMPLEMENTED_BUSINESS_TOOL_COUNT = 60;
-const UNAVAILABLE_BUSINESS_TOOL_COUNT = 4;
+const V2_IMPLEMENTED_BUSINESS_TOOL_COUNT = 61;
+const UNAVAILABLE_BUSINESS_TOOL_COUNT = 3;
 
 const statusSchema = z.strictObject({
   server: z.literal('ready'),
@@ -257,9 +255,10 @@ const projectFilesSchema = z.strictObject({
   projectName: z.string(),
   files: z.array(z.strictObject({ id: z.string().uuid(), displayName: z.string(), sizeBytes: z.null(), previewType: z.null(), createdAt: z.string().nullable() })),
   acceptedExtensions: z.array(z.string()),
-  maxFileSizeKB: z.number().int().positive(),
-  maxFileSizeBytes: z.number().int().positive(),
-  maxFileCount: z.number().int().positive(),
+  maxFileSizeKB: z.number().int().positive().nullable(),
+  maxFileSizeBytes: z.number().int().positive().nullable(),
+  maxFileCount: z.number().int().positive().nullable(),
+  mcpUploadLimitBytes: z.number().int().positive(),
   mcpTransferLimitBytes: z.number().int().positive(),
 }) satisfies z.ZodType<V2ProjectFiles>;
 const projectFileDownloadSchema = z.strictObject({
@@ -385,7 +384,7 @@ const referenceCatalogMutationResultSchema = z.strictObject({
   verified: z.literal(true),
 }) satisfies z.ZodType<ReferenceCatalogMutationResult>;
 const pageStructureSchema = z.strictObject({
-  kind: z.enum(['calendars', 'panels', 'user_calendar', 'user_directory', 'user_performance', 'routine_view', 'model_performance']),
+  kind: z.enum(['calendars', 'user_directory']),
   title: z.string().nullable(),
   headings: z.array(z.string()),
   tables: z.array(z.strictObject({ columns: z.array(z.string()), rowCount: z.number().int().nonnegative() })),
@@ -417,19 +416,6 @@ const routineMutationResultSchema = z.strictObject({
   verified: z.literal(true),
   updatedFields: z.array(z.string()),
 }) satisfies z.ZodType<V2RoutineMutationResult>;
-const workViewSchema = z.strictObject({
-  view: z.enum(WORK_VIEW_NAMES),
-  kind: z.enum(['tasks', 'projects']),
-  page: z.number().int().positive(),
-  count: z.number().int().nonnegative(),
-  hasMore: z.boolean(),
-  items: z.array(z.strictObject({
-    title: z.string(),
-    status: z.union([z.enum(TASK_STATUSES), z.enum(PROJECT_STATUSES)]).nullable(),
-    priority: z.enum(PROJECT_PRIORITIES).nullable(),
-    sector: z.string().nullable().optional(),
-  })),
-}) satisfies z.ZodType<WorkViewResult>;
 const projectTagUpdateSchema = z.strictObject({
   projectName: z.string(),
   verified: z.literal(true),
@@ -682,6 +668,11 @@ const v2WorkQueueSummarySchema = z.strictObject({
   favoriteTasks: z.number().int().nonnegative(), calendarEvents: z.number().int().nonnegative(),
   taskDeadlines: z.number().int().nonnegative(), hasMoreFavorites: z.boolean(),
 });
+const v2WorkOverviewSchema = z.strictObject({
+  projects: v2ProjectPageSchema,
+  tasks: v2TaskPageSchema,
+  queue: v2WorkQueueSummarySchema,
+}) satisfies z.ZodType<V2WorkOverview>;
 
 function toolError(error: unknown): { content: [{ type: 'text'; text: string }]; isError: true } {
   const message = error instanceof CongresError
@@ -1400,18 +1391,26 @@ const mcp = createMcpHandler((server) => {
   server.registerTool(
     'congres_get_work_view',
     {
-      title: 'Consultar tarefas, projetos, quadros e dashboards',
-      description: 'Visões de trabalho legadas sem equivalência V2 confirmada. Use as buscas V2 de projetos e tarefas para resultados paginados; esta Tool não chama rota V1.',
+      title: 'Consultar visão geral de trabalho no Congres V2',
+      description: 'Combina listas V2 paginadas de projetos e tarefas visíveis à conta com os totais da fila de trabalho em /dashboard. Filtros de setor, gerente, situação do projeto, prioridade, ano e tag aplicam-se aos projetos; situação da tarefa aplica-se às tarefas; query aplica-se a ambas. Esta é uma visão geral de listas e contagens: não reproduz quadros, calendário, dashboard analítico nem uma lista personalizada para outro usuário. Use as Tools de busca V2 para consultas individuais. Somente leitura.',
       inputSchema: z.strictObject({
-        view: z.enum(WORK_VIEW_NAMES).describe('Visão autenticada: my_tasks, user_tasks, user_projects, project_boards, project_dashboard, task_boards, task_calendar ou task_dashboard.'),
-        limit: z.number().int().min(1).max(10).default(10).describe('Máximo de títulos no resultado, entre 1 e 10.'),
+        query: querySchema,
+        sector: projectSectorSchema.optional().describe('Filtra projetos pelo setor responsável; não altera filtros persistentes da sessão.'),
+        manager: userText(160, 1).optional(),
+        projectStatus: userText(120, 1).optional(),
+        taskStatus: userText(120, 1).optional(),
+        priority: userText(120, 1).optional(),
+        year: z.string().regex(/^20\d{2}$/).optional(),
+        tag: userText(160, 1).optional(),
+        page: pageSchema,
+        perPage: z.number().int().min(1).max(50).default(10),
       }),
-      outputSchema: workViewSchema,
+      outputSchema: v2WorkOverviewSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },
     async (input, ctx) => {
       try {
-        const result = workViewSchema.parse(await noConfirmedV2Contract('getWorkView', input, ctx.mcpReq.signal));
+        const result = v2WorkOverviewSchema.parse(await new CongresV2Client().getWorkOverview(input, ctx.mcpReq.signal));
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) { return toolError(error); }
     },
@@ -1541,7 +1540,7 @@ const mcp = createMcpHandler((server) => {
     'congres_get_project_files',
     {
       title: 'Listar arquivos de um projeto',
-      description: 'Lê os anexos pelo UUID do projeto na página V2. A interface confirma limite de 100.000.000 bytes e até 100 anexos; tamanho por arquivo e extensões não aparecem na lista. Não retorna conteúdo binário nem URL assinada.',
+      description: 'Lê os anexos pelo UUID do projeto na página V2. A V2 não expõe aqui um limite de arquivo, extensão ou quantidade; esses campos retornam null/vazio em vez de inferir limites V1. `mcpUploadLimitBytes` informa o teto local da transferência MCP. Não retorna conteúdo binário nem URL assinada.',
       inputSchema: z.strictObject({ projectId: z.string().uuid().describe('UUID retornado por congres_search_projects.') }),
       outputSchema: projectFilesSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -1652,7 +1651,7 @@ const mcp = createMcpHandler((server) => {
     'congres_upload_project_file',
     {
       title: 'Enviar um arquivo para um projeto',
-      description: 'Anexa um arquivo pela rota V2 observada `POST /attachments/project/{projectUuid}`, com o campo multipart `files`. O frontend V2 informa limite de 100.000.000 bytes e até 100 anexos. Para até 2.500.000 bytes use Base64; para arquivos maiores use URL HTTPS temporária pública. O MCP bloqueia DNS/IPs privados, fixa a conexão no IPv4 validado, não segue redirects e não envia cookies à origem. Confirma permissão `manageAttachments`, nome sem duplicidade, vínculo do novo UUID ao projeto, tamanho e SHA-256 por leitura do anexo. Nenhum POST V2 foi executado ao vivo nesta migração. Caminhos locais e referências internas do ChatGPT não são acessíveis pela função remota. Exige exatamente uma origem, `confirm: true` e aprovação explícita do usuário para arquivo e projeto exatos.',
+      description: 'Anexa um arquivo pela rota V2 observada `POST /attachments/project/{projectUuid}`, com o campo multipart `files`. O limite upstream V2 não foi confirmado; o MCP aplica seu próprio teto de 100.000.000 bytes. Para até 2.500.000 bytes use Base64; para arquivos maiores use URL HTTPS temporária pública. O MCP bloqueia DNS/IPs privados, fixa a conexão no IPv4 validado, não segue redirects e não envia cookies à origem. Confirma permissão `manageAttachments`, nome sem duplicidade, vínculo do novo UUID ao projeto, tamanho e SHA-256 por leitura do anexo. Nenhum POST V2 foi executado ao vivo nesta migração. Caminhos locais e referências internas do ChatGPT não são acessíveis pela função remota. Exige exatamente uma origem, `confirm: true` e aprovação explícita do usuário para arquivo e projeto exatos.',
       inputSchema: z.strictObject({
         projectId: z.string().uuid().describe('UUID do projeto retornado por uma busca autorizada.'),
         fileName: z.string().trim().min(1).max(200).describe('Nome do arquivo, sem caminho.'),
@@ -1806,8 +1805,8 @@ const mcp = createMcpHandler((server) => {
     'congres_get_page_structure',
     {
       title: 'Consultar estrutura de páginas autenticadas',
-      description: 'Retorna somente a estrutura sem valores do diretório V2 de usuários. As opções legadas de calendário, desempenho e rotinas permanecem no schema por compatibilidade, mas retornam indisponível quando não há leitura V2 acessível confirmada.',
-      inputSchema: z.strictObject({ kind: z.enum(['calendars', 'panels', 'user_calendar', 'user_directory', 'user_performance', 'routine_view', 'model_performance']).describe('Escolha uma página fixa: calendars, panels, user_calendar, user_directory, user_performance, routine_view ou model_performance.') }),
+      description: 'Retorna somente nomes de colunas e contagem de linhas da estrutura V2 do calendário administrativo ou do diretório de usuários. Não lê valores de registros, IDs, HTML ou tokens.',
+      inputSchema: z.strictObject({ kind: z.enum(['calendars', 'user_directory']).describe('Escolha calendars para a estrutura administrativa de calendário ou user_directory para o diretório V2 de usuários.') }),
       outputSchema: pageStructureSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },

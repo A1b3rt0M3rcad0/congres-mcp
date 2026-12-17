@@ -421,3 +421,14 @@ Data: 2026-11-30. Mantida a regra do usuário: antes de qualquer teste que alter
 - Os quatro handlers anteriormente pendentes continuam bloqueados sem contrato V2 equivalente: opções de gerente de módulos, filtro persistente de escopo, visão unificada e criação de configuração de calendário. Mantive-os fail-closed e documentei a evidência/alternativas limitadas.
 - Testes: 155/155 unitários; typecheck, build, inventário, sintaxe do smoke e diff passaram. MCP remoto via HTTP permanece não validado porque falta `MCP_OAUTH_TEST_TOKEN`; precondição falha antes de enviar requests. Não houve escrita de negócio, deploy ou push.
 - Graphify code-only atualizado: 1.125 nós e 2.716 arestas. A tentativa de extração semântica de documentos foi interrompida sem resultado porque o runtime não tem o backend Bedrock configurado; o grafo final contém somente a extração estrutural do código.
+
+## Auditoria das lacunas e dos contratos V2 — 2026-12-17
+
+- Implementei `congres_get_work_view` como composição somente de leitura das listagens V2 de projetos/tarefas e totais do dashboard. A saída é limitada e não simula quadros, eventos/horários de calendário, painéis analíticos ou listas pessoais de outras pessoas.
+- Auditei as associações das 112 operações: 59 executáveis exatas, 20 alternativas limitadas e 33 catalog-only; cada operação tem uma associação e razão de bloqueio. Corrigi classificações de estruturas de painel, agenda pessoal e desempenho que apontavam para uma Tool V2 incapaz de atender esses tipos.
+- Restrinigi `congres_get_page_structure` aos contratos V2 implementados (`calendars` e `user_directory`). O dispatcher das 61 Tools com V2 não instancia `CongresClient`; três Tools mantêm bloqueio explícito antes de chamadas legadas.
+- Corrigi a listagem de anexos para não atribuir à V2 o tamanho/quantidade da V1. Limites upstream retornam `null`; o MCP reporta separadamente seu teto de upload (100.000.000 bytes) e seu limite inline (2.500.000 bytes), e não bloqueia com o número V1 de 100 anexos.
+- Validação: 156/156 testes unitários; typecheck, build, geração do inventário, sintaxe do smoke e `git diff --check` passaram. Graphify incremental code-only: 1.129 nós e 2.773 arestas.
+- Nesta continuação, uma leitura autenticada direta iniciou sessão por `GET/POST /login`, leu o formulário V2 de projeto (16 campos, 32 opções de gerentes de projeto) e a estrutura V2 de calendário (uma tabela, uma linha). Essas opções de projeto não substituem opções de gerente de módulos.
+- `npm run test:mcp` parou antes de qualquer request por não haver `.env.local` nem `MCP_OAUTH_TEST_TOKEN`; o smoke do transporte MCP não foi executado com OAuth. As leituras autenticadas diretas listadas acima passaram. Não rodei testes de escrita. Nenhum dado real foi alterado e nenhum deployment foi realizado.
+- Commit local `Audit and align Congres MCP V2 contracts` criado após revisão; sem push ou deployment.

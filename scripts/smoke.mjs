@@ -210,7 +210,8 @@ const routineActions = routineWriteTool?.inputSchema.oneOf ?? routineWriteTool?.
 assert.equal(routineActions.length, 4, 'Routine management must expose create, update, clone and delete');
 assert(routineActions.every((action) => action.properties?.confirm));
 const workViewTool = listed.tools.find((tool) => tool.name === 'congres_get_work_view');
-assert(workViewTool && workViewTool.inputSchema.properties.view && workViewTool.inputSchema.properties.limit);
+assert(workViewTool && workViewTool.inputSchema.properties.page && workViewTool.inputSchema.properties.perPage);
+assert(workViewTool.outputSchema.properties.projects && workViewTool.outputSchema.properties.tasks && workViewTool.outputSchema.properties.queue);
 const calendarConfigurationReadTool = listed.tools.find((tool) => tool.name === 'congres_get_calendar_configuration_fields');
 assert(calendarConfigurationReadTool && calendarConfigurationReadTool.outputSchema.properties.tables && calendarConfigurationReadTool.outputSchema.properties.kind);
 const projectSearchTool = listed.tools.find((tool) => tool.name === 'congres_search_projects');
@@ -257,9 +258,9 @@ assert(!called.isError && called.content.length > 0);
 assert.deepEqual(called.structuredContent, {
   server: 'ready',
   upstreamCredentialsConfigured: Boolean((process.env.USUARIO_CONGRES || process.env.CONGRES_USERNAME) && (process.env.PASSWORD_CONGRES || process.env.CONGRES_PASSWORD)),
-  businessTools: 60,
-  v2ImplementedBusinessTools: 60,
-  unavailableBusinessTools: 4,
+  businessTools: 64,
+  v2ImplementedBusinessTools: 61,
+  unavailableBusinessTools: 3,
   congresV3ContractConfirmed: false,
   writesEnabled: true,
 });
@@ -346,7 +347,7 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
     assert(references.structuredContent.items.every((item) => typeof item === 'string' && item.length > 0));
   }
 
-  for (const kind of ['calendars', 'panels', 'user_calendar', 'user_directory', 'user_performance', 'routine_view', 'model_performance']) {
+  for (const kind of ['calendars', 'user_directory']) {
     const structure = await rpc('tools/call', { name: 'congres_get_page_structure', arguments: { kind } });
     assert.equal(structure.isError, undefined, structure.content?.map((item) => item.text).join(' ') ?? `Page structure GET failed: ${kind}`);
     assert.equal(structure.structuredContent.kind, kind);
@@ -374,8 +375,11 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
     && typeof routine.name === 'string' && typeof routine.active === 'boolean'
     && typeof routine.shared === 'boolean'));
 
-  const legacyWorkView = await rpc('tools/call', { name: 'congres_get_work_view', arguments: { view: 'project_dashboard', limit: 3 } });
-  assert.equal(legacyWorkView.isError, true, 'V2 dashboard data remains unavailable through the legacy work-view contract');
+  const workView = await rpc('tools/call', { name: 'congres_get_work_view', arguments: { page: 1, perPage: 3 } });
+  assert.equal(workView.isError, undefined, workView.content?.map((item) => item.text).join(' ') ?? 'V2 work overview failed');
+  assert(Array.isArray(workView.structuredContent.projects.items));
+  assert(Array.isArray(workView.structuredContent.tasks.items));
+  assert.equal(typeof workView.structuredContent.queue.calendarEvents, 'number');
 
   const projectSearch = await rpc('tools/call', {
     name: 'congres_search_projects',

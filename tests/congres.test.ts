@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import type { IncomingMessage } from 'node:http';
 import { CongresClient, CongresError, credentialsConfigured, getObservedOperations, getVisibleMenuRoutes, isPublicIpv4Address, OBSERVED_OPERATIONS, type ProjectTagCatalogMutationInput } from '../src/congres.ts';
+import { getOperationToolAssociation } from '../src/operation-tools.ts';
 
 const env = { USUARIO_CONGRES: '111.111.111-11', PASSWORD_CONGRES: 'dummy-password-for-tests' };
 const loginPage = '<form><input name="_csrf" value="csrf-fixture"><input name="LoginForm[username]"><input name="LoginForm[password]"></form>';
@@ -2104,28 +2105,26 @@ test('discovers the authenticated visible menu without calling any observed acti
   const result = await new CongresClient(mock.fetcher, env).accessibleCapabilities();
   assert.deepEqual(result.visibleRoutes, ['/project/project/index', '/task/task/index']);
   assert.deepEqual(result.capabilityGroups, [
-    { group: 'analytics', modules: ['performance'], operationCount: 2, executableOperations: 2 },
+    { group: 'analytics', modules: ['performance'], operationCount: 2, executableOperations: 0 },
     { group: 'communications', modules: ['mail_templates', 'notifications'], operationCount: 7, executableOperations: 3 },
-    { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 30, executableOperations: 26 },
-    { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 27 },
+    { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 30, executableOperations: 10 },
+    { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 19 },
     { group: 'search', modules: ['search'], operationCount: 1, executableOperations: 1 },
-    { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 42, executableOperations: 36 },
+    { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 42, executableOperations: 26 },
   ]);
   assert.deepEqual(mock.calls.map(({ url, init }) => [url.pathname, init.method ?? 'GET']), [
     ['/auth/login', 'GET'], ['/auth/login', 'POST'], ['/auth/router', 'GET'], ['/task/task/mine', 'GET'], ['/task/task/mine', 'GET'],
   ]);
-  assert.equal(OBSERVED_OPERATIONS.filter((operation) => operation.mcpEnabled).length, 95);
+  assert.equal(OBSERVED_OPERATIONS.filter((operation) => operation.mcpEnabled).length, 59);
   const enabledPostPaths = OBSERVED_OPERATIONS.filter((operation) => operation.method === 'POST' && operation.mcpEnabled).map((operation) => operation.path).sort();
   assert.deepEqual(enabledPostPaths, [
-    '/attachment/delete', '/attachment/upload', '/calendar/config/create-calendar',
-    '/client/create-event-type', '/client/create-person-role', '/client/create-scope', '/client/delete-event-type', '/client/delete-person-role',
-    '/client/update-event-type', '/client/update-person-role',
-    '/favorite/alternate', '/mail-template/clone', '/mail-template/delete', '/mail-template/task', '/note/add',
-    '/project/project/clone', '/project/project/create', '/project/project/dashboard', '/project/project/delete', '/project/project/materialize', '/project/project/share', '/project/project/update',
-    '/tag/create', '/tag/create-group', '/tag/delete', '/tag/delete-group', '/tag/project-index', '/tag/project-task-index',
-    '/tag/re-order', '/tag/update', '/tag/update-group', '/task/routine/create', '/task/routine/delete', '/task/routine/index',
-    '/task/routine/update', '/task/routine/view', '/task/task/create', '/task/task/create-personal-task', '/task/task/dashboard',
-    '/task/task/email', '/task/task/update', '/task/task/view', '/user/add-permission-preflight', '/user/create', '/user/del-permission', '/user/delete', '/user/managers', '/user/me', '/user/update',
+    '/attachment/delete', '/attachment/upload',
+    '/client/create-person-role', '/client/create-scope', '/client/delete-person-role', '/client/update-person-role',
+    '/favorite/alternate', '/mail-template/clone', '/mail-template/delete', '/note/add',
+    '/project/project/clone', '/project/project/create', '/project/project/delete', '/project/project/materialize', '/project/project/share', '/project/project/update',
+    '/tag/create', '/tag/create-group', '/tag/delete', '/tag/delete-group', '/tag/re-order', '/tag/update', '/tag/update-group',
+    '/task/routine/create', '/task/routine/delete', '/task/routine/update', '/task/task/create', '/task/task/create-personal-task',
+    '/task/task/update', '/task/task/view', '/user/create', '/user/del-permission', '/user/update',
   ]);
   assert(OBSERVED_OPERATIONS.some((operation) => operation.path === '/tag/delete' && operation.method === 'POST' && operation.evidence === 'script' && operation.mcpEnabled && operation.responseEvidence === 'not_observed'));
   assert(OBSERVED_OPERATIONS.some((operation) => operation.path === '/task/routine/clone' && operation.method === 'GET' && operation.mcpEnabled));
@@ -2144,14 +2143,14 @@ test('discovers the authenticated visible menu without calling any observed acti
     search: 1,
     work_management: 42,
   });
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 95);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 59);
   assert(operations.every((operation) => ['mcp_output_contract_validated', 'http_200_schema_unknown', 'json_empty_shape_only', 'not_observed'].includes(operation.responseEvidence)));
-  assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 45);
-  assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 2);
+  assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 26);
+  assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 21);
   assert.equal(operations.filter((operation) => operation.responseEvidence === 'not_observed').length, 65);
   const scopeFilters = operations.filter((operation) => operation.module === 'session' && operation.operation === 'select_scope_filter');
   assert.equal(scopeFilters.length, 7);
-  assert(scopeFilters.every((operation) => operation.mcpEnabled && operation.method === 'POST' && operation.responseEvidence === 'not_observed'));
+  assert(scopeFilters.every((operation) => !operation.mcpEnabled && operation.method === 'POST' && operation.responseEvidence === 'not_observed'));
   assert.equal(operations.find((operation) => operation.path === '/project/project/view')?.responseEvidence, 'mcp_output_contract_validated');
   assert.equal(operations.find((operation) => operation.path === '/site/search')?.responseEvidence, 'mcp_output_contract_validated');
   assert.equal(operations.find((operation) => operation.module === 'projects' && operation.operation === 'update')?.accessEvidence, 'write_readback_verified');
@@ -2165,7 +2164,12 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.equal(planning.observedOperations.length, 30);
   assert(planning.observedOperations.every((operation) => operation.capabilityGroup === 'planning_reference'));
   assert.equal(planning.capabilityGroups.length, 6);
-  assert(operations.every((operation) => operation.mcpEnabled || operation.accessEvidence !== 'read_http_200' || ['/user/add-permission-preflight'].includes(operation.path)));
+  const observedButNotExecutable = operations.filter((operation) => !operation.mcpEnabled && operation.accessEvidence === 'read_http_200');
+  assert.deepEqual(observedButNotExecutable.map((operation) => operation.path).sort(), [
+    '/city/find', '/client/list-event-types', '/project/project/clone', '/user/add-permission-preflight',
+    '/user/managers', '/project/project/get-project-scopes-from-user',
+  ].sort());
+  assert(observedButNotExecutable.every((operation) => operation.toolAssociations[0]?.coverage === 'catalog_only' || operation.toolAssociations[0]?.coverage === 'limited_alternative'));
   assert(operations.find((operation) => operation.module === 'routines' && operation.operation === 'open_index')?.mcpEnabled);
   assert(operations.find((operation) => operation.module === 'routines' && operation.operation === 'delete')?.responseEvidence === 'not_observed');
   assert.deepEqual(operations.find((operation) => operation.path === '/site/search')?.queryParameters, ['search']);
@@ -2177,4 +2181,9 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.equal(operations.find((operation) => operation.module === 'tasks' && operation.operation === 'pick')?.method, 'GET');
   assert.equal(operations.find((operation) => operation.path === '/performance/model/dashboard')?.accessEvidence, 'route_http_200');
   assert.equal(operations.filter((operation) => operation.module === 'session' && operation.operation === 'select_scope_filter').length, 7);
+  assert.equal(getOperationToolAssociation('tasks', 'open_boards', true).toolAssociations[0]?.coverage, 'limited_alternative');
+  assert.match(getOperationToolAssociation('tasks', 'open_calendar', true).supportReason ?? '', /contagem de eventos/);
+  assert.equal(getOperationToolAssociation('session', 'select_scope_filter', true).toolAssociations[0]?.name, 'congres_search_projects');
+  assert.equal(getOperationToolAssociation('users', 'select_managers', true).toolAssociations[0]?.coverage, 'catalog_only');
+  assert.equal(getOperationToolAssociation('calendar', 'create_calendar_configuration', true).toolAssociations[0]?.coverage, 'catalog_only');
 });

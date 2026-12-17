@@ -651,14 +651,16 @@ test('V2 project tag updates preserve omitted groups and verify UUID assignments
   assert.deepEqual(JSON.parse(put.body ?? '{}'), { tag_uuids: [TAG_TWO_UUID] });
 });
 
-test('V2 project attachments list exposes UUID metadata without inventing limits', async () => {
+test('V2 project attachments list exposes UUID metadata without inventing upstream limits', async () => {
   const fixture = fixtureFetch();
   const result = await new CongresV2Client(fixture.fetcher, env).getProjectFiles({ projectId: PROJECT_UUID });
   assert.equal(result.projectId, PROJECT_UUID);
   assert.equal(result.files[0]?.id, ATTACHMENT_UUID);
   assert.equal(result.files[0]?.displayName, 'fixture.txt');
-  assert.equal(result.maxFileSizeBytes, 100_000_000);
-  assert.equal(result.maxFileCount, 100);
+  assert.equal(result.maxFileSizeBytes, null);
+  assert.equal(result.maxFileCount, null);
+  assert.equal(result.mcpUploadLimitBytes, 100_000_000);
+  assert.equal(result.mcpTransferLimitBytes, 2_500_000);
   assert.equal(fixture.calls.some((call) => call.path === `/project/projects/${PROJECT_UUID}`), true);
 });
 
@@ -1076,7 +1078,9 @@ test('V2 reference catalogs and page structures use only accessible role, user, 
   assert.equal(calendars.tables[0]?.rowCount, 1);
   assert.deepEqual(calendars.tables[0]?.columns, ['uuid', 'name', 'parent_uuid', 'acting_as_uuid', 'can_receive_task_from_all']);
   await assert.rejects(client.getReferenceCatalog({ catalog: 'event_types' }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
-  await assert.rejects(client.getPageStructure({ kind: 'user_performance' }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
+  for (const kind of ['panels', 'user_calendar', 'user_performance', 'routine_view', 'model_performance']) {
+    await assert.rejects(client.getPageStructure({ kind }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
+  }
 });
 
 test('V2 scope creation uses the observed payload and confirms the new sector through the directory', async () => {
@@ -1110,6 +1114,36 @@ test('V2 work queue returns counts and module flags without dashboard records or
   });
   assert.equal(JSON.stringify(result).includes('Do not expose'), false);
   assert.equal(JSON.stringify(result).includes('must-not-escape'), false);
+});
+
+test('V2 work overview composes only confirmed project, task, and dashboard contracts', async () => {
+  const fixture = fixtureFetch();
+  const result = await new CongresV2Client(fixture.fetcher, env).getWorkOverview({
+    sector: 'GAB', projectStatus: 'Não iniciado', taskStatus: 'Pendente', page: 2, perPage: 4,
+  });
+
+  assert.equal(result.projects.total, 17);
+  assert.equal(result.projects.page, 2);
+  assert.equal(result.projects.items[0]?.sector, 'GAB');
+  assert.equal(result.tasks.total, 1);
+  assert.equal(result.tasks.items[0]?.status, 'Pendente');
+  assert.equal(result.queue.calendarEvents, 1);
+  assert.equal(fixture.calls.some((call) => call.path !== '/login' && call.method !== 'GET'), false);
+
+  const projectRequest = fixture.calls.find((call) => call.path === '/project/projects' && call.search.includes('filter%5Bscope_uuids%5D'));
+  assert.ok(projectRequest);
+  const projectUrl = new URL(`https://imbituba.congres.com.br${projectRequest.path}${projectRequest.search}`);
+  assert.equal(projectUrl.searchParams.get('page'), '2');
+  assert.equal(projectUrl.searchParams.get('per_page'), '4');
+  assert.equal(projectUrl.searchParams.get('filter[scope_uuids][]'), 'scope-1');
+
+  const taskRequest = fixture.calls.find((call) => call.path === '/task/tasks' && call.search.includes('filter%5Bstatus%5D'));
+  assert.ok(taskRequest);
+  const taskUrl = new URL(`https://imbituba.congres.com.br${taskRequest.path}${taskRequest.search}`);
+  assert.equal(taskUrl.searchParams.get('page'), '2');
+  assert.equal(taskUrl.searchParams.get('per_page'), '4');
+  assert.equal(taskUrl.searchParams.get('filter[status][]'), 'task-status-1');
+  assert.equal(fixture.calls.some((call) => call.path === '/dashboard' && call.method === 'GET'), true);
 });
 
 test('V2 client rejects detail data for a different UUID and returns sanitized 403 errors', async () => {

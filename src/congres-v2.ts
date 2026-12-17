@@ -120,9 +120,10 @@ export type V2ProjectFiles = {
   projectName: string;
   files: Array<{ id: string; displayName: string; sizeBytes: null; previewType: null; createdAt: string | null }>;
   acceptedExtensions: string[];
-  maxFileSizeKB: number;
-  maxFileSizeBytes: number;
-  maxFileCount: number;
+  maxFileSizeKB: number | null;
+  maxFileSizeBytes: number | null;
+  maxFileCount: number | null;
+  mcpUploadLimitBytes: number;
   mcpTransferLimitBytes: number;
 };
 
@@ -442,6 +443,12 @@ export type V2WorkQueueSummary = {
   calendarEvents: number;
   taskDeadlines: number;
   hasMoreFavorites: boolean;
+};
+
+export type V2WorkOverview = {
+  projects: V2PageResult<V2ProjectSummary>;
+  tasks: V2PageResult<V2TaskSummary>;
+  queue: V2WorkQueueSummary;
 };
 
 export type V2GlobalSearchResult = {
@@ -1167,9 +1174,10 @@ export class CongresV2Client {
         projectName: text(project.name) ?? '',
         files: files.slice(0, 200),
         acceptedExtensions: [],
-        maxFileSizeKB: 100_000,
-        maxFileSizeBytes: MAX_ATTACHMENT_BYTES,
-        maxFileCount: 100,
+        maxFileSizeKB: null,
+        maxFileSizeBytes: null,
+        maxFileCount: null,
+        mcpUploadLimitBytes: MAX_ATTACHMENT_BYTES,
         mcpTransferLimitBytes: 2_500_000,
       };
     });
@@ -1251,7 +1259,6 @@ export class CongresV2Client {
           const row = object(value);
           return { id: text(row.uuid), name: text(row.name) };
         });
-        if (beforeFiles.length >= 100) throw new CongresError('O limite V2 de 100 anexos foi atingido; nenhum upload foi enviado.', 'contract');
         if (beforeFiles.some((file) => normalized(file.name ?? '') === normalized(fileName))) throw new CongresError('Já existe um anexo com esse nome neste projeto V2; nenhum upload foi enviado.', 'contract');
         const form = new FormData();
         const blob = await openAsBlob(filePath, { type: mimeType });
@@ -3066,6 +3073,41 @@ export class CongresV2Client {
         hasMoreFavorites: queue.hasMoreFavorites === true,
       };
     });
+  }
+
+  async getWorkOverview(input: {
+    query?: string;
+    sector?: string;
+    manager?: string;
+    projectStatus?: string;
+    taskStatus?: string;
+    priority?: string;
+    year?: string;
+    tag?: string;
+    page: number;
+    perPage: number;
+  }, signal?: AbortSignal): Promise<V2WorkOverview> {
+    const [projects, tasks, queue] = await Promise.all([
+      this.searchProjects({
+        query: input.query,
+        sector: input.sector,
+        manager: input.manager,
+        status: input.projectStatus,
+        priority: input.priority,
+        year: input.year,
+        tag: input.tag,
+        page: input.page,
+        perPage: input.perPage,
+      }, signal),
+      this.searchTasks({
+        query: input.query,
+        status: input.taskStatus,
+        page: input.page,
+        perPage: input.perPage,
+      }, signal),
+      this.getWorkQueueSummary(signal),
+    ]);
+    return { projects, tasks, queue };
   }
 
   async inspectFrontendAssets(pageName:

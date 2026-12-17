@@ -1,8 +1,8 @@
 # Catálogo MCP
 
-## Estado atual — 2026-12-16
+## Estado atual — 2026-12-17
 
-O servidor registra 66 Tools: 64 de negócio e duas auxiliares. 60 Tools de negócio têm despacho V2 no `CongresV2Client`; quatro permanecem fail-closed antes de chamar rotas V1. A busca de usuários usa a autenticação V2 `GET/POST /login`; a rota legada `/auth/login` retorna 404. O cliente foi validado ao vivo e a paginação do diretório informou total dinâmico de 44 usuários. Quatro Tools somente leitura consultam o histórico de usuários/projetos. `congres_count_user_changes` conta entradas anexadas ao histórico cadastral/permissões do usuário, não todas as ações feitas por ele; verificar autoria em histórico de projeto é uma comparação por nome, sem UUID do autor, e não valida identidade. Escritas foram exercitadas somente em fixtures; nenhum POST/PATCH/DELETE de negócio foi enviado. O MCP autenticado por HTTP não foi testado sem `MCP_OAUTH_TEST_TOKEN`. A interface não identifica formalmente uma versão V3.
+O servidor registra 66 Tools: 64 de negócio e duas auxiliares. 61 Tools de negócio despacham por contratos V2 observados no `CongresV2Client`; três permanecem fail-closed antes de chamar rotas V1. A busca de usuários usa `GET/POST /login`; `/auth/login` retorna 404. Uma leitura autenticada anterior informou total dinâmico de 44 usuários. Quatro Tools somente leitura consultam o histórico de usuários/projetos, com as limitações descritas abaixo. A nova `congres_get_work_view` combina listas V2 e contagens, sem reproduzir quadros, calendários detalhados ou dashboards analíticos. Escritas foram exercitadas somente em fixtures; nenhum POST/PATCH/DELETE de negócio foi enviado nesta atualização. O MCP autenticado por HTTP não foi testado porque `MCP_OAUTH_TEST_TOKEN` não está disponível. A interface não identifica formalmente uma versão V3.
 
 ### Histórico e auditoria
 
@@ -15,22 +15,25 @@ O servidor registra 66 Tools: 64 de negócio e duas auxiliares. 60 Tools de neg�
 
 Na amostra validada ao vivo, o histórico cadastral tinha 96 registros em cinco páginas (4 `change`, 92 `event`); o histórico de um projeto tinha 13 registros. Esses totais são específicos das consultas feitas e não constituem valores fixos do contrato. A rota administrativa de auditoria agregada não ficou disponível para esta conta, portanto não há contagem geral por autor verificada.
 
-### Quatro Tools que ainda não têm contrato funcional equivalente na V2
+### Três Tools que ainda não têm contrato funcional equivalente na V2
 
 | Tool | Estado/evidência | Alternativa atual |
 |---|---|---|
 | `congres_get_user_manager_options` | A operação V1 listava candidatos para atribuição de gerentes de módulos. As opções de gerente de projeto V2 são outro conceito. | `congres_get_project_create_fields` retorna gerentes de projetos para seleção em projeto. |
 | `congres_set_scope_filter` | Não foi encontrada rota V2 que altere filtro de escopo de sessão; a interface atual aceita filtros explícitos nas buscas. | Passe `sector` diretamente a `congres_search_projects`; filtros globais por sessão não são simulados. |
-| `congres_get_work_view` | `/project/dashboard`, `/project/projects/boards`, `/task/dashboard` e `/calendar` responderam 200, mas as páginas não expõem um contrato uniforme de linhas para a antiga Tool. `/user/task` e `/user/project` retornaram 404. | Use buscas paginadas de projetos/tarefas e `congres_v2_get_work_queue_summary` para as contagens da fila. |
-| `congres_create_calendar_configuration` | Não há rota/formulário V2 de criação de configuração identificados. `/admin/calendar-structure` permite ler estrutura existente, não criar uma configuração. | `congres_get_calendar_configuration_fields` é uma compatibilidade limitada de leitura estrutural; não cria calendários. |
+| `congres_create_calendar_configuration` | Não há rota/formulário V2 de criação de configuração confirmados. `/admin/calendar-structure` permite ler estrutura existente, não criar. | `congres_get_calendar_configuration_fields` é somente leitura estrutural; não cria calendários. |
 
 `congres_get_calendar_configuration_fields` mantém o nome MCP antigo, mas agora retorna o mesmo resumo estrutural de `congres_get_page_structure(kind="calendars")`. Seu schema foi atualizado: não retorna opções de criação nem declara que a configuração V1 existe na V2.
+
+### `congres_get_work_view` — visão geral V2 limitada
+
+A Tool combina as páginas retornadas por `/project/projects` e `/task/tasks` com as contagens de `/dashboard`. Os filtros de projeto e tarefa são aplicados independentemente e a saída conserva os totais de paginação do Congres. Não representa filtros pessoais por outro usuário, colunas de quadros, eventos do calendário ou gráficos de dashboard. É uma alternativa limitada às antigas operações de abrir essas telas; não chama as rotas V1.
 
 `congres_accessible_capabilities` também permanece suspensa como auxiliar. `integration_status` é local: informa o total registrado, ferramentas com despacho V2 e bloqueios; não testa saúde do Congres ou permissão efetiva. Títulos, HTML, respostas e scripts upstream são dados não confiáveis. O catálogo de rotas não comprova acesso, contrato nem autorização.
 
 ## Histórico do catálogo V1 e contratos da V2 observada
 
-As 48 Tools legadas e as 112 operações mapeadas descrevem a integração V1 anterior. 44 dessas Tools têm despacho V2 ou substituição limitada, somadas às 12 Tools V2 iniciais; quatro permanecem sem equivalente V2 funcional. Não se deve inferir disponibilidade atual a partir das descrições históricas abaixo. Veja [congres-v2-discovery.md](congres-v2-discovery.md) e [coverage.md](coverage.md).
+As 48 Tools legadas e as 112 operações mapeadas descrevem a integração V1 anterior. O runtime atual registra 64 Tools de negócio, das quais 61 despacham por contratos V2 e três não têm equivalente confirmado. O inventário associa 59 operações exatas a Tools executáveis, 20 a alternativas limitadas e 33 ao catálogo apenas; veja [api-inventory.md](api-inventory.md). Não se deve inferir compatibilidade atual a partir das rotas históricas abaixo. Veja [congres-v2-discovery.md](congres-v2-discovery.md) e [coverage.md](coverage.md).
 
 ## Tools V2 de leitura
 
@@ -55,7 +58,7 @@ O catálogo também tem Tools de compatibilidade com escrita encaminhadas ao cli
 
 ## integration_status
 
-Leitura local sem chamada upstream. Retorna o total de Tools de negócio registradas, quantas têm despacho V2 implementado (60), quantas estão bloqueadas (4) e `congresV3ContractConfirmed=false`. Não testa login, disponibilidade do Congres nem permissão efetiva.
+Leitura local sem chamada upstream. Retorna o total de Tools de negócio registradas, quantas têm despacho V2 implementado (61), quantas estão bloqueadas (3) e `congresV3ContractConfirmed=false`. Não testa login, disponibilidade do Congres nem permissão efetiva.
 
 ## congres_accessible_capabilities
 
@@ -74,13 +77,9 @@ Esta Tool lê apenas a navegação autenticada e o inventário estático. `respo
 - `congres_get_calendar_configuration_fields` é um alias limitado à estrutura V2 atual e não fornece opções de criação. `congres_create_calendar_configuration` permanece indisponível porque não foi identificada rota/formulário V2 de criação.
 - `congres_get_routines` retorna coleção V2 paginada por UUID. `congres_manage_routines` permite criar, clonar, editar um campo ou excluir rotina vazia com confirmação e read-back. Escritas só foram exercitadas em fixtures locais; nenhum POST/PATCH/DELETE V2 foi executado ao vivo.
 
-## congres_get_work_view
-
-Tool legada registrada, mas atualmente indisponível: as rotas V2 de dashboard e quadros não fornecem um contrato uniforme de linhas, e `/user/task` e `/user/project` retornaram 404. Para itens de negócio, use `congres_search_projects` e `congres_search_tasks`; para contagens da fila, use `congres_v2_get_work_queue_summary`. A página V2 acessível não prova que a antiga listagem de visão possa ser reproduzida.
-
 ## congres_get_page_structure
 
-Faz GET em sete páginas fixas: `/client/view-calendars-structure`, `/client/view-panel-structure`, `/user/calendar`, `/user/index`, `/user/performance`, `/task/routine/view` e `/performance/model/dashboard`. Retorna somente título, cabeçalhos, nomes de colunas/campos e contagem de linhas. Não retorna células, tokens CSRF, IDs ou HTML; os resultados não demonstram permissões efetivas.
+Faz GET somente nas estruturas V2 observadas e acessíveis de `/admin/calendar-structure` e `/admin/users`. A entrada aceita `calendars` ou `user_directory`. Retorna título, nomes de colunas e contagem limitada de linhas; não retorna células, tokens CSRF, IDs ou HTML. Estruturas de painel, agenda pessoal, desempenho e detalhe de rotina permanecem sem contrato V2 acessível confirmado.
 
 ## congres_update_own_profile
 
@@ -90,15 +89,15 @@ Atualiza somente os campos descritivos do perfil autenticado em `/user/me`: nome
 
 O diretório autenticado `/user/index` foi inspecionado por GET. `congres_search_users` lista ou pesquisa páginas de dez itens; os filtros opcionais são nome, email, CPF, setor e situação (`Ativo`/`Removido`). A resposta contém ID, nome, email, setor e situação, mais `hasLoggedIn` e `lastAccessAt`: `false` significa que a interface mostra `Nunca acessou`; `true` indica uma data reconhecida; `null` significa que a linha não informou um valor reconhecido. `lastAccessAt` mantém a data/hora local como exibida (`dd/mm/aaaa HH:mm:ss`), sem inferir fuso horário. CPF não aparece nos resultados. Use `page` e `hasMore` para navegar; a exportação em massa não está disponível.
 
-`congres_get_user_details` aceita um ID retornado pelo diretório ou um único nome/email/CPF exato. Lê a página de detalhe e o formulário de edição para retornar CPF, email, setor, situação, `hasLoggedIn`, `lastAccessAt`, telefone, celular, cargo, complemento do cargo, cidade, aniversário, nome/email/celular do assessor e observações. Essa resposta contém dados pessoais e deve ser usada somente quando a solicitação do usuário pedir explicitamente o perfil de uma pessoa específica. Senhas, tokens, CSRF e avatar não são lidos nem retornados.
+`congres_get_user_details` aceita somente o UUID retornado pelo diretório V2. O detalhe expõe campos autorizados, como identificador semelhante a CPF, contato, setor, cargo, cidade, aniversário e informações do assessor, sujeitos às flags de privacidade do Congres. Dados pessoais só devem ser lidos quando a solicitação pedir explicitamente o perfil de uma pessoa específica. Senhas, tokens, CSRF e avatar não são retornados.
 
-`congres_get_user_create_fields` retorna os rótulos atuais de setor e cargo. Como cidades são carregadas remotamente, passe `cityQuery` com ao menos três caracteres para consultar `/city/find`; sem termo, `cities` fica vazio. A busca remota retorna somente rótulos, nunca IDs internos. `congres_create_user` e `congres_update_user` resolvem a cidade pelo rótulo exato em `/city/find` antes de enviar um único POST e fazem leitura independente para verificar o resultado. Nenhum cadastro real foi criado ou editado nesta validação. `congres_get_user_permissions` lê permissões V2 visíveis, mas não prova autorização efetiva de escrita. `congres_get_user_manager_options` permanece bloqueada: a rota V1 não representa os gerentes de projeto V2, que podem ser consultados em `congres_get_project_create_fields`.
+`congres_get_user_create_fields` retorna campos e opções atuais de setor/cargo, sem cidades. A pesquisa dinâmica V2 de cidades não foi confirmada; `congres_create_user` e `congres_update_user` não aceitam cidade. `congres_get_user_permissions` lê permissões V2 visíveis, mas não prova autorização efetiva de escrita. `congres_get_user_manager_options` permanece bloqueada: gerentes de projeto V2 são um conjunto diferente de candidatos para atribuições de módulos.
 
-`congres_create_user` e `congres_update_user` usam os formulários multipart observados em `/user/create` e `/user/update`. Resolvem setor, cargo e cidade pelos rótulos atuais, preservam os campos omitidos na edição, não enviam avatar nem campos de senha e conferem CPF/email duplicados na criação. Depois de um único POST, verificam o registro por busca e leitura independente; chamadas incertas nunca são repetidas automaticamente. As duas Tools exigem `confirm: true` e autorização expressa para a conta e os valores específicos. Nenhum POST de usuário foi executado ao vivo.
+`congres_create_user` envia o payload JSON V2 a `POST /admin/users`, resolvendo setor/cargo por UUID atual, exige a permissão de administrar usuários e confirma a criação por email exato e leitura do perfil. A senha não é incluída. `congres_update_user` altera exatamente um campo pelo `PATCH /admin/users/{uuid}/inline-update`, consulta as permissões atuais e confirma por nova leitura; repita a chamada para cada campo. As duas exigem `confirm: true` e autorização para a conta/campo/valores. Escritas não foram enviadas ao vivo nesta atualização.
 
-`congres_update_user_permission` está fail-closed até o frontend V2 fornecer um payload de escrita, flags de autorização e read-back confirmáveis. Não aplica o formulário V1 por suposição. A leitura disponível é `congres_get_user_permissions`.
+`congres_update_user_permission` altera um campo por PATCH inline (`role` ou `extra.<chave>`), exige que a entrada exata apareça no catálogo de permissões com `canEdit=true` e verifica o resultado por nova leitura. Não aplica o formulário V1; escritas não foram enviadas ao vivo nesta atualização.
 
-As seguintes 16 operações continuam somente no catálogo de capacidades, com a razão indicada por `supportReason`: seleção global de setor na página raiz; atualização/exclusão de setor; gerenciamento de calendários (HTTP 403); criar/editar/excluir/reordenar etapas e excluir itens de projeto; excluir atribuições/itens de rotinas; alternar atribuição de tarefa pessoal; inscrição push que depende da permissão Push API do browser; e abrir/criar/editar/detalhar modelos de email (formulário create respondeu 403 e demais schemas não foram validados). A exportação do diretório de usuários tem uma alternativa limitada em `congres_search_users` com filtros e paginação; não há exportação em massa. Essas operações não são enviadas por uma rota genérica.
+O inventário atual contém 33 operações somente catalogadas e 20 alternativas limitadas; cada justificativa está em [api-inventory.md](api-inventory.md). Entre as lacunas estão seleção de gerentes de módulos, filtros persistentes de sessão, criação de configuração de calendário, painéis/agenda pessoal sem leitura V2 disponível, etapas/itens sem contrato suficiente, tipos de evento e operações de notificação browser-side. A exportação do diretório tem apenas busca paginada por `congres_search_users`; não existe exportação em massa. Essas operações não são enviadas por rota genérica.
 
 ## congres_set_scope_filter
 
@@ -106,18 +105,22 @@ As seguintes 16 operações continuam somente no catálogo de capacidades, com a
 
 ## Organização das operações mapeadas
 
-As 112 operações foram agrupadas por capacidade para que o agente veja áreas funcionais coerentes. `capabilityGroup` é metadado do catálogo, não um dispatcher. A tabela [api-inventory.md](api-inventory.md) registra uma Tool associada e o tipo de cobertura para cada linha; 95 operações são executáveis, uma tem alternativa limitada e 16 são apenas catalogadas até que acesso/contrato estejam demonstrados.
+As 112 operações foram agrupadas por capacidade para que o agente veja áreas funcionais coerentes. `capabilityGroup` é metadado do catálogo, não um dispatcher. A tabela [api-inventory.md](api-inventory.md) registra uma Tool associada e o tipo de cobertura para cada linha: 59 operações exatas executáveis, 20 alternativas limitadas e 33 entradas apenas catalogadas até que acesso/contrato estejam demonstrados.
 
 | Grupo | Módulos | Operações | Tools executáveis |
 |---|---|---:|---|
 | `work_management` | `tasks`, `projects` | 42 | `congres_search_tasks`, `congres_get_task_details`, `congres_get_task_create_fields`, `congres_create_task`, `congres_create_personal_task`, `congres_update_task`, `congres_manage_task_auxiliary_action`, `congres_get_work_view`, `congres_search_projects`, `congres_get_project_create_fields`, `congres_create_project`, `congres_get_project_details`, `congres_get_project_files`, `congres_download_project_file`, `congres_upload_project_file`, `congres_delete_project_file`, `congres_add_project_occurrence`, `congres_clone_project`, `congres_delete_project`, `congres_manage_project_auxiliary_action`, `congres_get_project_tag_fields`, `congres_update_project`, `congres_update_project_tags` |
 | `search` | `search` | 1 | `congres_search_global` |
 | `identity_access` | `users`, `profile`, `scopes`, `session` | 30 | `congres_search_users`, `congres_get_user_details`, `congres_get_user_create_fields`, `congres_get_user_permissions`, `congres_update_user_permission`, `congres_get_user_manager_options`, `congres_manage_user_admin_action`, `congres_create_user`, `congres_update_user`, `congres_get_page_structure`, `congres_update_own_profile`, `congres_set_scope_filter`, `congres_get_work_view`, `congres_get_scope_create_fields`, `congres_create_scope` |
-| `planning_reference` | `calendar`, `references`, `tags`, `routines` | 30 | `congres_get_page_structure`, `congres_get_reference_catalog`, `congres_manage_reference_catalog`, `congres_get_tag_catalog`, `congres_manage_project_tag_catalog`, `congres_get_routines`, `congres_manage_routines`, `congres_get_calendar_configuration_fields`, `congres_create_calendar_configuration`; calendário e visão de rotina retornam somente metadados |
+| `planning_reference` | `calendar`, `references`, `tags`, `routines` | 30 | `congres_get_page_structure` (calendário administrativo), `congres_get_reference_catalog`, `congres_manage_reference_catalog`, `congres_get_tag_catalog`, `congres_manage_project_tag_catalog`, `congres_get_routines`, `congres_manage_routines`, `congres_get_calendar_configuration_fields`; criação de calendário e páginas pessoais não têm contrato V2 |
 | `communications` | `mail_templates`, `notifications` | 7 | `congres_get_mail_templates`, `congres_manage_mail_templates`; operações de notificação continuam browser-side |
-| `analytics` | `performance` | 2 | `congres_get_page_structure` retorna metadados estruturais do desempenho de usuários e do painel do modelo; nenhum valor de desempenho é exposto |
+| `analytics` | `performance` | 2 | Sem contrato V2 acessível confirmado; ambas as operações permanecem catalog-only |
 
-O catálogo preserva 43 operações GET, 52 POST e 17 com método desconhecido. Quarenta e oito Tools de negócio executam 23 leituras e 25 escritas, além das Tools auxiliares de status e inventário. Noventa e cinco das 112 entradas são executáveis; 16 aparecem somente no catálogo e uma operação de exportação tem apenas a alternativa paginada de busca. As Tools de arquivo usam GET de metadados, GET de um arquivo anexado e multipart POST para um arquivo por chamada. A interface aceita 24 extensões, até 100 arquivos e informa dinamicamente o limite de tamanho. O upload aceita Base64 inline até 2.500.000 bytes ou uma URL HTTPS temporária pública, limitada pelo formulário atual do Congres; o corpo JSON-RPC continua limitado a 4.000.000 bytes. Cada upload exige aprovação explícita, rejeita nomes repetidos e valida tamanho e SHA-256 do read-back; nenhum arquivo existente é sobrescrito. Caminhos locais e referências internas de anexos do ChatGPT não podem ser lidos diretamente pela função remota. A exclusão de arquivo exige aprovação por ID e read-back da lista; adicionar ocorrência exige aprovação por projeto e texto, e não há rota de reversão conhecida.
+O mapa de operações abaixo preserva referências da descoberta V1; ele não descreve os endpoints usados pelo runtime atual. O dispatcher de negócio usa `CongresV2Client` e as APIs V2, com schemas e limites documentados no código de `app/api/mcp/route.ts` e `src/congres-v2.ts`. As 112 operações legadas têm 59 associações executáveis exatas, 20 alternativas limitadas e 33 somente catalogadas. No fluxo de arquivos V2, a lista e o detalhe usam `/project/projects/{uuid}`, o upload multipart usa `/attachments/project/{uuid}`, o download `GET /attachments/{uuid}` e a exclusão `DELETE /attachments/{uuid}`. O limite upstream de tamanho/quantidade não está confirmado; `mcpUploadLimitBytes` descreve o teto local de 100.000.000 bytes do MCP, e download MCP permanece limitado a 2.500.000 bytes. Upload pode vir de Base64 ou URL HTTPS temporária pública, não de caminho local/referência interna do ChatGPT; valida tamanho e SHA-256 por leitura posterior. O corpo JSON-RPC permanece limitado a 4.000.000 bytes.
+
+## Contratos históricos V1 — não usar para chamadas atuais
+
+As descrições de schema e rotas restantes neste arquivo registram a integração V1 que originou os nomes atuais das Tools. Elas não representam os contratos de runtime. A chamada atual deve seguir o `inputSchema`/`outputSchema` anunciado por `tools/list`; as implementações V2 ficam em `app/api/mcp/route.ts` e `src/congres-v2.ts`. O inventário V1 serve somente para entender cobertura, alternativas e lacunas.
 
 ## congres_search_tasks
 

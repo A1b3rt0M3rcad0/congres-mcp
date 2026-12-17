@@ -1,17 +1,15 @@
 # Validação
 
-## Auditoria V2 e correção das lacunas — 2026-12-17
+## Fechamento da lacuna de configuração de agenda e auditoria V2 — 2026-12-17
 
-- O runtime registra 64 Tools de negócio: 61 encaminham para `CongresV2Client`; três não têm contrato V2 acessível confirmado e retornam `unavailable` sem chamar V1. O inventário histórico tem 112 operações: 59 associações executáveis exatas, 20 alternativas limitadas e 33 catalog-only. A geração confirma associação para todas as entradas.
-- Revisei o despacho MCP: não há instanciação de `CongresClient` em `app/api/mcp/route.ts`; os handlers de negócio usam o cliente V2 ou falham fechados. `congres_get_work_view` agora combina listagens V2 paginadas de projetos/tarefas e a fila, descrevendo explicitamente que não reproduz quadros, agenda detalhada ou painéis analíticos.
-- A entrada de `congres_get_page_structure` foi restringida a `calendars` e `user_directory`, os dois tipos implementados no cliente V2. Painéis, agenda pessoal e páginas de desempenho não são anunciados como suportados nem associados a uma estrutura diferente.
-- A listagem de anexos não inventa limite upstream: tamanho e quantidade retornam `null`. `mcpUploadLimitBytes` informa o teto local de 100.000.000 bytes; `mcpTransferLimitBytes` informa o limite Base64 inline de 2.500.000 bytes. Removi a verificação de “100 anexos” herdada da V1.
-- Validação autenticada direta nesta continuação: o cliente iniciou sessão pela rota V2 `/login`, leu o formulário atual de projeto (16 campos e 32 opções de gerente de projeto) e a estrutura de calendário (uma tabela, uma linha). Isso confirma o login e esses contratos GET; as opções de gerente de projeto não são as opções de gerentes de módulos que a lacuna antiga exige.
-- `npm run test:unit`: 156/156; `npm run typecheck`, `npm run build`, `npm run docs:inventory`, `node --check scripts/smoke.mjs` e `git diff --check`: passaram. Graphify incremental code-only: 1.129 nós e 2.773 arestas.
-- `npm run test:mcp` parou na precondição: `.env.local` e `MCP_OAUTH_TEST_TOKEN` não estão disponíveis. Nenhuma chamada HTTP MCP foi enviada por esse smoke; por isso não validei ao vivo cada Tool nesta sessão. Nenhum POST/PATCH/PUT/DELETE de negócio, download, deployment ou publicação foi executado.
-- O checkout não foi publicado. O commit local desta revisão foi criado; não houve push nem deployment.
+- O runtime registra 64 Tools de negócio: 62 encaminham para `CongresV2Client`; duas não têm contrato V2 acessível confirmado e retornam `unavailable` sem chamar V1. O inventário mantém associação para as 112 operações: 60 diretas/equivalentes, 20 alternativas limitadas e 32 catalog-only.
+- `congres_get_calendar_configuration_fields` e `congres_create_calendar_configuration` agora usam `GET /calendar/agendas/create`, lookups V2 de cidades/titulares, `POST /calendar/agendas` e read-back por `/calendar/agendas/{uuid}/edit`. Validei por GET autenticado os campos obrigatórios, opções de níveis, limite de 255 caracteres do nome, `canCreate=true` e correspondência dos pais com `/admin/calendar-structure`. Nenhum POST real foi enviado; a escrita e o read-back foram testados em fixtures.
+- Removi do cliente legado os métodos de criação de calendário V1 e associei a operação histórica à Tool equivalente V2, deixando explícita no inventário a diferença entre a rota histórica e o contrato atual.
+- A auditoria estática do despacho confirmou que nenhum handler MCP instancia `CongresClient`; 62 Tools de negócio usam `CongresV2Client`, e as duas lacunas restantes falham fechadas. `congres_accessible_capabilities` continua suspensa como auxiliar sem fonte V2.
+- `npm run test:unit`: 160/160; `npm run typecheck`, `npm run build`, `npm run docs:inventory`, `node --check scripts/smoke.mjs` e `git diff --check`: passaram.
+- O smoke MCP por HTTP não foi executado porque `MCP_OAUTH_TEST_TOKEN` não está disponível. Isso não impede os testes unitários/build nem as leituras autenticadas diretas, mas não permite confirmar `initialize`, `tools/list` ou `tools/call` por HTTP nesta sessão. Nenhuma escrita real, deployment ou publicação foi executada.
 
-## Estado mais recente — migração local para o cliente V2, 2026-12-16
+## Checkpoint anterior — migração local para o cliente V2, 2026-12-16
 
 O catálogo tem 66 Tools (64 de negócio e duas auxiliares). `integration_status` informa 60 Tools de negócio com despacho V2 e quatro bloqueadas sem chamar rotas V1; `congresV3ContractConfirmed=false`.
 

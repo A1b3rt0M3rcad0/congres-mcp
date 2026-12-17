@@ -2108,7 +2108,7 @@ test('discovers the authenticated visible menu without calling any observed acti
     { group: 'analytics', modules: ['performance'], operationCount: 2, executableOperations: 0 },
     { group: 'communications', modules: ['mail_templates', 'notifications'], operationCount: 7, executableOperations: 3 },
     { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 30, executableOperations: 10 },
-    { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 19 },
+    { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 20 },
     { group: 'search', modules: ['search'], operationCount: 1, executableOperations: 1 },
     { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 42, executableOperations: 26 },
   ]);
@@ -2143,7 +2143,7 @@ test('discovers the authenticated visible menu without calling any observed acti
     search: 1,
     work_management: 42,
   });
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 59);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 60);
   assert(operations.every((operation) => ['mcp_output_contract_validated', 'http_200_schema_unknown', 'json_empty_shape_only', 'not_observed'].includes(operation.responseEvidence)));
   assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 26);
   assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 21);
@@ -2185,5 +2185,8 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.match(getOperationToolAssociation('tasks', 'open_calendar', true).supportReason ?? '', /contagem de eventos/);
   assert.equal(getOperationToolAssociation('session', 'select_scope_filter', true).toolAssociations[0]?.name, 'congres_search_projects');
   assert.equal(getOperationToolAssociation('users', 'select_managers', true).toolAssociations[0]?.coverage, 'catalog_only');
-  assert.equal(getOperationToolAssociation('calendar', 'create_calendar_configuration', true).toolAssociations[0]?.coverage, 'catalog_only');
+  assert.deepEqual(getOperationToolAssociation('calendar', 'create_calendar_configuration', true).toolAssociations, [
+    { name: 'congres_get_calendar_configuration_fields', coverage: 'equivalent' },
+    { name: 'congres_create_calendar_configuration', coverage: 'equivalent' },
+  ]);
 });

@@ -43,6 +43,7 @@ const TOOL_BY_OPERATION: Record<string, string[]> = {
   'scopes.create': ['congres_get_scope_create_fields', 'congres_create_scope'],
   'references.list_person_roles': ['congres_get_reference_catalog'],
   'references.view_calendar_structure': ['congres_get_page_structure'],
+  'calendar.create_calendar_configuration': ['congres_get_calendar_configuration_fields', 'congres_create_calendar_configuration'],
   'references.view_panel_structure': ['congres_get_page_structure'],
   'references.create_person_role': ['congres_manage_reference_catalog'],
   'references.update_person_role': ['congres_manage_reference_catalog'],
@@ -128,7 +129,6 @@ const LIMITED_ALTERNATIVES: Record<string, { tool: string; reason: string }> = {
 
 const V2_GAPS: Record<string, string> = {
   'users.select_managers': 'A V2 não expõe opções de gerente para atribuições de usuários. Os gerentes do formulário de projetos são uma lista diferente e não servem como substituto.',
-  'calendar.create_calendar_configuration': 'Só foi confirmado GET da estrutura administrativa do calendário. Nenhuma rota ou payload V2 de criação equivalente foi validado.',
   'calendar.open_user_calendar': 'A conta não tem contrato V2 acessível confirmado para consultar eventos ou a agenda pessoal; a estrutura administrativa não substitui essa consulta.',
   'performance.open_user_performance': 'A conta não tem contrato V2 acessível confirmado para registros ou valores individuais de desempenho.',
   'performance.open_model_dashboard': 'A conta não tem contrato V2 acessível confirmado para indicadores, valores ou gráficos do painel de desempenho.',

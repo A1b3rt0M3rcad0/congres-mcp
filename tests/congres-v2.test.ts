@@ -12,6 +12,9 @@ const USER_UUID = '323e4567-e89b-12d3-a456-426614174000';
 const SCOPE_UUID = '423e4567-e89b-12d3-a456-426614174000';
 const ROLE_UUID = '523e4567-e89b-12d3-a456-426614174000';
 const NEW_SCOPE_UUID = '623e4567-e89b-12d3-a456-426614174000';
+const NEW_CALENDAR_UUID = '013e4567-e89b-12d3-a456-426614174099';
+const CALENDAR_CITY_UUID = '023e4567-e89b-12d3-a456-426614174099';
+const CALENDAR_OWNER_UUID = '033e4567-e89b-12d3-a456-426614174099';
 const ATTACHMENT_UUID = '723e4567-e89b-12d3-a456-426614174000';
 const TAG_GROUP_UUID = '823e4567-e89b-12d3-a456-426614174000';
 const TAG_ONE_UUID = '923e4567-e89b-12d3-a456-426614174000';
@@ -64,11 +67,12 @@ function json(body: unknown, status = 200): Response {
 
 type Call = { path: string; method: string; search: string; headers: Headers; body: string | undefined };
 
-function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canViewLastAccess?: boolean; mismatchedProjectId?: boolean; taskCanEdit?: boolean; userCanEdit?: boolean; userCanEditScope?: boolean; userCanEditUsername?: boolean; administersUsers?: boolean; permissionCanEdit?: boolean; permissionCanDelete?: boolean; canToggleStatus?: boolean; canToggleClientAdmin?: boolean; canToggleKeyPerson?: boolean; canToggleMcpAccess?: boolean; canSendCredentials?: boolean; authUserId?: string } = {}) {
+function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canViewLastAccess?: boolean; mismatchedProjectId?: boolean; taskCanEdit?: boolean; userCanEdit?: boolean; userCanEditScope?: boolean; userCanEditUsername?: boolean; administersUsers?: boolean; canCreateCalendar?: boolean; permissionCanEdit?: boolean; permissionCanDelete?: boolean; canToggleStatus?: boolean; canToggleClientAdmin?: boolean; canToggleKeyPerson?: boolean; canToggleMcpAccess?: boolean; canSendCredentials?: boolean; authUserId?: string } = {}) {
   const calls: Call[] = [];
   let loginPosts = 0;
   const scopes = [{ id: 'scope-1', uuid: 'scope-1', name: 'GAB' }, { id: 'scope-2', uuid: 'scope-2', name: 'Banco de Projetos' }];
   const scopeRows: Array<Record<string, unknown>> = [{ uuid: SCOPE_UUID, name: 'GAB', parent_name: 'Prefeitura', projects_count: 12, tasks_count: 5, users_count: 3, can_receive_task_from_all: true }];
+  const calendarStructureRows: Array<Record<string, unknown>> = [{ uuid: SCOPE_UUID, name: 'GAB', parent_uuid: null, acting_as_uuid: null, can_receive_task_from_all: true }];
   const personRoles: Array<Record<string, unknown>> = [{ uuid: ROLE_UUID, name: 'Gerente', active: true, count: 4 }];
   const projectOptions = {
     scopes,
@@ -128,6 +132,7 @@ function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canVie
   let mcpAccess = false;
   const attachmentBytes = new Map<string, Uint8Array>([[ATTACHMENT_UUID, Buffer.from('synthetic attachment')]]);
   const attachments: Array<Record<string, unknown>> = [{ uuid: ATTACHMENT_UUID, name: 'fixture.txt', created_at: '2026-12-07T10:00:00Z' }];
+  const calendarAgendas = new Map<string, Record<string, unknown>>();
   const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
     const url = new URL(input instanceof Request ? input.url : input.toString());
     const method = (init.method ?? 'GET').toUpperCase();
@@ -280,8 +285,39 @@ function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canVie
       return json({ data: projectHistoryPages[currentPage - 1], links: {}, meta: { current_page: currentPage, last_page: 2, per_page: 2, total: 3 } });
     }
     if (url.pathname === '/admin/calendar-structure' && method === 'GET') return new Response(page('Admin/CalendarStructure/Show', {
-      structure: [{ uuid: 'calendar-1', name: 'Calendário sintético', parent_uuid: null, acting_as_uuid: null, can_receive_task_from_all: false }],
+      canCreate: options.canCreateCalendar ?? true,
+      structure: calendarStructureRows,
     }), { status: 200, headers: { 'content-type': 'text/html' } });
+    if (url.pathname === '/calendar/agendas/create' && method === 'GET') return json({
+      parents: [{ uuid: SCOPE_UUID, name: 'GAB', parent_uuid: null }],
+      levels: [{ id: 0, name: 'Nenhum' }, { id: 1, name: 'Nível 1' }, { id: 2, name: 'Nível 2' }, { id: 3, name: 'Nível 3' }, { id: 4, name: 'Nível 4' }],
+      validationRules: Object.fromEntries(['name', 'parent_uuid', 'city_uuid', 'level', 'subject_level', 'participants_level', 'description_level', 'attachments_level', 'show_blocks', 'see_shared_contacts'].map((field) => [field, [{ rule: 'required' }]])),
+    });
+    if (url.pathname === '/cities/lookup' && method === 'GET') return json([{ uuid: CALENDAR_CITY_UUID, name: 'Imbituba' }]);
+    if (url.pathname === '/calendar/agendas/owners' && method === 'GET') return json([{ uuid: CALENDAR_OWNER_UUID, name: 'Titular sintético', role_full: 'Gerente' }]);
+    if (url.pathname === '/calendar/agendas' && method === 'POST') {
+      const payload = JSON.parse(body ?? '{}') as Record<string, unknown>;
+      const name = String(payload.name);
+      calendarStructureRows.push({ uuid: NEW_CALENDAR_UUID, name, parent_uuid: payload.parent_uuid, acting_as_uuid: null, can_receive_task_from_all: false });
+      calendarAgendas.set(NEW_CALENDAR_UUID, {
+        agenda: { uuid: NEW_CALENDAR_UUID, name, is_root: false, public_url: 'https://example.invalid/agenda' },
+        values: {
+          name, parent_uuid: payload.parent_uuid,
+          person: payload.person_uuid ? { uuid: payload.person_uuid, name: 'Titular sintético' } : null,
+          city: { uuid: payload.city_uuid, name: 'Imbituba' },
+          header: payload.header, reply_to: payload.reply_to,
+          level: payload.level, subject_level: payload.subject_level, participants_level: payload.participants_level,
+          description_level: payload.description_level, attachments_level: payload.attachments_level,
+          see_invites: payload.see_invites, show_blocks: payload.show_blocks, see_shared_contacts: payload.see_shared_contacts,
+        },
+      });
+      return json({ uuid: NEW_CALENDAR_UUID }, 201);
+    }
+    const calendarEditMatch = url.pathname.match(/^\/calendar\/agendas\/([^/]+)\/edit$/);
+    if (calendarEditMatch && method === 'GET') {
+      const entry = calendarAgendas.get(calendarEditMatch[1]!);
+      return entry ? json(entry) : new Response('not found', { status: 404 });
+    }
     if (url.pathname === '/admin/scopes' && method === 'GET') {
       const requestedPage = Number(url.searchParams.get('page')) || 1;
       const requestedPerPage = Number(url.searchParams.get('per_page')) || 20;
@@ -1103,6 +1139,76 @@ test('V2 scope creation refuses an existing name and absent administration permi
   const denied = fixtureFetch({ administersUsers: false });
   await assert.rejects(new CongresV2Client(denied.fetcher, env).createScope({ scopeName: 'Setor novo', confirm: true }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
   assert.equal(denied.calls.some((call) => call.path === '/admin/scopes' && call.method === 'POST'), false);
+});
+
+test('V2 calendar configuration fields use the agenda form and bounded city/owner lookups', async () => {
+  const fixture = fixtureFetch();
+  const result = await new CongresV2Client(fixture.fetcher, env).getCalendarConfigurationFields({ cityQuery: 'Imb', personName: 'Titular sintético' });
+  assert.deepEqual(result, {
+    parentScopes: ['GAB'],
+    levels: ['Nenhum', 'Nível 1', 'Nível 2', 'Nível 3', 'Nível 4'],
+    cities: ['Imbituba'],
+    personMatchCount: 1,
+  });
+  assert.deepEqual(fixture.calls.filter((call) => call.path.startsWith('/calendar/agendas') || call.path === '/cities/lookup').map(({ path, method }) => [path, method]), [
+    ['/calendar/agendas/create', 'GET'],
+    ['/cities/lookup', 'GET'],
+    ['/calendar/agendas/owners', 'GET'],
+  ]);
+});
+
+test('V2 calendar configuration uses the observed POST and confirms every saved field through agenda edit read-back', async () => {
+  const fixture = fixtureFetch();
+  const client = new CongresV2Client(fixture.fetcher, env);
+  const input = {
+    scopeName: 'Agenda sintética', personName: 'Titular sintético', city: 'Imbituba', header: 'Cabeçalho',
+    replyTo: 'agenda@example.invalid', level: 'Nível 1', seeInvites: false, showBlocks: false, seeSharedContacts: true, confirm: true as const,
+  };
+  const result = await client.createCalendarConfiguration(input);
+  assert.deepEqual(result, {
+    scopeName: 'Agenda sintética', created: true, verified: true,
+    submittedFields: ['attachments_level', 'city_uuid', 'description_level', 'header', 'level', 'logo', 'name', 'parent_uuid', 'participants_level', 'person_uuid', 'reply_to', 'see_invites', 'see_shared_contacts', 'show_blocks', 'subject_level'],
+  });
+  const post = fixture.calls.find((call) => call.path === '/calendar/agendas' && call.method === 'POST');
+  assert.ok(post);
+  assert.deepEqual(JSON.parse(post.body ?? '{}'), {
+    name: 'Agenda sintética', parent_uuid: SCOPE_UUID, person_uuid: CALENDAR_OWNER_UUID, logo: null,
+    header: 'Cabeçalho', city_uuid: CALENDAR_CITY_UUID, reply_to: 'agenda@example.invalid',
+    level: 1, subject_level: 0, participants_level: 0, description_level: 0, attachments_level: 0,
+    see_invites: false, show_blocks: false, see_shared_contacts: true,
+  });
+  assert.equal(fixture.calls.some((call) => call.path === '/calendar/config/create-calendar'), false);
+  assert.equal(fixture.calls.some((call) => call.path === `/calendar/agendas/${NEW_CALENDAR_UUID}/edit` && call.method === 'GET'), true);
+});
+
+test('V2 calendar owner is optional when the live creation rules do not require one', async () => {
+  const fixture = fixtureFetch();
+  const result = await new CongresV2Client(fixture.fetcher, env).createCalendarConfiguration({
+    scopeName: 'Agenda sem titular', city: 'Imbituba', confirm: true,
+  });
+  assert.equal(result.verified, true);
+  assert.equal(fixture.calls.some((call) => call.path === '/calendar/agendas/owners'), false);
+  const post = fixture.calls.find((call) => call.path === '/calendar/agendas' && call.method === 'POST');
+  assert.equal(JSON.parse(post?.body ?? '{}').person_uuid, null);
+});
+
+test('V2 calendar configuration fails closed for missing permission, duplicate names, and unconfirmed calls', async () => {
+  const denied = fixtureFetch({ canCreateCalendar: false });
+  await assert.rejects(
+    new CongresV2Client(denied.fetcher, env).createCalendarConfiguration({ scopeName: 'Agenda nova', personName: 'Titular sintético', city: 'Imbituba', confirm: true }),
+    (error: unknown) => error instanceof CongresError && error.code === 'unavailable',
+  );
+  assert.equal(denied.calls.some((call) => call.path === '/calendar/agendas' && call.method === 'POST'), false);
+  const fixture = fixtureFetch();
+  const client = new CongresV2Client(fixture.fetcher, env);
+  const input = { scopeName: 'Agenda sintética', personName: 'Titular sintético', city: 'Imbituba', confirm: true as const };
+  await client.createCalendarConfiguration(input);
+  await assert.rejects(client.createCalendarConfiguration(input), (error: unknown) => error instanceof CongresError && error.code === 'contract');
+  assert.equal(fixture.calls.filter((call) => call.path === '/calendar/agendas' && call.method === 'POST').length, 1);
+  await assert.rejects(
+    client.createCalendarConfiguration({ ...input, confirm: false } as never),
+    (error: unknown) => error instanceof CongresError && error.code === 'contract',
+  );
 });
 
 test('V2 work queue returns counts and module flags without dashboard records or tokens', async () => {

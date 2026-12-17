@@ -19,8 +19,6 @@ import {
   type UserManagerOptions,
   type ScopeCreateFields,
   type ScopeCreateResult,
-  type CalendarConfigurationCreateInput,
-  type CalendarConfigurationCreateResult,
   type UserCreateInput,
   type UserCreateResult,
   type UserUpdateInput,
@@ -56,7 +54,7 @@ import {
   type ResponseEvidence,
   credentialsConfigured,
 } from '../../../src/congres';
-import { CongresV2Client, type V2AuditHistoryPage, type V2GlobalSearchResult, type V2ProjectFiles, type V2ProjectFileDeleteResult, type V2ProjectFileUploadResult, type V2ScopeCreateFields, type V2ScopeCreateResult, type V2UserChangeCount, type V2UserProjectChangeCheck, type V2UserCreateResult, type V2UserMutationResult, type V2UserPermissionCatalog, type V2UserPermissionUpdateInput, type V2UserPermissionUpdateResult, type V2UserAdminActionInput, type V2UserAdminActionResult, type V2PersonalTaskCreateResult, type V2RoutineCatalog, type V2RoutineMutationInput, type V2RoutineMutationResult, type V2WorkOverview } from '../../../src/congres-v2';
+import { CongresV2Client, type V2AuditHistoryPage, type V2GlobalSearchResult, type V2ProjectFiles, type V2ProjectFileDeleteResult, type V2ProjectFileUploadResult, type V2ScopeCreateFields, type V2ScopeCreateResult, type V2CalendarConfigurationFields, type V2CalendarConfigurationCreateInput, type V2CalendarConfigurationCreateResult, type V2UserChangeCount, type V2UserProjectChangeCheck, type V2UserCreateResult, type V2UserMutationResult, type V2UserPermissionCatalog, type V2UserPermissionUpdateInput, type V2UserPermissionUpdateResult, type V2UserAdminActionInput, type V2UserAdminActionResult, type V2PersonalTaskCreateResult, type V2RoutineCatalog, type V2RoutineMutationInput, type V2RoutineMutationResult, type V2WorkOverview } from '../../../src/congres-v2';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -68,8 +66,8 @@ const responseSecurityHeaders = {
   'Referrer-Policy': 'no-referrer',
 };
 const BUSINESS_TOOL_COUNT = 64;
-const V2_IMPLEMENTED_BUSINESS_TOOL_COUNT = 61;
-const UNAVAILABLE_BUSINESS_TOOL_COUNT = 3;
+const V2_IMPLEMENTED_BUSINESS_TOOL_COUNT = 62;
+const UNAVAILABLE_BUSINESS_TOOL_COUNT = 2;
 
 const statusSchema = z.strictObject({
   server: z.literal('ready'),
@@ -191,15 +189,25 @@ const scopeCreateFieldsSchema = z.strictObject({ parentScopes: z.array(z.string(
 const scopeCreateResultSchema = z.strictObject({ scopeName: z.string().max(160), created: z.literal(true), verified: z.literal(true) }) satisfies z.ZodType<ScopeCreateResult>;
 const v2ScopeCreateFieldsSchema = scopeCreateFieldsSchema satisfies z.ZodType<V2ScopeCreateFields>;
 const v2ScopeCreateResultSchema = scopeCreateResultSchema satisfies z.ZodType<V2ScopeCreateResult>;
+const calendarConfigurationFieldsInputSchema = z.strictObject({
+  cityQuery: userText(200, 3).optional().describe('Trecho de nome da cidade; a V2 exige pelo menos três caracteres.'),
+  personName: userText(160, 2).optional().describe('Nome exato do titular para verificar se existe uma opção única na V2; o resultado não expõe uma lista de usuários.'),
+});
+const calendarConfigurationFieldsSchema = z.strictObject({
+  parentScopes: z.array(z.string().max(300)).max(500),
+  levels: z.array(z.string().max(300)).max(20),
+  cities: z.array(z.string().max(300)).max(50),
+  personMatchCount: z.number().int().nonnegative().nullable(),
+}) satisfies z.ZodType<V2CalendarConfigurationFields>;
 const calendarConfigurationCreateSchema = z.strictObject({
-  scopeName: userText(160, 1), parentScope: userText(160, 1).optional(), personName: userText(160, 2), city: userText(200, 1),
-  header: userText(255).optional(), replyTo: z.union([z.literal(''), userEmail]).optional(),
+  scopeName: userText(255, 1), parentScope: userText(255, 1).optional(), personName: userText(160, 2).optional(), city: userText(200, 3),
+  header: userText(65_535).optional(), replyTo: z.union([z.literal(''), userEmail]).optional(),
   level: userText(100, 1).optional(), subjectLevel: userText(100, 1).optional(), participantsLevel: userText(100, 1).optional(),
   descriptionLevel: userText(100, 1).optional(), attachmentsLevel: userText(100, 1).optional(),
   seeInvites: z.boolean().optional(), showBlocks: z.boolean().optional(), seeSharedContacts: z.boolean().optional(),
   confirm: z.literal(true),
-}) satisfies z.ZodType<CalendarConfigurationCreateInput>;
-const calendarConfigurationCreateResultSchema = z.strictObject({ scopeName: z.string().max(160), created: z.literal(true), verified: z.literal(false), submittedFields: z.array(z.string()) }) satisfies z.ZodType<CalendarConfigurationCreateResult>;
+}) satisfies z.ZodType<V2CalendarConfigurationCreateInput>;
+const calendarConfigurationCreateResultSchema = z.strictObject({ scopeName: z.string().max(255), created: z.literal(true), verified: z.literal(true), submittedFields: z.array(z.string()) }) satisfies z.ZodType<V2CalendarConfigurationCreateResult>;
 const userCreateSchema = z.strictObject({
   name: userText(160, 1), email: userEmail, cpf: userCpf, scope: userText(160, 1), role: userText(200, 1), city: userText(200, 1),
   phone: userText(160).optional(), cellphone: userText(160).optional(), roleExtra: userText(240).optional(), birthday: userText(80).optional(),
@@ -690,7 +698,7 @@ const mcp = createMcpHandler((server) => {
     'integration_status',
     {
       title: 'Estado da integração',
-      description: 'Mostra o estado local do endpoint e do catálogo: 64 Tools de negócio registradas, 60 com despacho V2 implementado e 4 indisponíveis sem contrato equivalente confirmado. Algumas ações específicas continuam limitadas pelas permissões V2. O contrato V3 não foi confirmado; esta Tool não testa login nem disponibilidade do Congres.',
+      description: 'Mostra o estado local do endpoint e do catálogo: 64 Tools de negócio registradas, 62 com despacho V2 implementado e duas indisponíveis sem contrato equivalente confirmado. Algumas ações específicas continuam limitadas pelas permissões V2. O contrato V3 não foi confirmado; esta Tool não testa login nem disponibilidade do Congres.',
       inputSchema: z.strictObject({}),
       outputSchema: statusSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -1856,15 +1864,15 @@ const mcp = createMcpHandler((server) => {
   server.registerTool(
     'congres_get_calendar_configuration_fields',
     {
-      title: 'Consultar estrutura atual dos calendários no Congres V2',
-      description: 'Compatibilidade limitada: o formulário V1 de criação de configuração não tem equivalente V2 confirmado. Este nome legado lê somente a estrutura atual pela mesma fonte V2 de congres_get_page_structure(kind="calendars"); não retorna opções de criação nem altera dados.',
-      inputSchema: z.strictObject({}),
-      outputSchema: pageStructureSchema,
+      title: 'Consultar campos de criação de agenda no Congres V2',
+      description: 'Lê as opções atuais de `/calendar/agendas/create`. Use `cityQuery` para buscar cidades em `/cities/lookup` e `personName` para confirmar um titular exato em `/calendar/agendas/owners`; a busca de titulares retorna apenas uma contagem, sem enumerar usuários. Esta Tool não altera dados.',
+      inputSchema: calendarConfigurationFieldsInputSchema,
+      outputSchema: calendarConfigurationFieldsSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },
-    async (_input, ctx) => {
+    async (input, ctx) => {
       try {
-        const result = pageStructureSchema.parse(await new CongresV2Client().getPageStructure({ kind: 'calendars' }, ctx.mcpReq.signal));
+        const result = calendarConfigurationFieldsSchema.parse(await new CongresV2Client().getCalendarConfigurationFields(input, ctx.mcpReq.signal));
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) { return toolError(error); }
     },
@@ -1874,7 +1882,7 @@ const mcp = createMcpHandler((server) => {
     'congres_create_calendar_configuration',
     {
       title: 'Criar uma configuração de calendário',
-      description: 'Criação de configuração de calendário sem contrato V2 confirmado. Nenhum dado é enviado por rota V1.',
+      description: 'Cria uma agenda/configuração V2 por `POST /calendar/agendas`, com titulares opcionais de `/calendar/agendas/owners`, cidades de `/cities/lookup` e opções lidas em `/calendar/agendas/create`. Exige nome, pai (se houver mais de uma opção), cidade e `confirm: true`. Verifica escopo e todos os campos enviados por GET independente em `/calendar/agendas/{uuid}/edit`. A criação é organizacional; obtenha autorização explícita para os valores exatos antes de chamar.',
       inputSchema: calendarConfigurationCreateSchema,
       outputSchema: calendarConfigurationCreateResultSchema,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
@@ -1882,7 +1890,7 @@ const mcp = createMcpHandler((server) => {
     async (input, ctx) => {
       if (input.confirm !== true) return { content: [{ type: 'text', text: 'A aprovação explícita para criar a configuração de calendário é obrigatória.' }], isError: true };
       try {
-        const result = calendarConfigurationCreateResultSchema.parse(await noConfirmedV2Contract('createCalendarConfiguration', input, ctx.mcpReq.signal));
+        const result = calendarConfigurationCreateResultSchema.parse(await new CongresV2Client().createCalendarConfiguration(input, ctx.mcpReq.signal));
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) { return toolError(error); }
     },

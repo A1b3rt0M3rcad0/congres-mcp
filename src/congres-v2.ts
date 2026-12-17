@@ -428,6 +428,35 @@ export type V2ScopeSummary = {
 
 export type V2ScopeCreateFields = { parentScopes: string[] };
 export type V2ScopeCreateResult = { scopeName: string; created: true; verified: true };
+export type V2CalendarConfigurationFields = {
+  parentScopes: string[];
+  levels: string[];
+  cities: string[];
+  personMatchCount: number | null;
+};
+export type V2CalendarConfigurationCreateInput = {
+  scopeName: string;
+  parentScope?: string;
+  personName?: string;
+  city: string;
+  header?: string;
+  replyTo?: string;
+  level?: string;
+  subjectLevel?: string;
+  participantsLevel?: string;
+  descriptionLevel?: string;
+  attachmentsLevel?: string;
+  seeInvites?: boolean;
+  showBlocks?: boolean;
+  seeSharedContacts?: boolean;
+  confirm: true;
+};
+export type V2CalendarConfigurationCreateResult = {
+  scopeName: string;
+  created: true;
+  verified: true;
+  submittedFields: string[];
+};
 
 export type V2PersonRoleSummary = {
   roleId: string;
@@ -568,6 +597,75 @@ function optionsFrom(value: unknown): V2Option[] {
     const label = optionLabel(item);
     return id && label ? [{ id, label: label.slice(0, 300) }] : [];
   });
+}
+
+function lookupOptionsFromText(body: string, field: string): V2Option[] {
+  let parsed: unknown;
+  try { parsed = JSON.parse(body) as unknown; }
+  catch { throw new CongresError(`The V2 ${field} lookup returned invalid JSON.`, 'contract'); }
+  const rows = Array.isArray(parsed) ? parsed : array(object(parsed).data);
+  if (rows.length > 500) throw new CongresError(`The V2 ${field} lookup exceeded the safe option limit.`, 'contract');
+  const options = rows.flatMap((value) => {
+    const row = object(value);
+    const id = text(row.uuid);
+    const label = text(row.name);
+    return id && isUuid(id) && label ? [{ id, label: label.slice(0, 300) }] : [];
+  });
+  if (options.length !== rows.length) throw new CongresError(`A V2 ${field} option did not match the observed UUID/name schema.`, 'contract');
+  return options;
+}
+
+function calendarCreateForm(value: ObjectValue): { parents: V2Option[]; levels: V2Option[] } {
+  const rules = object(value.validationRules);
+  const required = ['name', 'parent_uuid', 'city_uuid', 'level', 'subject_level', 'participants_level', 'description_level', 'attachments_level', 'show_blocks', 'see_shared_contacts'];
+  if (required.some((field) => !Array.isArray(rules[field]) || !array(rules[field]).some((rule) => text(object(rule).rule) === 'required'))) {
+    throw new CongresError('The V2 calendar creation validation rules changed; no configuration was created.', 'contract');
+  }
+  const parentRows = array(value.parents);
+  const levelRows = array(value.levels);
+  const parents = optionsFrom(parentRows);
+  const levels = optionsFrom(levelRows);
+  if (!parentRows.length || parentRows.length > 500 || parents.length !== parentRows.length || parents.some((option) => !isUuid(option.id))
+    || levelRows.length !== 5 || levels.length !== levelRows.length || !levels.some((option) => option.id === '0' && normalized(option.label) === normalized('Nenhum'))
+    || levels.some((option) => !/^\d{1,4}$/.test(option.id))) {
+    throw new CongresError('The V2 calendar creation options changed or are ambiguous; no configuration was created.', 'contract');
+  }
+  return { parents, levels };
+}
+
+type V2CalendarStructureEntry = { uuid: string; name: string; parentUuid: string | null };
+
+function calendarStructureEntries(page: V2Page): V2CalendarStructureEntry[] {
+  if (page.component !== 'Admin/CalendarStructure/Show' || !Array.isArray(page.props.structure)) {
+    throw new CongresError('The V2 calendar structure page changed; no calendar configuration was read.', 'contract');
+  }
+  const rows = array(page.props.structure);
+  if (rows.length > 5_000) throw new CongresError('The V2 calendar structure exceeded the safe read limit.', 'contract');
+  const entries = rows.map((value) => {
+    const row = object(value);
+    const uuid = text(row.uuid);
+    const name = text(row.name);
+    if (!Object.hasOwn(row, 'parent_uuid')) {
+      throw new CongresError('A V2 calendar structure entry did not contain its observed parent field.', 'contract');
+    }
+    const parentUuid = row.parent_uuid === null ? null : text(row.parent_uuid);
+    if (!uuid || !isUuid(uuid) || !name || name.length > 255 || (parentUuid !== null && (!parentUuid || !isUuid(parentUuid)))) {
+      throw new CongresError('A V2 calendar structure entry did not match the observed UUID/name/parent schema.', 'contract');
+    }
+    return { uuid, name, parentUuid };
+  });
+  if (new Set(entries.map(({ uuid }) => uuid)).size !== entries.length) {
+    throw new CongresError('The V2 calendar structure contains duplicate identifiers.', 'contract');
+  }
+  return entries;
+}
+
+function calendarUuidFromMutation(result: V2MutationResult): string | null {
+  const response = object(result.response);
+  const agenda = object(response.agenda);
+  const data = object(response.data);
+  const candidate = text(response.uuid) ?? text(response.id) ?? text(agenda.uuid) ?? text(data.uuid) ?? text(data.id);
+  return candidate && isUuid(candidate) ? candidate : null;
 }
 
 function resolveOptionId(options: unknown, requested: string, field: string): string {
@@ -1866,10 +1964,8 @@ export class CongresV2Client {
     if (input.kind === 'calendars') {
       return this.withSession(signal, async (getPage) => {
         const page = await getPage('/admin/calendar-structure');
-        if (page.component !== 'Admin/CalendarStructure/Show' || !Array.isArray(page.props.structure)) {
-          throw new CongresError('The V2 calendar structure page changed; no structure was returned.', 'contract');
-        }
         const rows = array(page.props.structure);
+        calendarStructureEntries(page);
         const columns = rows.length
           ? Object.keys(object(rows[0])).filter((key) => /^[a-z][a-z0-9_]{0,63}$/i.test(key)).slice(0, 40)
           : [];
@@ -3033,6 +3129,152 @@ export class CongresV2Client {
       matches.push(...next.items.filter((scope) => normalized(scope.name) === normalized(name)));
     }
     return matches;
+  }
+
+  async getCalendarConfigurationFields(input: { cityQuery?: string; personName?: string } = {}, signal?: AbortSignal): Promise<V2CalendarConfigurationFields> {
+    if (input.cityQuery !== undefined && (input.cityQuery.trim().length < 3 || input.cityQuery.length > 200 || /[\u0000-\u001f\u007f]/.test(input.cityQuery))) {
+      throw new CongresError('Use at least three plain-text characters to search V2 cities.', 'contract');
+    }
+    if (input.personName !== undefined && (input.personName.trim().length < 2 || input.personName.length > 160 || /[\u0000-\u001f\u007f]/.test(input.personName))) {
+      throw new CongresError('Provide a bounded exact calendar owner name.', 'contract');
+    }
+    return this.withSession(signal, async (getPage, getJson, readText) => {
+      const [calendarPage, formValue] = await Promise.all([getPage('/admin/calendar-structure'), getJson('/calendar/agendas/create')]);
+      const structure = calendarStructureEntries(calendarPage);
+      const { parents, levels } = calendarCreateForm(formValue);
+      if (parents.some((parent) => !structure.some((entry) => entry.uuid === parent.id && normalized(entry.name) === normalized(parent.label)))) {
+        throw new CongresError('The V2 calendar form options did not match the current calendar structure.', 'contract');
+      }
+      const cities = input.cityQuery
+        ? lookupOptionsFromText(await readText(`/cities/lookup?search=${encodeURIComponent(input.cityQuery.trim())}`), 'city').map(({ label }) => label)
+        : [];
+      const personMatchCount = input.personName
+        ? lookupOptionsFromText(await readText(`/calendar/agendas/owners?search=${encodeURIComponent(input.personName.trim())}`), 'calendar owner')
+          .filter(({ label }) => normalized(label) === normalized(input.personName!)).length
+        : null;
+      return {
+        parentScopes: parents.map(({ label }) => label),
+        levels: levels.map(({ label }) => label),
+        cities,
+        personMatchCount,
+      };
+    });
+  }
+
+  async createCalendarConfiguration(input: V2CalendarConfigurationCreateInput, signal?: AbortSignal): Promise<V2CalendarConfigurationCreateResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit user approval is required before creating a V2 calendar configuration.', 'contract');
+    const name = input.scopeName.trim();
+    const personName = input.personName?.trim();
+    const cityName = input.city.trim();
+    const optionalText: Array<{ value: string | undefined; maxLength: number }> = [
+      { value: input.parentScope, maxLength: 255 }, { value: input.header, maxLength: 65_535 },
+      { value: input.replyTo, maxLength: 255 }, { value: input.level, maxLength: 255 },
+      { value: input.subjectLevel, maxLength: 255 }, { value: input.participantsLevel, maxLength: 255 },
+      { value: input.descriptionLevel, maxLength: 255 }, { value: input.attachmentsLevel, maxLength: 255 },
+    ];
+    if (!name || name.length > 255 || /[\u0000-\u001f\u007f]/.test(name)
+      || (personName !== undefined && (personName.length < 2 || personName.length > 160 || /[\u0000-\u001f\u007f]/.test(personName)))
+      || cityName.length < 3 || cityName.length > 200 || /[\u0000-\u001f\u007f]/.test(cityName)
+      || optionalText.some(({ value, maxLength }) => value !== undefined && (value.length > maxLength || /[\u0000-\u001f\u007f]/.test(value)))) {
+      throw new CongresError('Provide bounded plain-text values matching the current V2 calendar form.', 'contract');
+    }
+    const prepared = await this.withSession(signal, async (getPage, getJson, readText, _readInertiaPage, mutate) => {
+      const admin = await getPage('/admin/calendar-structure');
+      if (typeof admin.props.canCreate !== 'boolean') {
+        throw new CongresError('The V2 calendar administration permission page changed; no configuration was created.', 'contract');
+      }
+      if (admin.props.canCreate !== true) throw new CongresError('The authenticated account cannot create calendar configurations in Congres V2.', 'unavailable');
+      const structure = calendarStructureEntries(admin);
+      const form = calendarCreateForm(await getJson('/calendar/agendas/create'));
+      if (form.parents.some((parent) => !structure.some((entry) => entry.uuid === parent.id && normalized(entry.name) === normalized(parent.label)))) {
+        throw new CongresError('The V2 calendar form options did not match the current calendar structure; no configuration was created.', 'contract');
+      }
+      const parent = input.parentScope === undefined
+        ? form.parents.length === 1 ? form.parents[0] : undefined
+        : form.parents.find(({ label }) => normalized(label) === normalized(input.parentScope!));
+      if (!parent || (input.parentScope !== undefined && form.parents.filter(({ label }) => normalized(label) === normalized(input.parentScope!)).length !== 1)) {
+        throw new CongresError('Choose one exact parent agenda from congres_get_calendar_configuration_fields; no configuration was created.', 'contract');
+      }
+      const [cityOptions, ownerOptions] = await Promise.all([
+        readText(`/cities/lookup?search=${encodeURIComponent(cityName)}`).then((body) => lookupOptionsFromText(body, 'city')),
+        personName
+          ? readText(`/calendar/agendas/owners?search=${encodeURIComponent(personName)}`).then((body) => lookupOptionsFromText(body, 'calendar owner'))
+          : Promise.resolve([] as V2Option[]),
+      ]);
+      const cityUuid = resolveOptionId(cityOptions, cityName, 'calendar city');
+      const personUuid = personName ? resolveOptionId(ownerOptions, personName, 'calendar owner') : null;
+      const levelNumber = (requested: string | undefined, field: string) => {
+        const id = resolveOptionId(form.levels, requested ?? 'Nenhum', field);
+        const value = Number(id);
+        if (!Number.isSafeInteger(value) || value < 0) throw new CongresError(`The V2 ${field} option has an invalid numeric identifier.`, 'contract');
+        return value;
+      };
+      const payload: ObjectValue = {
+        name,
+        parent_uuid: parent.id,
+        person_uuid: personUuid,
+        logo: null,
+        header: input.header ?? '',
+        city_uuid: cityUuid,
+        reply_to: input.replyTo ?? '',
+        level: levelNumber(input.level, 'calendar visibility'),
+        subject_level: levelNumber(input.subjectLevel, 'subject visibility'),
+        participants_level: levelNumber(input.participantsLevel, 'participant visibility'),
+        description_level: levelNumber(input.descriptionLevel, 'description visibility'),
+        attachments_level: levelNumber(input.attachmentsLevel, 'attachment visibility'),
+        see_invites: input.seeInvites ?? true,
+        show_blocks: input.showBlocks ?? true,
+        see_shared_contacts: input.seeSharedContacts ?? false,
+      };
+      const duplicates = structure.filter((entry) => entry.parentUuid === parent.id && normalized(entry.name) === normalized(name));
+      if (duplicates.length) throw new CongresError('A calendar with this exact name already exists under the selected parent; no configuration was created.', 'contract');
+      return { payload, parentName: parent.label, cityName, personName, mutate };
+    });
+
+    let mutationResult: V2MutationResult;
+    try { mutationResult = await prepared.mutate('POST', '/calendar/agendas', prepared.payload); }
+    catch {
+      throw new CongresError('The V2 calendar creation POST did not confirm success. Inspect the calendar before retrying to avoid a duplicate.', 'unavailable');
+    }
+    let calendarUuid = calendarUuidFromMutation(mutationResult);
+    if (!calendarUuid) {
+      let entries: V2CalendarStructureEntry[];
+      try {
+        entries = await this.withSession(signal, async (getPage) => calendarStructureEntries(await getPage('/admin/calendar-structure')));
+      } catch {
+        throw new CongresError('The V2 calendar creation outcome is uncertain because its independent read-back failed. Inspect the calendar before retrying.', 'unavailable');
+      }
+      const parent = prepared.payload.parent_uuid;
+      const matches = entries.filter((entry) => entry.parentUuid === parent && normalized(entry.name) === normalized(name));
+      if (matches.length !== 1) {
+        throw new CongresError('The V2 calendar creation outcome is uncertain; inspect the calendar before retrying to avoid a duplicate.', 'unavailable');
+      }
+      calendarUuid = matches[0]!.uuid;
+    }
+    let data: ObjectValue;
+    try {
+      data = await this.withSession(signal, async (_getPage, getJson) => getJson(`/calendar/agendas/${encodeURIComponent(calendarUuid!)}/edit`));
+    } catch {
+      throw new CongresError('The calendar was created, but its agenda settings could not be independently verified. Inspect it before retrying.', 'unavailable');
+    }
+    const agenda = object(data.agenda);
+    const values = object(data.values);
+    const city = object(values.city);
+    const person = object(values.person);
+    const personMatches = prepared.payload.person_uuid === null
+      ? values.person === null || values.person === undefined || !text(person.uuid)
+      : text(person.uuid) === prepared.payload.person_uuid && normalized(text(person.name) ?? '') === normalized(prepared.personName ?? '');
+    const valueMatches = text(agenda.uuid) === calendarUuid && normalized(text(agenda.name) ?? '') === normalized(name)
+      && normalized(text(values.name) ?? '') === normalized(name)
+      && text(values.parent_uuid) === prepared.payload.parent_uuid
+      && text(city.uuid) === prepared.payload.city_uuid && normalized(text(city.name) ?? '') === normalized(prepared.cityName)
+      && personMatches
+      && ['level', 'subject_level', 'participants_level', 'description_level', 'attachments_level'].every((field) => values[field] === prepared.payload[field])
+      && ['see_invites', 'show_blocks', 'see_shared_contacts'].every((field) => values[field] === prepared.payload[field])
+      && (text(values.header) ?? '') === prepared.payload.header
+      && (text(values.reply_to) ?? '') === prepared.payload.reply_to;
+    if (!valueMatches) throw new CongresError('The calendar exists, but its saved settings do not match the requested values. Inspect it before retrying.', 'unavailable');
+    return { scopeName: name, created: true, verified: true, submittedFields: Object.keys(prepared.payload).sort() };
   }
 
   async listPersonRoles(input: { page: number; perPage: number }, signal?: AbortSignal): Promise<V2PageResult<V2PersonRoleSummary>> {

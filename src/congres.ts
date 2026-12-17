@@ -141,16 +141,6 @@ export type UserAdminActionInput =
 export type UserAdminActionResult = { action: UserAdminActionInput['action']; userId?: string; managerName?: string; submitted: true; verified: boolean; changedFields: string[] };
 export type ScopeCreateFields = { parentScopes: string[] };
 export type ScopeCreateResult = { scopeName: string; created: true; verified: true };
-export type CalendarConfigurationFields = {
-  parentScopes: string[]; cities: string[]; peopleCount: number;
-  levels: string[]; subjectLevels: string[]; participantsLevels: string[]; descriptionLevels: string[]; attachmentLevels: string[];
-};
-export type CalendarConfigurationCreateInput = {
-  scopeName: string; parentScope?: string; personName: string; city: string; header?: string; replyTo?: string;
-  level?: string; subjectLevel?: string; participantsLevel?: string; descriptionLevel?: string; attachmentsLevel?: string;
-  seeInvites?: boolean; showBlocks?: boolean; seeSharedContacts?: boolean; confirm: true;
-};
-export type CalendarConfigurationCreateResult = { scopeName: string; created: true; verified: false; submittedFields: string[] };
 export type UserCreateInput = {
   name: string; email: string; cpf: string; scope: string; role: string; city: string;
   phone?: string; cellphone?: string; roleExtra?: string; birthday?: string; advisorName?: string;
@@ -469,7 +459,7 @@ export const OBSERVED_OPERATIONS: ObservedOperation[] = [
   { module: 'users', operation: 'delete', method: 'POST', path: '/user/delete', evidence: 'action', mcpEnabled: false, accessEvidence: 'control_visible', responseEvidence: 'not_observed' },
   { module: 'profile', operation: 'update_profile_or_password', method: 'POST', path: '/user/me', evidence: 'form', mcpEnabled: false, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
   { module: 'scopes', operation: 'create', method: 'POST', path: '/client/create-scope', evidence: 'form', mcpEnabled: true, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
-  { module: 'calendar', operation: 'create_calendar_configuration', method: 'POST', path: '/calendar/config/create-calendar', evidence: 'form', mcpEnabled: false, accessEvidence: 'form_visible', responseEvidence: 'not_observed' },
+  { module: 'calendar', operation: 'create_calendar_configuration', method: 'POST', path: '/calendar/config/create-calendar', evidence: 'form', mcpEnabled: false, accessEvidence: 'form_visible', responseEvidence: 'not_observed', supportReason: 'A rota/campos listados são a referência histórica V1; a Tool atual usa o formulário e contrato V2 de /calendar/agendas/create e POST /calendar/agendas, com read-back em /calendar/agendas/{uuid}/edit.' },
   { module: 'session', operation: 'select_scope', method: 'POST', path: '/', evidence: 'form', mcpEnabled: false },
   { module: 'references', operation: 'list_event_types', method: 'GET', path: '/client/list-event-types', evidence: 'menu', mcpEnabled: false, accessEvidence: 'read_http_200', responseEvidence: 'http_200_schema_unknown' },
   { module: 'references', operation: 'list_person_roles', method: 'GET', path: '/client/list-person-roles', evidence: 'menu', mcpEnabled: true, accessEvidence: 'read_http_200', responseEvidence: 'mcp_output_contract_validated' },
@@ -578,7 +568,7 @@ const OBSERVED_REQUEST_FIELDS: Record<string, { queryParameters?: string[]; body
   'users.update': { queryParameters: ['id'], bodyFields: ['_csrf', 'Person[avatarUpload]', 'User[name]', 'User[scope_id]', 'User[username]', 'User[email]', 'Person[phone]', 'Person[cellphone]', 'Person[role_id]', 'Person[role_extra]', 'Person[city_id]', 'Person[birthday]', 'Person[advisor_name]', 'Person[advisor_email]', 'Person[advisor_cellphone]', 'Person[obs]', 'User[password_old]', 'User[password_raw]', 'User[password_confirm]'] },
   'profile.update_profile_or_password': { bodyFields: ['_csrf', 'Person[avatarUpload]', 'User[name]', 'User[scope_id]', 'User[username]', 'User[email]', 'Person[phone]', 'Person[cellphone]', 'Person[role_id]', 'Person[role_extra]', 'Person[city_id]', 'Person[birthday]', 'Person[advisor_name]', 'Person[advisor_email]', 'Person[advisor_cellphone]', 'Person[obs]', 'User[password_old]', 'User[password_raw]', 'User[password_confirm]'] },
   'scopes.create': { bodyFields: ['_csrf', 'Scope[name]', 'Scope[parent_id]'] },
-  'calendar.create_calendar_configuration': { bodyFields: ['_csrf', 'Scope[name]', 'CalendarConfig[person_id]', 'CalendarConfig[logoUpload]', 'CalendarConfig[header]', 'CalendarConfig[level]', 'CalendarConfig[subject_level]', 'CalendarConfig[participants_level]', 'CalendarConfig[description_level]', 'CalendarConfig[attachments_level]', 'CalendarConfig[city_id]', 'CalendarConfig[see_invites]', 'CalendarConfig[show_blocks]', 'CalendarConfig[see_shared_contacts]', 'CalendarConfig[reply_to]', 'Scope[parent_id]'] },
+  'calendar.create_calendar_configuration': { bodyFields: ['name', 'parent_uuid', 'person_uuid', 'logo', 'header', 'city_uuid', 'reply_to', 'level', 'subject_level', 'participants_level', 'description_level', 'attachments_level', 'see_invites', 'show_blocks', 'see_shared_contacts'] },
   'session.select_scope_filter': { bodyFields: ['scopeSelected', '_csrf'] },
   'projects.get_scopes_for_user': { queryParameters: ['user_id'] },
   'users.search': { queryParameters: ['UserSearch[username]', 'UserSearch[name]', 'UserSearch[email]', 'UserSearch[scope_id]', 'UserSearch[status]', 'page', 'per-page'] },
@@ -642,14 +632,18 @@ export function getObservedOperations(): Array<ObservedOperation & {
   toolAssociations: ToolAssociation[];
   supportReason?: string;
 }> {
-  return OBSERVED_OPERATIONS.map((operation) => ({
-    ...operation,
-    ...OBSERVED_REQUEST_FIELDS[`${operation.module}.${operation.operation}`],
-    capabilityGroup: capabilityGroupForModule(operation.module),
-    accessEvidence: accessEvidence(operation),
-    responseEvidence: responseEvidence(operation),
-    ...getOperationToolAssociation(operation.module, operation.operation, operation.mcpEnabled),
-  }));
+  return OBSERVED_OPERATIONS.map((operation) => {
+    const association = getOperationToolAssociation(operation.module, operation.operation, operation.mcpEnabled);
+    return {
+      ...operation,
+      ...OBSERVED_REQUEST_FIELDS[`${operation.module}.${operation.operation}`],
+      capabilityGroup: capabilityGroupForModule(operation.module),
+      accessEvidence: accessEvidence(operation),
+      responseEvidence: responseEvidence(operation),
+      ...association,
+      mcpEnabled: operation.mcpEnabled || association.toolAssociations.some(({ coverage }) => coverage === 'direct' || coverage === 'equivalent'),
+    };
+  });
 }
 
 export type CapabilityGroupSummary = {
@@ -4428,80 +4422,6 @@ export class CongresClient {
       const created = walk(after.select).filter((node) => node.tagName === 'option' && normalizedLabel(text(node)) === normalizedLabel(scopeName));
       if (created.length !== 1) throw new CongresError('The new scope was not confirmed as an available parent by read-back. Inspect the scope list before retrying.', 'unavailable');
       return { scopeName, created: true, verified: true };
-    });
-  }
-
-  async getCalendarConfigurationFields(signal?: AbortSignal): Promise<CalendarConfigurationFields> {
-    return this.withAuthenticatedSession(signal, async (request) => {
-      const url = new URL('/calendar/config/create-calendar', ORIGIN);
-      const page = await request(url, { headers: { referer: ORIGIN + '/user/calendar' } });
-      assertAuthenticatedPage(page, url.pathname, 'calendar configuration fields');
-      const parsed = parseObservedPostForm(page.html, url.pathname, {}, OBSERVED_REQUEST_FIELDS['calendar.create_calendar_configuration']?.bodyFields ?? [], 'calendar configuration');
-      const options = (name: string) => {
-        const selects = walk(parsed.form).filter((node) => node.tagName === 'select' && attr(node, 'name') === name);
-        if (selects.length !== 1) throw new CongresError('A calendar configuration selector changed.', 'contract');
-        const found = projectSelectOptions(selects[0]);
-        if (!found.length || found.length > 500 || found.some((option) => !/^\d{1,12}$/.test(option.id))
-          || new Set(found.map((option) => normalizedLabel(option.label))).size !== found.length) {
-          throw new CongresError('Calendar configuration choices are ambiguous or outside the observed limit.', 'contract');
-        }
-        return found.map((option) => option.label);
-      };
-      return {
-        parentScopes: options('Scope[parent_id]'), cities: options('CalendarConfig[city_id]'), peopleCount: options('CalendarConfig[person_id]').length,
-        levels: options('CalendarConfig[level]'), subjectLevels: options('CalendarConfig[subject_level]'),
-        participantsLevels: options('CalendarConfig[participants_level]'), descriptionLevels: options('CalendarConfig[description_level]'),
-        attachmentLevels: options('CalendarConfig[attachments_level]'),
-      };
-    });
-  }
-
-  async createCalendarConfiguration(input: CalendarConfigurationCreateInput, signal?: AbortSignal): Promise<CalendarConfigurationCreateResult> {
-    if (input.confirm !== true) throw new CongresError('Explicit user approval is required before creating a calendar configuration.', 'contract');
-    const textValues = [input.scopeName, input.parentScope, input.personName, input.city, input.header, input.replyTo,
-      input.level, input.subjectLevel, input.participantsLevel, input.descriptionLevel, input.attachmentsLevel];
-    if (!input.scopeName.trim() || !input.personName.trim() || !input.city.trim()
-      || textValues.some((value) => value !== undefined && (value.length > 255 || /[\u0000-\u001f\u007f]/.test(value)))) {
-      throw new CongresError('Provide the required exact calendar labels and bounded plain-text values.', 'contract');
-    }
-    return this.withAuthenticatedSession(signal, async (request) => {
-      const url = new URL('/calendar/config/create-calendar', ORIGIN);
-      const page = await request(url, { headers: { referer: ORIGIN + '/user/calendar' } });
-      assertAuthenticatedPage(page, url.pathname, 'calendar configuration form');
-      const parsed = parseObservedPostForm(page.html, url.pathname, {}, OBSERVED_REQUEST_FIELDS['calendar.create_calendar_configuration']?.bodyFields ?? [], 'calendar configuration');
-      const select = (name: string, label: string, description: string) => {
-        const controls = walk(parsed.form).filter((node) => node.tagName === 'select' && attr(node, 'name') === name);
-        if (controls.length !== 1) throw new CongresError(`The ${description} selector changed; no configuration was created.`, 'contract');
-        const option = optionForLabel(projectSelectOptions(controls[0]), label, description);
-        parsed.fields.set(name, option.id);
-      };
-      const setText = (name: string, value: string | undefined, required = false) => {
-        if (value === undefined) return;
-        const controls = walk(parsed.form).filter((node) => ['input', 'textarea'].includes(node.tagName ?? '') && attr(node, 'name') === name);
-        if (controls.length !== 1 || required && !value.trim()) throw new CongresError('A calendar configuration field changed; no configuration was created.', 'contract');
-        parsed.fields.set(name, value);
-      };
-      setText('Scope[name]', input.scopeName, true);
-      setText('CalendarConfig[header]', input.header);
-      setText('CalendarConfig[reply_to]', input.replyTo);
-      select('CalendarConfig[person_id]', input.personName, 'calendar owner');
-      select('CalendarConfig[city_id]', input.city, 'calendar city');
-      if (input.parentScope !== undefined) select('Scope[parent_id]', input.parentScope, 'parent scope');
-      if (input.level !== undefined) select('CalendarConfig[level]', input.level, 'calendar visibility');
-      if (input.subjectLevel !== undefined) select('CalendarConfig[subject_level]', input.subjectLevel, 'subject visibility');
-      if (input.participantsLevel !== undefined) select('CalendarConfig[participants_level]', input.participantsLevel, 'participant visibility');
-      if (input.descriptionLevel !== undefined) select('CalendarConfig[description_level]', input.descriptionLevel, 'description visibility');
-      if (input.attachmentsLevel !== undefined) select('CalendarConfig[attachments_level]', input.attachmentsLevel, 'attachment visibility');
-      for (const [name, value] of [
-        ['CalendarConfig[see_invites]', input.seeInvites], ['CalendarConfig[show_blocks]', input.showBlocks],
-        ['CalendarConfig[see_shared_contacts]', input.seeSharedContacts],
-      ] as const) if (value !== undefined) setObservedCheckbox(parsed.form, parsed.fields, name, value);
-      const submittedFields = [...parsed.fields.keys()].filter((field) => field !== '_csrf' && parsed.fields.has(field));
-      try { await request(parsed.action, { method: 'POST', body: parsed.fields, headers: { referer: url.href } }); }
-      catch {
-        throw new CongresError('The calendar configuration create outcome is uncertain; check the calendar administration page before retrying.', 'unavailable');
-      }
-      return { scopeName: input.scopeName.trim(), created: true, verified: false, submittedFields };
     });
   }
 

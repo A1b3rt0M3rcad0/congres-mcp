@@ -259,7 +259,7 @@ assert.deepEqual(called.structuredContent, {
   server: 'ready',
   upstreamCredentialsConfigured: Boolean((process.env.USUARIO_CONGRES || process.env.CONGRES_USERNAME) && (process.env.PASSWORD_CONGRES || process.env.CONGRES_PASSWORD)),
   businessTools: 64,
-  v2ImplementedBusinessTools: 61,
+  v2ImplementedBusinessTools: 62,
   unavailableBusinessTools: 3,
   congresV3ContractConfirmed: false,
   writesEnabled: true,

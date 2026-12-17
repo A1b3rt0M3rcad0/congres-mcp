@@ -69,6 +69,14 @@ const TOOL_BY_OPERATION: Record<string, string[]> = {
 };
 
 const LIMITED_ALTERNATIVES: Record<string, { tool: string; reason: string }> = {
+  'users.select_managers': {
+    tool: 'congres_get_user_manager_options',
+    reason: 'A V2 substituiu a lista em lote da V1 por opções de papéis/campos por módulo. A Tool lista essas opções, e congres_update_user_permission altera uma permissão individual; não fornece uma lista em lote de identidades candidatas.',
+  },
+  'users.assign_managers': {
+    tool: 'congres_update_user_permission',
+    reason: 'A V2 permite alterar papel/campos de uma permissão individual com read-back, mas não oferece atribuição em lote de gerentes de módulos.',
+  },
   'users.export': {
     tool: 'congres_search_users',
     reason: 'Exportação em massa não é disponibilizada; a busca paginada permite consultas delimitadas sem gerar um arquivo de dados pessoais.',
@@ -122,13 +130,12 @@ const LIMITED_ALTERNATIVES: Record<string, { tool: string; reason: string }> = {
     reason: 'A Tool retorna as contagens conhecidas e as listas paginadas V2; não reproduz todos os módulos ou atalhos da página inicial.',
   },
   'session.select_scope_filter': {
-    tool: 'congres_search_projects',
-    reason: 'A V2 não oferece filtro persistente de sessão confirmado. Use o filtro sector em uma busca de projetos; ele vale apenas para aquela consulta.',
+    tool: 'congres_set_scope_filter',
+    reason: 'A V2 permite salvar a preferência dashboard_project_scope_uuid do painel de projetos. Isso não restaura os sete filtros V1 nem configura outros módulos; buscas pontuais continuam aceitando filtros por chamada.',
   },
 };
 
 const V2_GAPS: Record<string, string> = {
-  'users.select_managers': 'A V2 não expõe opções de gerente para atribuições de usuários. Os gerentes do formulário de projetos são uma lista diferente e não servem como substituto.',
   'calendar.open_user_calendar': 'A conta não tem contrato V2 acessível confirmado para consultar eventos ou a agenda pessoal; a estrutura administrativa não substitui essa consulta.',
   'performance.open_user_performance': 'A conta não tem contrato V2 acessível confirmado para registros ou valores individuais de desempenho.',
   'performance.open_model_dashboard': 'A conta não tem contrato V2 acessível confirmado para indicadores, valores ou gráficos do painel de desempenho.',
@@ -137,7 +144,6 @@ const V2_GAPS: Record<string, string> = {
   'users.search_city_options': 'O formulário V2 de usuário não fornece uma opção de pesquisa dinâmica por cidades; não há contrato equivalente confirmado.',
   'users.delete': 'Não há ação V2 de exclusão de conta confirmada. Inativar usuário é uma ação diferente e não será usada como substituto.',
   'users.send_email': 'Não há ação V2 de email genérico. Enviar credenciais é uma finalidade específica e não substitui esta operação.',
-  'users.assign_managers': 'Não há contrato V2 de atribuição de gerentes de módulos; permissões de usuários são uma operação diferente.',
   'users.add_permission': 'A V2 permite editar ou remover uma permissão visível, mas não foi confirmado um contrato para criar permissões.',
   'tasks.email_action': 'O composer V2 exige opções atuais de modelo, destinatários e modo de entrega; o contrato antigo de assunto/corpo foi mantido fechado.',
   'references.list_event_types': 'O catálogo V2 de tipos de evento não foi confirmado para esta conta; cargos pessoais são outro catálogo.',
@@ -147,7 +153,7 @@ const V2_GAPS: Record<string, string> = {
 };
 
 const UNAVAILABLE_REASONS: Record<string, string> = {
-  'session.select_scope': 'O formulário POST da página raiz não foi inspecionado; congres_set_scope_filter cobre apenas sete formulários fixos observados.',
+  'session.select_scope': 'O formulário POST da página raiz não foi inspecionado; congres_set_scope_filter cobre somente a preferência de setor do painel de projetos V2.',
   'scopes.update': 'Método, campos e leitura de retorno não foram confirmados; não envie a rota de alteração por suposição.',
   'scopes.delete': 'Método e resposta não foram confirmados; exclusão de setor não tem leitura de retorno segura.',
   'calendar.manage': 'A rota de gerenciamento respondeu HTTP 403 na inspeção autenticada; não há schema acessível.',

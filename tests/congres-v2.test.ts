@@ -67,6 +67,83 @@ function json(body: unknown, status = 200): Response {
 
 type Call = { path: string; method: string; search: string; headers: Headers; body: string | undefined };
 
+function userManagerOptionsFixture(options: { wrongComponent?: boolean } = {}) {
+  const calls: Call[] = [];
+  let loginPosts = 0;
+  const roleOptions = { '1': 'Administrador', '2': 'Gestor', '3': 'Editor', '4': 'Visualizador' };
+  const moduleData: Record<string, Record<string, unknown>> = {
+    calendar: { extraOptions: { level: ['Nenhum', 'Nível 1'], person: { SemAcesso: 'Sem acesso', Editor: 'Editor' } }, extraKeysByRole: { '1': [], '4': ['level', 'person'] } },
+    task: { extraOptions: { task_routine: ['Sem acesso', 'Editor'] }, extraKeysByRole: { '1': [], '3': ['task_routine'] } },
+    project: { extraOptions: { project_editor: ['Apenas projetos que é gerente', 'Todos os projetos do setor'] }, extraKeysByRole: { '1': [], '3': ['project_editor'] } },
+    performance: { extraOptions: { fills_snapshots: ['Não', 'Sim'] }, extraKeysByRole: { '1': ['fills_snapshots'], '4': [] } },
+  };
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    const method = (init.method ?? 'GET').toUpperCase();
+    const headers = new Headers(init.headers);
+    const body = typeof init.body === 'string' ? init.body : undefined;
+    calls.push({ path: url.pathname, method, search: url.search, headers, body });
+    if (url.pathname === '/login' && method === 'GET') {
+      const responseHeaders = new Headers({ 'content-type': 'text/html; charset=utf-8' });
+      responseHeaders.append('set-cookie', 'XSRF-TOKEN=xsrf-fixture; Path=/; Secure; SameSite=Lax');
+      responseHeaders.append('set-cookie', 'congres-session=session-fixture; Path=/; Secure; HttpOnly; SameSite=Lax');
+      return new Response(`<meta name="csrf-token" content="csrf-fixture">${page('Auth/Login', {})}`, { status: 200, headers: responseHeaders });
+    }
+    if (url.pathname === '/login' && method === 'POST') {
+      loginPosts++;
+      return new Response('', { status: 302, headers: { location: '/dashboard', 'set-cookie': 'congres-session=authenticated-fixture; Path=/; Secure; HttpOnly' } });
+    }
+    if (url.pathname === '/dashboard' && method === 'GET') return new Response(page('WorkQueue/Index', {}), { status: 200, headers: { 'content-type': 'text/html' } });
+    const match = url.pathname.match(/^\/admin\/users\/module\/(calendar|task|project|performance)$/);
+    if (match && method === 'GET') {
+      const module = match[1]!;
+      const data = moduleData[module]!;
+      return new Response(page(options.wrongComponent ? 'Admin/Users/Index' : 'Admin/Users/ModuleUsers', {
+        module, moduleLabel: `Módulo ${module}`, roleOptions,
+        extraOptions: data.extraOptions,
+        extraKeysByRole: data.extraKeysByRole,
+        permissions: { data: [{ uuid: 'private-permission', user_name: 'Usuário sigiloso' }], meta: { total: 1 } },
+      }), { status: 200, headers: { 'content-type': 'text/html' } });
+    }
+    throw new Error(`Unexpected synthetic request: ${method} ${url.pathname}`);
+  };
+  return { fetcher, calls, get loginPosts() { return loginPosts; } };
+}
+
+function scopeFilterFixture(options: { ignorePatch?: boolean; initialScope?: string } = {}) {
+  const calls: Call[] = [];
+  let loginPosts = 0;
+  let selectedScope = options.initialScope ?? SCOPE_UUID;
+  const scopes = [{ uuid: SCOPE_UUID, name: 'GAB' }, { uuid: NEW_SCOPE_UUID, name: 'Banco de Projetos' }];
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    const method = (init.method ?? 'GET').toUpperCase();
+    const headers = new Headers(init.headers);
+    const body = typeof init.body === 'string' ? init.body : undefined;
+    calls.push({ path: url.pathname, method, search: url.search, headers, body });
+    if (url.pathname === '/login' && method === 'GET') {
+      const responseHeaders = new Headers({ 'content-type': 'text/html; charset=utf-8' });
+      responseHeaders.append('set-cookie', 'XSRF-TOKEN=xsrf-fixture; Path=/; Secure; SameSite=Lax');
+      responseHeaders.append('set-cookie', 'congres-session=session-fixture; Path=/; Secure; HttpOnly; SameSite=Lax');
+      return new Response(`<meta name="csrf-token" content="csrf-fixture">${page('Auth/Login', {})}`, { status: 200, headers: responseHeaders });
+    }
+    if (url.pathname === '/login' && method === 'POST') {
+      loginPosts++;
+      return new Response('', { status: 302, headers: { location: '/dashboard', 'set-cookie': 'congres-session=authenticated-fixture; Path=/; Secure; HttpOnly' } });
+    }
+    if (url.pathname === '/dashboard' && method === 'GET') return new Response(page('WorkQueue/Index', {}), { status: 200, headers: { 'content-type': 'text/html' } });
+    if (url.pathname === '/project/dashboard/scope' && method === 'GET') return new Response(page('Project/Dashboard/Index', { scopeSelected: selectedScope, scopes }), { status: 200, headers: { 'content-type': 'text/html' } });
+    if (url.pathname === '/account/field' && method === 'PATCH') {
+      const payload = JSON.parse(body ?? '{}') as { field?: string; value?: unknown };
+      assert.deepEqual(payload, { field: 'dashboard_project_scope_uuid', value: NEW_SCOPE_UUID });
+      if (!options.ignorePatch) selectedScope = NEW_SCOPE_UUID;
+      return json({ value: payload.value });
+    }
+    throw new Error(`Unexpected synthetic request: ${method} ${url.pathname}`);
+  };
+  return { fetcher, calls, get loginPosts() { return loginPosts; }, get selectedScope() { return selectedScope; } };
+}
+
 function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canViewLastAccess?: boolean; mismatchedProjectId?: boolean; taskCanEdit?: boolean; userCanEdit?: boolean; userCanEditScope?: boolean; userCanEditUsername?: boolean; administersUsers?: boolean; canCreateCalendar?: boolean; permissionCanEdit?: boolean; permissionCanDelete?: boolean; canToggleStatus?: boolean; canToggleClientAdmin?: boolean; canToggleKeyPerson?: boolean; canToggleMcpAccess?: boolean; canSendCredentials?: boolean; authUserId?: string } = {}) {
   const calls: Call[] = [];
   let loginPosts = 0;
@@ -1055,6 +1132,67 @@ test('V2 own-profile update rejects multiple fields before fetching profile or w
   const fixture = fixtureFetch();
   await assert.rejects(new CongresV2Client(fixture.fetcher, env).updateOwnProfile({ name: 'Nome novo', phone: '555-0100', confirm: true }), (error: unknown) => error instanceof CongresError && error.code === 'contract');
   assert.equal(fixture.calls.length, 0);
+});
+
+test('V2 user manager options read current module role and extra-field choices without returning user records', async () => {
+  const fixture = userManagerOptionsFixture();
+  const client = new CongresV2Client(fixture.fetcher, env);
+  const all = await client.getUserManagerOptions();
+  assert.deepEqual(all.modules.map(({ module }) => module), ['calendar', 'task', 'project', 'performance']);
+  assert.deepEqual(all.modules.find(({ module }) => module === 'project')?.roleOptions, [
+    { value: '1', label: 'Administrador' }, { value: '2', label: 'Gestor' },
+    { value: '3', label: 'Editor' }, { value: '4', label: 'Visualizador' },
+  ]);
+  assert.deepEqual(all.modules.find(({ module }) => module === 'task')?.extraOptions.task_routine, [
+    { value: '0', label: 'Sem acesso' }, { value: '1', label: 'Editor' },
+  ]);
+  assert.equal(JSON.stringify(all).includes('Usuário sigiloso'), false);
+  assert.deepEqual(fixture.calls.filter(({ path, method }) => method === 'GET' && path.startsWith('/admin/users/module/')).map(({ path }) => path), [
+    '/admin/users/module/calendar', '/admin/users/module/task', '/admin/users/module/project', '/admin/users/module/performance',
+  ]);
+  assert.equal(fixture.loginPosts, 1);
+
+  const single = userManagerOptionsFixture();
+  const selected = await new CongresV2Client(single.fetcher, env).getUserManagerOptions({ module: 'project' });
+  assert.deepEqual(selected.modules.map(({ module }) => module), ['project']);
+  assert.equal(single.calls.filter(({ path }) => path.startsWith('/admin/users/module/')).length, 1);
+});
+
+test('V2 user manager options fail closed when the observed module page contract changes', async () => {
+  const fixture = userManagerOptionsFixture({ wrongComponent: true });
+  await assert.rejects(new CongresV2Client(fixture.fetcher, env).getUserManagerOptions({ module: 'calendar' }), (error: unknown) => error instanceof CongresError && error.code === 'contract');
+});
+
+test('V2 project dashboard scope preference is patched once and independently verified', async () => {
+  const fixture = scopeFilterFixture();
+  const result = await new CongresV2Client(fixture.fetcher, env).setScopeFilter({ page: 'project_dashboard', scope: 'Banco de Projetos', confirm: true });
+  assert.deepEqual(result, { page: 'project_dashboard', scope: 'Banco de Projetos', changed: true, verified: true });
+  const patch = fixture.calls.filter(({ path, method }) => path === '/account/field' && method === 'PATCH');
+  assert.equal(patch.length, 1);
+  assert.deepEqual(JSON.parse(patch[0]!.body ?? '{}'), { field: 'dashboard_project_scope_uuid', value: NEW_SCOPE_UUID });
+  assert.equal(fixture.calls.filter(({ path, method }) => path === '/project/dashboard/scope' && method === 'GET').length, 2);
+  assert.equal(fixture.selectedScope, NEW_SCOPE_UUID);
+});
+
+test('V2 project dashboard scope preference skips writes when already selected and rejects unknown scopes', async () => {
+  const alreadySelected = scopeFilterFixture({ initialScope: NEW_SCOPE_UUID });
+  const noChange = await new CongresV2Client(alreadySelected.fetcher, env).setScopeFilter({ page: 'project_dashboard', scope: NEW_SCOPE_UUID, confirm: true });
+  assert.deepEqual(noChange, { page: 'project_dashboard', scope: 'Banco de Projetos', changed: false, verified: true });
+  assert.equal(alreadySelected.calls.some(({ method }) => method === 'PATCH'), false);
+
+  const unknown = scopeFilterFixture();
+  await assert.rejects(new CongresV2Client(unknown.fetcher, env).setScopeFilter({ page: 'project_dashboard', scope: 'Setor inexistente', confirm: true }), (error: unknown) => error instanceof CongresError && error.code === 'contract');
+  assert.equal(unknown.calls.some(({ method }) => method === 'PATCH'), false);
+});
+
+test('V2 project dashboard scope preference requires confirmation and fails when read-back differs', async () => {
+  const unconfirmed = scopeFilterFixture();
+  await assert.rejects(new CongresV2Client(unconfirmed.fetcher, env).setScopeFilter({ page: 'project_dashboard', scope: 'Banco de Projetos', confirm: false } as never), (error: unknown) => error instanceof CongresError && error.code === 'contract');
+  assert.equal(unconfirmed.calls.length, 0);
+
+  const mismatchedReadback = scopeFilterFixture({ ignorePatch: true });
+  await assert.rejects(new CongresV2Client(mismatchedReadback.fetcher, env).setScopeFilter({ page: 'project_dashboard', scope: 'Banco de Projetos', confirm: true }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
+  assert.equal(mismatchedReadback.calls.filter(({ path, method }) => path === '/account/field' && method === 'PATCH').length, 1);
 });
 
 test('V2 user creation resolves exact sector and role labels and verifies the created account', async () => {

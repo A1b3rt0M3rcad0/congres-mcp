@@ -16,7 +16,6 @@ import {
   type UserProfile,
   type UserSelectCatalog,
   type UserPermissionCatalog,
-  type UserManagerOptions,
   type ScopeCreateFields,
   type ScopeCreateResult,
   type UserCreateInput,
@@ -46,15 +45,13 @@ import {
   type ReferenceCatalog,
   type ReferenceCatalogMutationResult,
   type PageStructure,
-  type ScopeFilterResult,
   type MailTemplateCatalog,
   type MailTemplateMutationInput,
   type MailTemplateMutationResult,
-  SCOPE_FILTER_PAGES,
   type ResponseEvidence,
   credentialsConfigured,
 } from '../../../src/congres';
-import { CongresV2Client, type V2AuditHistoryPage, type V2GlobalSearchResult, type V2ProjectFiles, type V2ProjectFileDeleteResult, type V2ProjectFileUploadResult, type V2ScopeCreateFields, type V2ScopeCreateResult, type V2CalendarConfigurationFields, type V2CalendarConfigurationCreateInput, type V2CalendarConfigurationCreateResult, type V2UserChangeCount, type V2UserProjectChangeCheck, type V2UserCreateResult, type V2UserMutationResult, type V2UserPermissionCatalog, type V2UserPermissionUpdateInput, type V2UserPermissionUpdateResult, type V2UserAdminActionInput, type V2UserAdminActionResult, type V2PersonalTaskCreateResult, type V2RoutineCatalog, type V2RoutineMutationInput, type V2RoutineMutationResult, type V2WorkOverview } from '../../../src/congres-v2';
+import { CongresV2Client, type V2AuditHistoryPage, type V2GlobalSearchResult, type V2ProjectFiles, type V2ProjectFileDeleteResult, type V2ProjectFileUploadResult, type V2ScopeCreateFields, type V2ScopeCreateResult, type V2CalendarConfigurationFields, type V2CalendarConfigurationCreateInput, type V2CalendarConfigurationCreateResult, type V2UserChangeCount, type V2UserProjectChangeCheck, type V2UserCreateResult, type V2UserMutationResult, type V2UserPermissionCatalog, type V2UserPermissionUpdateInput, type V2UserPermissionUpdateResult, type V2UserAdminActionInput, type V2UserAdminActionResult, type V2PersonalTaskCreateResult, type V2RoutineCatalog, type V2RoutineMutationInput, type V2RoutineMutationResult, type V2WorkOverview, type V2UserManagerOptions, type V2ScopeFilterResult } from '../../../src/congres-v2';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -66,8 +63,8 @@ const responseSecurityHeaders = {
   'Referrer-Policy': 'no-referrer',
 };
 const BUSINESS_TOOL_COUNT = 64;
-const V2_IMPLEMENTED_BUSINESS_TOOL_COUNT = 62;
-const UNAVAILABLE_BUSINESS_TOOL_COUNT = 2;
+const V2_IMPLEMENTED_BUSINESS_TOOL_COUNT = 64;
+const UNAVAILABLE_BUSINESS_TOOL_COUNT = 0;
 
 const statusSchema = z.strictObject({
   server: z.literal('ready'),
@@ -176,7 +173,16 @@ const userPermissionUpdateResultSchema = z.strictObject({
   userId: z.string().uuid(), permissionId: z.string().uuid(), module: z.enum(['calendar', 'task', 'project', 'performance']),
   field: z.string(), value: z.string(), verified: z.literal(true),
 }) satisfies z.ZodType<V2UserPermissionUpdateResult>;
-const userManagerOptionsSchema = z.strictObject({ candidateCount: z.number().int().nonnegative(), permissions: z.array(z.enum(['calendar', 'tasks', 'projects', 'performance'])) }) satisfies z.ZodType<UserManagerOptions>;
+const permissionChoiceSchema = z.strictObject({ value: z.string().max(128), label: z.string().max(256) });
+const userPermissionModuleSchema = z.enum(['calendar', 'task', 'project', 'performance']);
+const userManagerModuleOptionsSchema = z.strictObject({
+  module: userPermissionModuleSchema,
+  name: z.string().max(160),
+  roleOptions: z.array(permissionChoiceSchema).max(100),
+  extraKeysByRole: z.record(z.string(), z.array(z.string().max(64)).max(40)),
+  extraOptions: z.record(z.string(), z.array(permissionChoiceSchema).max(100)),
+});
+const userManagerOptionsSchema = z.strictObject({ modules: z.array(userManagerModuleOptionsSchema).min(1).max(4) }) satisfies z.ZodType<V2UserManagerOptions>;
 const userAdminActionInputSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('delete_permission'), userId: z.string().uuid(), userName: userText(160, 2), permissionId: z.string().uuid(), module: z.enum(['calendar', 'task', 'project', 'performance']), confirm: z.literal(true) }),
   z.strictObject({ action: z.enum(['inactivate_user', 'reactivate_user', 'grant_client_admin', 'revoke_client_admin', 'mark_key_person', 'unmark_key_person', 'grant_mcp_access', 'revoke_mcp_access', 'send_credentials']), userId: z.string().uuid(), userName: userText(160, 2), confirm: z.literal(true) }),
@@ -225,11 +231,11 @@ const userUpdateSchema = z.strictObject({
 const userCreateResultSchema = z.strictObject({ userId: z.string(), name: z.string(), created: z.literal(true), verified: z.literal(true), verifiedFields: z.array(z.string()) }) satisfies z.ZodType<UserCreateResult>;
 const userUpdateResultSchema = z.strictObject({ userId: z.string(), name: z.string(), verified: z.literal(true), updatedFields: z.array(z.string()) }) satisfies z.ZodType<UserUpdateResult>;
 const scopeFilterResultSchema = z.strictObject({
-  page: z.enum(SCOPE_FILTER_PAGES),
+  page: z.literal('project_dashboard'),
   scope: z.string(),
   changed: z.boolean(),
   verified: z.literal(true),
-}) satisfies z.ZodType<ScopeFilterResult>;
+}) satisfies z.ZodType<V2ScopeFilterResult>;
 const taskPersonalCreateSchema = z.strictObject({
   taskId: z.string().uuid(), taskName: z.string(),
   created: z.literal(true),
@@ -689,16 +695,12 @@ function toolError(error: unknown): { content: [{ type: 'text'; text: string }];
   return { content: [{ type: 'text', text: message }], isError: true };
 }
 
-function noConfirmedV2Contract(operation: string, ..._args: unknown[]): never {
-  throw new CongresError(`${operation} não possui um contrato V2 acessível confirmado para esta conta. Nenhuma rota legada foi chamada.`, 'unavailable');
-}
-
 const mcp = createMcpHandler((server) => {
   server.registerTool(
     'integration_status',
     {
       title: 'Estado da integração',
-      description: 'Mostra o estado local do endpoint e do catálogo: 64 Tools de negócio registradas, 62 com despacho V2 implementado e duas indisponíveis sem contrato equivalente confirmado. Algumas ações específicas continuam limitadas pelas permissões V2. O contrato V3 não foi confirmado; esta Tool não testa login nem disponibilidade do Congres.',
+      description: 'Mostra o estado local do endpoint e do catálogo: 64 Tools de negócio registradas e com despacho pelo cliente V2; algumas operações legadas continuam disponíveis apenas como alternativas limitadas ou catalog-only. O contrato V3 não foi confirmado; esta Tool não testa login nem disponibilidade do Congres.',
       inputSchema: z.strictObject({}),
       outputSchema: statusSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -1287,15 +1289,17 @@ const mcp = createMcpHandler((server) => {
   server.registerTool(
     'congres_get_user_manager_options',
     {
-      title: 'Consultar opções de gerentes de usuário',
-      description: 'Operação legada sem contrato equivalente confirmado na interface atual. O MCP não chama a rota antiga `/user/managers` e retorna um bloqueio explícito até a V2 oferecer uma leitura autorizada dessas opções.',
-      inputSchema: z.strictObject({}),
+      title: 'Consultar opções de permissões de usuários por módulo',
+      description: 'Lê as opções atuais da tela V2 `/admin/users/module/{module}`: papéis, campos extras e valores que podem ser usados ao administrar permissões. Sem `module`, consulta calendário, tarefas, projetos e desempenho. A lista de atribuição em lote de gerentes da V1 foi removida na V2; esta Tool não retorna identidades candidatas nem atribui gerentes. Use `congres_update_user_permission` para alterar uma permissão individual, sujeito às flags de edição do registro.',
+      inputSchema: z.strictObject({ module: userPermissionModuleSchema.optional().describe('Módulo específico; omita para consultar os quatro módulos observados.') }),
       outputSchema: userManagerOptionsSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },
-    async (_input, ctx) => {
-      void ctx;
-      return toolError(new CongresError('A V2 não expôs um contrato de leitura para as opções de atribuição de gerentes; nenhuma rota V1 foi chamada.', 'unavailable'));
+    async (input, ctx) => {
+      try {
+        const result = userManagerOptionsSchema.parse(await new CongresV2Client().getUserManagerOptions(input, ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
     },
   );
 
@@ -1356,20 +1360,20 @@ const mcp = createMcpHandler((server) => {
   server.registerTool(
     'congres_set_scope_filter',
     {
-      title: 'Mudar o filtro de escopo de uma página',
-      description: 'Filtro de escopo de sessão sem equivalente V2 confirmado. Esta Tool não altera a sessão nem chama rota V1.',
+      title: 'Definir o setor padrão do painel de projetos',
+      description: 'Atualiza a preferência da conta V2 `dashboard_project_scope_uuid` por `PATCH /account/field` e confirma o setor selecionado por uma nova leitura de `/project/dashboard/scope`. Só vale para o painel de projetos; filtros dos demais módulos continuam por chamada. Exige autorização explícita para alterar essa preferência, além de `confirm: true`. Se o setor já estiver selecionado, não envia PATCH.',
       inputSchema: z.strictObject({
-        page: z.enum(SCOPE_FILTER_PAGES).describe('Página fixa onde o filtro será alterado.'),
-        scope: z.string().trim().min(1).max(160).refine((value) => !/[<>\u0000-\u001f\u007f]/.test(value), 'Use o rótulo de escopo visível, sem marcação nem caracteres de controle.'),
-        confirm: z.literal(true).describe('Use somente após autorização explícita para mudar o filtro desta página.'),
+        page: z.literal('project_dashboard').describe('Única preferência persistente de setor exposta pelo fluxo atual da V2.'),
+        scope: z.string().trim().min(1).max(160).refine((value) => !/[<>\u0000-\u001f\u007f]/.test(value), 'Use o setor visível ou seu UUID, sem marcação nem caracteres de controle.'),
+        confirm: z.literal(true).describe('Exige autorização explícita para alterar o setor padrão do painel da conta.'),
       }),
       outputSchema: scopeFilterResultSchema,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },
     async (input, ctx) => {
-      if (input.confirm !== true) return { content: [{ type: 'text', text: 'A autorização explícita para mudar este filtro de escopo é obrigatória.' }], isError: true };
+      if (input.confirm !== true) return { content: [{ type: 'text', text: 'A autorização explícita para alterar o setor padrão do painel de projetos é obrigatória.' }], isError: true };
       try {
-        const result = scopeFilterResultSchema.parse(await noConfirmedV2Contract('setScopeFilter', input, ctx.mcpReq.signal));
+        const result = scopeFilterResultSchema.parse(await new CongresV2Client().setScopeFilter(input, ctx.mcpReq.signal));
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) { return toolError(error); }
     },

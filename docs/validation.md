@@ -1,13 +1,13 @@
 # Validação
 
-## Fechamento da lacuna de configuração de agenda e auditoria V2 — 2026-12-17
+## Atualização das Tools de permissões e setor padrão V2 — 2026-12-17
 
-- O runtime registra 64 Tools de negócio: 62 encaminham para `CongresV2Client`; duas não têm contrato V2 acessível confirmado e retornam `unavailable` sem chamar V1. O inventário mantém associação para as 112 operações: 60 diretas/equivalentes, 20 alternativas limitadas e 32 catalog-only.
-- `congres_get_calendar_configuration_fields` e `congres_create_calendar_configuration` agora usam `GET /calendar/agendas/create`, lookups V2 de cidades/titulares, `POST /calendar/agendas` e read-back por `/calendar/agendas/{uuid}/edit`. Validei por GET autenticado os campos obrigatórios, opções de níveis, limite de 255 caracteres do nome, `canCreate=true` e correspondência dos pais com `/admin/calendar-structure`. Nenhum POST real foi enviado; a escrita e o read-back foram testados em fixtures.
-- Removi do cliente legado os métodos de criação de calendário V1 e associei a operação histórica à Tool equivalente V2, deixando explícita no inventário a diferença entre a rota histórica e o contrato atual.
-- A auditoria estática do despacho confirmou que nenhum handler MCP instancia `CongresClient`; 62 Tools de negócio usam `CongresV2Client`, e as duas lacunas restantes falham fechadas. `congres_accessible_capabilities` continua suspensa como auxiliar sem fonte V2.
-- `npm run test:unit`: 160/160; `npm run typecheck`, `npm run build`, `npm run docs:inventory`, `node --check scripts/smoke.mjs` e `git diff --check`: passaram.
-- O smoke MCP por HTTP não foi executado porque `MCP_OAUTH_TEST_TOKEN` não está disponível. Isso não impede os testes unitários/build nem as leituras autenticadas diretas, mas não permite confirmar `initialize`, `tools/list` ou `tools/call` por HTTP nesta sessão. Nenhuma escrita real, deployment ou publicação foi executada.
+- As 64 Tools de negócio despacham por `CongresV2Client`; nenhuma retorna `unavailable` por ausência de implementação. A auditoria estática encontrou 66 registros no servidor: 64 Tools de negócio encaminhadas ao cliente V2, `integration_status` local e `congres_accessible_capabilities` suspensa. Nenhum handler instancia o cliente V1.
+- `congres_get_user_manager_options` agora lê `GET /admin/users/module/{module}`. Uma leitura autenticada sem dados de usuários consultou os quatro módulos (`calendar`, `task`, `project`, `performance`); cada um retornou quatro papéis e suas opções de campos extras. A Tool devolve apenas opções necessárias para administrar permissões; não expõe registros nem identidades candidatas e não simula atribuição em lote da V1.
+- `congres_set_scope_filter` agora corresponde ao fluxo observado da V2: `GET /project/dashboard/scope`, `PATCH /account/field` com `dashboard_project_scope_uuid` e GET independente para conferir o valor. A leitura da página e do bundle V2 confirmou o campo e a rota. Fixtures validam mudança, no-op, UUID/rótulo inválido, ausência de confirmação e divergência no read-back. Nenhum PATCH real foi enviado: ele altera uma preferência persistente da conta e não houve autorização para um setor-alvo específico nesta revisão.
+- O contrato V1 completo continua sem equivalência: opções de papéis não fornecem identidades candidatas para gerente, e a preferência V2 afeta somente o painel de projetos, não os sete formulários V1. O inventário de 112 operações agora classifica 60 como executáveis diretas/equivalentes, 22 como alternativas limitadas e 30 como catalog-only.
+- `npm run test:unit`: 165/165; `npm run typecheck`, `npm run build`, `npm run docs:inventory` e `git diff --check` passaram.
+- O smoke MCP por HTTP não foi executado porque `MCP_OAUTH_TEST_TOKEN` não está disponível. Nenhuma escrita real, deployment ou publicação foi feita nesta revisão.
 
 ## Checkpoint anterior — migração local para o cliente V2, 2026-12-16
 

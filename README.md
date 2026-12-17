@@ -1,6 +1,6 @@
 # Congres MCP
 
-**Estado atual (2026-12-17):** o MCP registra 64 Tools de negócio e duas auxiliares. 61 Tools de negócio despacham pelo cliente da interface Vue/Inertia observada (referida localmente como V2); três permanecem fail-closed sem chamar rotas V1. O inventário associa 59 operações exatas a Tools executáveis, 20 a alternativas limitadas e 33 ao catálogo apenas. `congres_get_work_view` combina listas paginadas de projetos/tarefas com contagens da fila, mas não reproduz quadros, calendário ou dashboards analíticos. A busca do diretório usa `GET/POST /login`; `/auth/login` retorna 404. Não há contrato verificável de uma versão V3. O smoke MCP autenticado por HTTP depende de `MCP_OAUTH_TEST_TOKEN`, indisponível neste ambiente.
+**Estado atual (2026-12-17):** o MCP registra 64 Tools de negócio e duas auxiliares. As 64 Tools de negócio despacham pelo cliente da interface Vue/Inertia observada (referida localmente como V2); nenhuma está indisponível por falta de dispatcher. O inventário associa 60 operações a Tools executáveis diretas/equivalentes, 22 a alternativas limitadas e 30 ao catálogo apenas. `congres_get_work_view` combina listas paginadas de projetos/tarefas com contagens da fila, mas não reproduz quadros, calendário ou dashboards analíticos. A busca do diretório usa `GET/POST /login`; `/auth/login` retorna 404. Não há contrato verificável de uma versão V3. O smoke MCP autenticado por HTTP depende de `MCP_OAUTH_TEST_TOKEN`, indisponível neste ambiente.
 
 Servidor MCP privado para consultas e operações autorizadas no Congres de Imbituba, em https://imbituba.congres.com.br/. A integração atual usa contratos observados da interface Inertia; não presume uma API pública nem trata nomes de rota como prova de compatibilidade.
 
@@ -21,11 +21,11 @@ Servidor MCP privado para consultas e operações autorizadas no Congres de Imbi
 - `congres_v2_list_person_roles`: lista cargos paginados, estado ativo e contagem agregada de usuários.
 - `congres_v2_get_work_queue_summary`: retorna contagens da fila pessoal, sem nomes, IDs ou conteúdo.
 
-Essas 12 Tools são somente leitura e consomem páginas autenticadas V2/Inertia observadas. O cliente V2 mantém a sessão em memória e limita chamadas/respostas. Elas têm validação GET autenticada histórica, com saída do smoke limitada a contagens e estrutura. As demais Tools de negócio que não têm contrato confirmado continuam registradas como bloqueios `unavailable`; consulte [docs/tools.md](docs/tools.md).
+Essas 12 Tools são somente leitura e consomem páginas autenticadas V2/Inertia observadas. O cliente V2 mantém a sessão em memória e limita chamadas/respostas. Elas têm validação GET autenticada histórica, com saída do smoke limitada a contagens e estrutura. As Tools de negócio encaminham para contratos do cliente V2; operações legadas sem equivalente completo estão marcadas como alternativa limitada ou somente catalogadas em [docs/tools.md](docs/tools.md).
 
 ### Tools de compatibilidade
 
-Os nomes existentes foram preservados. A lista abaixo é um índice histórico de responsabilidades, não uma garantia de disponibilidade na interface atual. Três Tools sem contrato V2 confirmado retornam `unavailable` e não chamam a implementação V1. Os schemas e as descrições apresentados pelo servidor MCP são a referência para cada chamada.
+Os nomes existentes foram preservados. A lista abaixo é um índice histórico de responsabilidades, não uma garantia de disponibilidade na interface atual. As 64 Tools de negócio usam o dispatcher V2; `congres_accessible_capabilities` permanece suspensa como auxiliar local e não chama rotas V1. Os schemas e as descrições apresentados pelo servidor MCP são a referência para cada chamada.
 
 - integration_status: informa estado local do servidor e se as credenciais estão configuradas.
 - congres_accessible_capabilities: suspensa; retorna `unavailable` porque a fonte de capacidades/permissões V2 não foi confirmada.
@@ -35,6 +35,8 @@ Os nomes existentes foram preservados. A lista abaixo é um índice histórico d
 - congres_create_task: cria uma tarefa somente após aprovação explícita e confirmação; não envia anexos.
 - congres_create_personal_task: cria tarefa pessoal com título e CSRF observados, com confirmação explícita.
 - congres_update_task: altera somente situação, prioridade, descrição e prazo, preservando os demais campos.
+- congres_get_user_manager_options: lê papéis e campos extras por módulo; não lista identidades candidatas nem atribui gerentes em lote.
+- congres_set_scope_filter: altera o setor padrão persistente somente no painel de projetos V2, com autorização e leitura de retorno.
 - congres_search_projects: pesquisa projetos por texto, status, ID de tag observado e/ou setor responsável, com 10 itens por página; inclui o rótulo do setor em cada resultado.
 - congres_get_project_create_fields: consulta as opções atuais de criação e escopos disponíveis para um gerente.
 - congres_create_project: cria projeto com confirmação explícita e opções resolvidas do formulário; aceita descrição simples ou HTML formatado com cores e espaçamentos seguros.
@@ -53,7 +55,7 @@ Os nomes existentes foram preservados. A lista abaixo é um índice histórico d
 - congres_manage_project_tag_catalog: oferece ações estritas para criar/renomear/excluir/reordenar grupos e opções globais, com confirmação explícita e leitura de retorno.
 - congres_manage_reference_catalog: cria, renomeia ou exclui tipos de eventos e cargos, com confirmação, read-back e bloqueio de exclusão para itens em uso.
 
-O inventário de 112 operações/93 caminhos é legado V1 e não representa cobertura V2 ou V3. Os 17 bloqueios e a cobertura local estão em [docs/coverage.md](docs/coverage.md); contratos históricos V1 estão em [docs/api-inventory.md](docs/api-inventory.md). Consulte [docs/tools.md](docs/tools.md) para o estado de cada grupo.
+O inventário de 112 operações/93 caminhos preserva majoritariamente referências V1; hoje classifica 60 operações como executáveis diretas/equivalentes, 22 como alternativas limitadas e 30 como catalog-only. A matriz está em [docs/coverage.md](docs/coverage.md); contratos históricos V1 estão em [docs/api-inventory.md](docs/api-inventory.md). Consulte [docs/tools.md](docs/tools.md) para o estado de cada grupo.
 
 ## Configuração local
 
@@ -81,4 +83,4 @@ Use Node.js 22.x e configure `MCP_OAUTH_ISSUER`, `MCP_OAUTH_CLIENT_ID`, `MCP_RES
 
 ## Estado
 
-Esta atualização é local e não foi publicada. Nenhum POST/PATCH/DELETE de negócio ou download de documento real foi enviado. Três Tools continuam indisponíveis sem contratos V2 confirmados. Consulte [docs/validation.md](docs/validation.md), [docs/coverage.md](docs/coverage.md) e [state/progress.md](state/progress.md) para evidências e limites.
+Esta atualização é local e não foi publicada. Nenhum POST/PATCH/DELETE de negócio ou download de documento real foi enviado. As 64 Tools de negócio usam o dispatcher V2; operações históricas sem equivalente completo permanecem limitadas ou catalog-only. Consulte [docs/validation.md](docs/validation.md), [docs/coverage.md](docs/coverage.md) e [state/progress.md](state/progress.md) para evidências e limites.

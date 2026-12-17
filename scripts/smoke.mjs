@@ -247,8 +247,14 @@ const personalTaskTool = listed.tools.find((tool) => tool.name === 'congres_crea
 assert(personalTaskTool && personalTaskTool.inputSchema.properties.taskName && personalTaskTool.inputSchema.properties.confirm);
 const profileUpdateTool = listed.tools.find((tool) => tool.name === 'congres_update_own_profile');
 assert(profileUpdateTool && profileUpdateTool.inputSchema.properties.confirm && profileUpdateTool.outputSchema.properties.updatedFields);
+const managerOptionsTool = listed.tools.find((tool) => tool.name === 'congres_get_user_manager_options');
+assert(managerOptionsTool && managerOptionsTool.inputSchema.properties.module && managerOptionsTool.outputSchema.properties.modules);
+assert.deepEqual(managerOptionsTool.inputSchema.properties.module.enum, ['calendar', 'task', 'project', 'performance']);
+assert(managerOptionsTool.outputSchema.properties.modules.items.properties.roleOptions && managerOptionsTool.outputSchema.properties.modules.items.properties.extraOptions);
 const scopeFilterTool = listed.tools.find((tool) => tool.name === 'congres_set_scope_filter');
 assert(scopeFilterTool && scopeFilterTool.inputSchema.properties.page && scopeFilterTool.inputSchema.properties.scope && scopeFilterTool.inputSchema.properties.confirm);
+assert.equal(scopeFilterTool.inputSchema.properties.page.const, 'project_dashboard');
+assert.match(scopeFilterTool.description, /dashboard_project_scope_uuid/);
 
 const called = await rpc('tools/call', {
   name: 'integration_status',
@@ -259,8 +265,8 @@ assert.deepEqual(called.structuredContent, {
   server: 'ready',
   upstreamCredentialsConfigured: Boolean((process.env.USUARIO_CONGRES || process.env.CONGRES_USERNAME) && (process.env.PASSWORD_CONGRES || process.env.CONGRES_PASSWORD)),
   businessTools: 64,
-  v2ImplementedBusinessTools: 62,
-  unavailableBusinessTools: 3,
+  v2ImplementedBusinessTools: 64,
+  unavailableBusinessTools: 0,
   congresV3ContractConfirmed: false,
   writesEnabled: true,
 });

@@ -338,6 +338,18 @@ export type V2UserPermissionCatalog = {
   }>;
 };
 
+export type V2UserPermissionModule = 'calendar' | 'task' | 'project' | 'performance';
+export type V2UserManagerOptions = {
+  modules: Array<{
+    module: V2UserPermissionModule;
+    name: string;
+    roleOptions: Array<{ value: string; label: string }>;
+    extraKeysByRole: Record<string, string[]>;
+    extraOptions: Record<string, Array<{ value: string; label: string }>>;
+  }>;
+};
+export type V2ScopeFilterResult = { page: 'project_dashboard'; scope: string; changed: boolean; verified: true };
+
 export type V2UserPermissionUpdateInput = {
   userId: string;
   userName: string;
@@ -2673,6 +2685,97 @@ export class CongresV2Client {
       input.userId,
       await getJson(`/admin/users/${encodeURIComponent(input.userId)}/permissions`),
     ));
+  }
+
+  async getUserManagerOptions(input: { module?: V2UserPermissionModule } = {}, signal?: AbortSignal): Promise<V2UserManagerOptions> {
+    const requestedModules: V2UserPermissionModule[] = input.module
+      ? [input.module]
+      : ['calendar', 'task', 'project', 'performance'];
+    return this.withSession(signal, async (getPage) => {
+      const modules: V2UserManagerOptions['modules'] = [];
+      for (const module of requestedModules) {
+        const page = await getPage(`/admin/users/module/${module}`);
+        if (page.component !== 'Admin/Users/ModuleUsers' || text(page.props.module) !== module) {
+          throw new CongresError('The V2 user-module permission page changed; no legacy manager-assignment route was called.', 'contract');
+        }
+        const moduleLabel = text(page.props.moduleLabel);
+        const rolesRaw = object(page.props.roleOptions);
+        const roleOptions = permissionChoiceOptions(rolesRaw);
+        if (!moduleLabel || !Object.keys(rolesRaw).length || roleOptions.length !== Object.keys(rolesRaw).length
+          || Object.keys(rolesRaw).some((role) => !/^\d{1,4}$/.test(role))) {
+          throw new CongresError('The V2 user-module role options no longer match the observed label map.', 'contract');
+        }
+
+        const extraKeysRaw = object(page.props.extraKeysByRole);
+        const extraKeysByRole = Object.fromEntries(Object.entries(extraKeysRaw).flatMap(([role, keys]) =>
+          /^\d{1,4}$/.test(role) && Array.isArray(keys) && keys.length <= 40
+            && keys.every((key) => typeof key === 'string' && /^[a-z][a-z0-9_]{0,63}$/i.test(key))
+            ? [[role, keys as string[]]]
+            : [],
+        ));
+        const knownRoles = new Set(roleOptions.map(({ value }) => value));
+        if (Object.keys(extraKeysByRole).length !== Object.keys(extraKeysRaw).length
+          || Object.keys(extraKeysByRole).some((role) => !knownRoles.has(role))) {
+          throw new CongresError('The V2 user-module extra-field map changed; no legacy manager-assignment route was called.', 'contract');
+        }
+
+        const extraRaw = object(page.props.extraOptions);
+        if (Object.keys(extraRaw).length > 40) throw new CongresError('The V2 user-module exposed too many extra permission fields.', 'contract');
+        const extraOptions = Object.fromEntries(Object.entries(extraRaw).map(([key, options]) => {
+          if (!/^[a-z][a-z0-9_]{0,63}$/i.test(key)) throw new CongresError('The V2 user-module extra-field key is invalid.', 'contract');
+          const parsed = permissionChoiceOptions(options);
+          const optionCount = Array.isArray(options) ? options.length : Object.keys(object(options)).length;
+          if (parsed.length !== optionCount) throw new CongresError('The V2 user-module extra-field options changed shape.', 'contract');
+          return [key, parsed];
+        }));
+        if (Object.values(extraKeysByRole).flat().some((key) => !Object.hasOwn(extraOptions, key))) {
+          throw new CongresError('The V2 user-module role refers to an extra field without current options.', 'contract');
+        }
+        modules.push({ module, name: moduleLabel, roleOptions, extraKeysByRole, extraOptions });
+      }
+      return { modules };
+    });
+  }
+
+  async setScopeFilter(input: { page: 'project_dashboard'; scope: string; confirm: true }, signal?: AbortSignal): Promise<V2ScopeFilterResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit approval is required before changing the Congres V2 project-dashboard scope preference.', 'contract');
+    const requested = input.scope.trim();
+    if (!requested || requested.length > 160 || /[<>\u0000-\u001f\u007f]/.test(requested)) {
+      throw new CongresError('Provide an exact visible V2 project-dashboard scope name or UUID.', 'contract');
+    }
+    return this.withSession(signal, async (getPage, _getJson, _readText, _readInertiaPage, mutate) => {
+      const readDashboardScope = async () => {
+        const page = await getPage('/project/dashboard/scope');
+        if (page.component !== 'Project/Dashboard/Index') throw new CongresError('The V2 project-dashboard scope page changed; no preference was updated.', 'contract');
+        const scopeRows = array(page.props.scopes);
+        const scopes = scopeRows.flatMap((value) => {
+          const row = object(value);
+          const id = text(row.uuid);
+          const name = text(row.name);
+          return id && name ? [{ id, name }] : [];
+        });
+        if (!scopeRows.length || scopes.length !== scopeRows.length || scopes.length > 500) {
+          throw new CongresError('The V2 project-dashboard scope choices changed shape; no preference was updated.', 'contract');
+        }
+        const selected = text(page.props.scopeSelected);
+        if (!selected || !scopes.some((scope) => scope.id === selected)) {
+          throw new CongresError('The current V2 project-dashboard scope is missing or outside the available scope choices.', 'contract');
+        }
+        return { scopes, selected };
+      };
+
+      const before = await readDashboardScope();
+      const scopeId = resolveOptionId(before.scopes, requested, 'project-dashboard scope');
+      const target = before.scopes.find((scope) => scope.id === scopeId)!;
+      if (before.selected === scopeId) return { page: 'project_dashboard', scope: target.name, changed: false, verified: true };
+
+      await mutate('PATCH', '/account/field', { field: 'dashboard_project_scope_uuid', value: scopeId });
+      const after = await readDashboardScope();
+      if (after.selected !== scopeId) {
+        throw new CongresError('The V2 scope preference update was sent once but the selected dashboard scope did not match on read-back. Inspect the setting before retrying.', 'unavailable');
+      }
+      return { page: 'project_dashboard', scope: target.name, changed: true, verified: true };
+    });
   }
 
   async updateUserPermission(input: V2UserPermissionUpdateInput, signal?: AbortSignal): Promise<V2UserPermissionUpdateResult> {

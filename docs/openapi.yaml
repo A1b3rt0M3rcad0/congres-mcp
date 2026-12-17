@@ -282,14 +282,17 @@ paths:
       x-mcp-view: project_dashboard
     post:
       summary: Change the scope filter on the project dashboard
-      description: Changes only the current page filter. MCP resolves an exact visible scope label and preserves the current CSRF token.
+      description: Legacy V1 request retained for historical reference; the MCP does not dispatch this endpoint. The current V2 Tool changes only the project-dashboard account preference through PATCH /account/field, so this is a limited alternative, not an equivalent page filter.
       security:
         - CongresSession: []
       responses:
         '302': { description: Observed form redirect; live POST response not validated. }
         '403': { description: Caller is not authorized for the filter operation. }
-      x-mcp-enabled: true
+      x-mcp-enabled: false
       x-mcp-tool: congres_set_scope_filter
+      x-mcp-coverage: limited_alternative
+      x-mcp-runtime-path: /project/dashboard/scope
+      x-mcp-runtime-mutation: PATCH /account/field
       x-mcp-page: project_dashboard
       x-mcp-input-fields: [scope, confirm]
       x-access-evidence: form_visible
@@ -352,8 +355,11 @@ paths:
       responses:
         '302': { description: Observed form redirect; live POST response not validated. }
         '403': { description: Caller is not authorized for the filter operation. }
-      x-mcp-enabled: true
+      x-mcp-enabled: false
       x-mcp-tool: congres_set_scope_filter
+      x-mcp-coverage: limited_alternative
+      x-mcp-runtime-path: /project/dashboard/scope
+      x-mcp-runtime-mutation: PATCH /account/field
       x-mcp-page: task_dashboard
       x-mcp-input-fields: [scope, confirm]
       x-access-evidence: form_visible
@@ -802,8 +808,11 @@ paths:
       responses:
         '302': { description: Observed form redirect; live POST response not validated. }
         '403': { description: Caller is not authorized for the filter operation. }
-      x-mcp-enabled: true
+      x-mcp-enabled: false
       x-mcp-tool: congres_set_scope_filter
+      x-mcp-coverage: limited_alternative
+      x-mcp-runtime-path: /project/dashboard/scope
+      x-mcp-runtime-mutation: PATCH /account/field
       x-mcp-page: project_tags
       x-mcp-input-fields: [scope, confirm]
       x-access-evidence: form_visible
@@ -834,8 +843,11 @@ paths:
       responses:
         '302': { description: Observed form redirect; live POST response not validated. }
         '403': { description: Caller is not authorized for the filter operation. }
-      x-mcp-enabled: true
+      x-mcp-enabled: false
       x-mcp-tool: congres_set_scope_filter
+      x-mcp-coverage: limited_alternative
+      x-mcp-runtime-path: /project/dashboard/scope
+      x-mcp-runtime-mutation: PATCH /account/field
       x-mcp-page: task_tags
       x-mcp-input-fields: [scope, confirm]
       x-access-evidence: form_visible
@@ -904,8 +916,11 @@ paths:
       responses:
         '302': { description: Observed form redirect; live POST response not validated. }
         '403': { description: Caller is not authorized for the filter operation. }
-      x-mcp-enabled: true
+      x-mcp-enabled: false
       x-mcp-tool: congres_set_scope_filter
+      x-mcp-coverage: limited_alternative
+      x-mcp-runtime-path: /project/dashboard/scope
+      x-mcp-runtime-mutation: PATCH /account/field
       x-mcp-page: routine_index
       x-mcp-input-fields: [scope, confirm]
       x-access-evidence: form_visible
@@ -1837,18 +1852,20 @@ paths:
       x-response-evidence: not_observed
   /user/managers:
     get:
-      summary: Read user manager assignment choices
-      description: MCP returns only the number of selectable users and module labels from the form. User names and existing assignments are not exposed and no POST is available.
+      summary: Read legacy user manager assignment choices
+      description: V1 form retained for historical reference; the MCP does not dispatch this endpoint. The current V2 Tool reads module role and extra-field options from /admin/users/module/{module} and does not return candidate identities or bulk assignments.
       security:
         - CongresSession: []
       responses:
         '200': { description: Authenticated manager assignment options. }
         '302': { description: Session is absent or expired; redirects to login. }
-      x-mcp-enabled: true
+      x-mcp-enabled: false
       x-mcp-tool: congres_get_user_manager_options
-      x-mcp-output: { candidateCount: integer, permissions: [calendar, tasks, projects, performance] }
+      x-mcp-coverage: limited_alternative
+      x-mcp-runtime-path: /admin/users/module/{module}
+      x-mcp-output: { modules: array, roleOptions: array, extraKeysByRole: object, extraOptions: object }
       x-access-evidence: read_http_200
-      x-response-evidence: mcp_output_contract_validated
+      x-response-evidence: http_200_schema_unknown
     post:
       summary: Assign manager permissions
       description: Mapped from a visible form only. Current assignment read-back and response semantics are unknown; not executable via MCP.
@@ -1930,8 +1947,11 @@ paths:
       responses:
         '302': { description: Observed form redirect; live POST response not validated. }
         '403': { description: Caller is not authorized for the filter operation. }
-      x-mcp-enabled: true
+      x-mcp-enabled: false
       x-mcp-tool: congres_set_scope_filter
+      x-mcp-coverage: limited_alternative
+      x-mcp-runtime-path: /project/dashboard/scope
+      x-mcp-runtime-mutation: PATCH /account/field
       x-mcp-page: routine_view
       x-mcp-input-fields: [scope, confirm]
       x-access-evidence: form_visible
@@ -1959,8 +1979,11 @@ paths:
       responses:
         '302': { description: Observed form redirect; live POST response not validated. }
         '403': { description: Caller is not authorized for the filter operation. }
-      x-mcp-enabled: true
+      x-mcp-enabled: false
       x-mcp-tool: congres_set_scope_filter
+      x-mcp-coverage: limited_alternative
+      x-mcp-runtime-path: /project/dashboard/scope
+      x-mcp-runtime-mutation: PATCH /account/field
       x-mcp-page: mail_templates
       x-mcp-input-fields: [scope, confirm]
       x-access-evidence: form_visible

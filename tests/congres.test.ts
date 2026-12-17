@@ -2183,8 +2183,8 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.equal(operations.filter((operation) => operation.module === 'session' && operation.operation === 'select_scope_filter').length, 7);
   assert.equal(getOperationToolAssociation('tasks', 'open_boards', true).toolAssociations[0]?.coverage, 'limited_alternative');
   assert.match(getOperationToolAssociation('tasks', 'open_calendar', true).supportReason ?? '', /contagem de eventos/);
-  assert.equal(getOperationToolAssociation('session', 'select_scope_filter', true).toolAssociations[0]?.name, 'congres_search_projects');
-  assert.equal(getOperationToolAssociation('users', 'select_managers', true).toolAssociations[0]?.coverage, 'catalog_only');
+  assert.equal(getOperationToolAssociation('session', 'select_scope_filter', true).toolAssociations[0]?.name, 'congres_set_scope_filter');
+  assert.equal(getOperationToolAssociation('users', 'select_managers', true).toolAssociations[0]?.coverage, 'limited_alternative');
   assert.deepEqual(getOperationToolAssociation('calendar', 'create_calendar_configuration', true).toolAssociations, [
     { name: 'congres_get_calendar_configuration_fields', coverage: 'equivalent' },
     { name: 'congres_create_calendar_configuration', coverage: 'equivalent' },

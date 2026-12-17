@@ -60,7 +60,7 @@ Esses sinais não constituem uma matriz de permissões do Congres. As operaçõe
 
 ## Comparação com o MCP
 
-O parágrafo a seguir é uma fotografia histórica da integração V1 de 2026-11-30 e foi substituído pelo inventário V2 atual. Naquele snapshot, o MCP tinha 50 Tools, a visão de trabalho lia oito páginas fixas e a estrutura lia sete páginas. Essas associações não representam contratos V2 atuais. No inventário atual de 2026-12-17, veja [api-inventory.md](api-inventory.md): 112 operações mapeadas em 93 caminhos, 59 executáveis exatas, 20 alternativas limitadas e 33 apenas catalogadas. `congres_get_page_structure` aceita somente `calendars` e `user_directory`; `congres_get_work_view` combina listas V2 paginadas e contagens da fila. Não há proxy HTTP genérico.
+O parágrafo a seguir é uma fotografia histórica da integração V1 de 2026-11-30 e foi substituído pelo inventário V2 atual. Naquele snapshot, o MCP tinha 50 Tools, a visão de trabalho lia oito páginas fixas e a estrutura lia sete páginas. Essas associações não representam contratos V2 atuais. No inventário atual de 2026-12-17, veja [api-inventory.md](api-inventory.md): 112 operações mapeadas em 93 caminhos, 66 executáveis diretas/equivalentes, 22 alternativas limitadas e 24 apenas catalogadas. `congres_get_page_structure` aceita `calendars`, `panels` e `user_directory`; `congres_get_work_view` combina listas V2 paginadas e contagens da fila. Há Tools específicas de leitura para painel de desempenho por modelo e formulários/detalhes de modelos de email. Não há proxy HTTP genérico.
 
 ## Limites
 

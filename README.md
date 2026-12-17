@@ -1,6 +1,6 @@
 # Congres MCP
 
-**Estado atual (2026-12-17):** o MCP registra 64 Tools de negócio e duas auxiliares. As 64 Tools de negócio despacham pelo cliente da interface Vue/Inertia observada (referida localmente como V2); nenhuma está indisponível por falta de dispatcher. O inventário associa 60 operações a Tools executáveis diretas/equivalentes, 22 a alternativas limitadas e 30 ao catálogo apenas. `congres_get_work_view` combina listas paginadas de projetos/tarefas com contagens da fila, mas não reproduz quadros, calendário ou dashboards analíticos. A busca do diretório usa `GET/POST /login`; `/auth/login` retorna 404. Não há contrato verificável de uma versão V3. O smoke MCP autenticado por HTTP depende de `MCP_OAUTH_TEST_TOKEN`, indisponível neste ambiente.
+**Estado atual (2026-12-17):** o MCP registra 68 Tools de negócio e duas auxiliares. As 68 Tools de negócio despacham pelo cliente da interface Vue/Inertia observada (referida localmente como V2); nenhuma está indisponível por falta de dispatcher. O inventário associa 66 operações a Tools executáveis diretas/equivalentes, 22 a alternativas limitadas e 24 ao catálogo apenas. As novas leituras incluem opções de clonagem, estrutura de painéis, dashboards de desempenho por modelo e formulários/detalhes de modelos de email; não executam ações de escrita. `congres_get_work_view` combina listas paginadas de projetos/tarefas com contagens da fila, mas não reproduz quadros nem calendários detalhados. A busca do diretório usa `GET/POST /login`; `/auth/login` retorna 404. Não há contrato verificável de uma versão V3. O smoke MCP autenticado por HTTP depende de `MCP_OAUTH_TEST_TOKEN`, indisponível neste ambiente.
 
 Servidor MCP privado para consultas e operações autorizadas no Congres de Imbituba, em https://imbituba.congres.com.br/. A integração atual usa contratos observados da interface Inertia; não presume uma API pública nem trata nomes de rota como prova de compatibilidade.
 
@@ -25,7 +25,7 @@ Essas 12 Tools são somente leitura e consomem páginas autenticadas V2/Inertia 
 
 ### Tools de compatibilidade
 
-Os nomes existentes foram preservados. A lista abaixo é um índice histórico de responsabilidades, não uma garantia de disponibilidade na interface atual. As 64 Tools de negócio usam o dispatcher V2; `congres_accessible_capabilities` permanece suspensa como auxiliar local e não chama rotas V1. Os schemas e as descrições apresentados pelo servidor MCP são a referência para cada chamada.
+Os nomes existentes foram preservados. A lista abaixo é um índice histórico de responsabilidades, não uma garantia de disponibilidade na interface atual. As 68 Tools de negócio usam o dispatcher V2; `congres_accessible_capabilities` permanece suspensa como auxiliar local e não chama rotas V1. Os schemas e as descrições apresentados pelo servidor MCP são a referência para cada chamada.
 
 - integration_status: informa estado local do servidor e se as credenciais estão configuradas.
 - congres_accessible_capabilities: suspensa; retorna `unavailable` porque a fonte de capacidades/permissões V2 não foi confirmada.
@@ -55,7 +55,7 @@ Os nomes existentes foram preservados. A lista abaixo é um índice histórico d
 - congres_manage_project_tag_catalog: oferece ações estritas para criar/renomear/excluir/reordenar grupos e opções globais, com confirmação explícita e leitura de retorno.
 - congres_manage_reference_catalog: cria, renomeia ou exclui tipos de eventos e cargos, com confirmação, read-back e bloqueio de exclusão para itens em uso.
 
-O inventário de 112 operações/93 caminhos preserva majoritariamente referências V1; hoje classifica 60 operações como executáveis diretas/equivalentes, 22 como alternativas limitadas e 30 como catalog-only. A matriz está em [docs/coverage.md](docs/coverage.md); contratos históricos V1 estão em [docs/api-inventory.md](docs/api-inventory.md). Consulte [docs/tools.md](docs/tools.md) para o estado de cada grupo.
+O inventário de 112 operações/93 caminhos preserva majoritariamente referências V1; hoje classifica 66 operações como executáveis diretas/equivalentes, 22 como alternativas limitadas e 24 como catalog-only. A matriz está em [docs/coverage.md](docs/coverage.md); contratos históricos V1 estão em [docs/api-inventory.md](docs/api-inventory.md). Consulte [docs/tools.md](docs/tools.md) para o estado de cada grupo.
 
 ## Configuração local
 
@@ -83,4 +83,4 @@ Use Node.js 22.x e configure `MCP_OAUTH_ISSUER`, `MCP_OAUTH_CLIENT_ID`, `MCP_RES
 
 ## Estado
 
-Esta atualização é local e não foi publicada. Nenhum POST/PATCH/DELETE de negócio ou download de documento real foi enviado. As 64 Tools de negócio usam o dispatcher V2; operações históricas sem equivalente completo permanecem limitadas ou catalog-only. Consulte [docs/validation.md](docs/validation.md), [docs/coverage.md](docs/coverage.md) e [state/progress.md](state/progress.md) para evidências e limites.
+Esta atualização é local e não foi publicada. Nenhum POST/PATCH/DELETE de negócio ou download de documento real foi enviado. As 68 Tools de negócio usam o dispatcher V2; operações históricas sem equivalente completo permanecem limitadas ou catalog-only. Consulte [docs/validation.md](docs/validation.md), [docs/coverage.md](docs/coverage.md) e [state/progress.md](state/progress.md) para evidências e limites.

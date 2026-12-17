@@ -2105,12 +2105,12 @@ test('discovers the authenticated visible menu without calling any observed acti
   const result = await new CongresClient(mock.fetcher, env).accessibleCapabilities();
   assert.deepEqual(result.visibleRoutes, ['/project/project/index', '/task/task/index']);
   assert.deepEqual(result.capabilityGroups, [
-    { group: 'analytics', modules: ['performance'], operationCount: 2, executableOperations: 0 },
-    { group: 'communications', modules: ['mail_templates', 'notifications'], operationCount: 7, executableOperations: 3 },
+    { group: 'analytics', modules: ['performance'], operationCount: 2, executableOperations: 1 },
+    { group: 'communications', modules: ['mail_templates', 'notifications'], operationCount: 7, executableOperations: 6 },
     { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 30, executableOperations: 10 },
-    { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 20 },
+    { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 21 },
     { group: 'search', modules: ['search'], operationCount: 1, executableOperations: 1 },
-    { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 42, executableOperations: 26 },
+    { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 42, executableOperations: 27 },
   ]);
   assert.deepEqual(mock.calls.map(({ url, init }) => [url.pathname, init.method ?? 'GET']), [
     ['/auth/login', 'GET'], ['/auth/login', 'POST'], ['/auth/router', 'GET'], ['/task/task/mine', 'GET'], ['/task/task/mine', 'GET'],
@@ -2143,7 +2143,7 @@ test('discovers the authenticated visible menu without calling any observed acti
     search: 1,
     work_management: 42,
   });
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 60);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 66);
   assert(operations.every((operation) => ['mcp_output_contract_validated', 'http_200_schema_unknown', 'json_empty_shape_only', 'not_observed'].includes(operation.responseEvidence)));
   assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 26);
   assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 21);
@@ -2166,7 +2166,7 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.equal(planning.capabilityGroups.length, 6);
   const observedButNotExecutable = operations.filter((operation) => !operation.mcpEnabled && operation.accessEvidence === 'read_http_200');
   assert.deepEqual(observedButNotExecutable.map((operation) => operation.path).sort(), [
-    '/city/find', '/client/list-event-types', '/project/project/clone', '/user/add-permission-preflight',
+    '/city/find', '/client/list-event-types', '/user/add-permission-preflight',
     '/user/managers', '/project/project/get-project-scopes-from-user',
   ].sort());
   assert(observedButNotExecutable.every((operation) => operation.toolAssociations[0]?.coverage === 'catalog_only' || operation.toolAssociations[0]?.coverage === 'limited_alternative'));
@@ -2185,6 +2185,25 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.match(getOperationToolAssociation('tasks', 'open_calendar', true).supportReason ?? '', /contagem de eventos/);
   assert.equal(getOperationToolAssociation('session', 'select_scope_filter', true).toolAssociations[0]?.name, 'congres_set_scope_filter');
   assert.equal(getOperationToolAssociation('users', 'select_managers', true).toolAssociations[0]?.coverage, 'limited_alternative');
+  assert.deepEqual(getOperationToolAssociation('projects', 'open_clone_form', false).toolAssociations, [
+    { name: 'congres_get_project_clone_options', coverage: 'direct' },
+  ]);
+  assert.deepEqual(getOperationToolAssociation('references', 'view_panel_structure', false).toolAssociations, [
+    { name: 'congres_get_page_structure', coverage: 'direct' },
+  ]);
+  assert.deepEqual(getOperationToolAssociation('performance', 'open_model_dashboard', false).toolAssociations, [
+    { name: 'congres_get_performance_dashboard', coverage: 'direct' },
+  ]);
+  assert.deepEqual(getOperationToolAssociation('mail_templates', 'open_create_form', false).toolAssociations, [
+    { name: 'congres_get_mail_template_form_fields', coverage: 'direct' },
+  ]);
+  assert.deepEqual(getOperationToolAssociation('mail_templates', 'open_update_form', false).toolAssociations, [
+    { name: 'congres_get_mail_template_form_fields', coverage: 'equivalent' },
+    { name: 'congres_get_mail_template_details', coverage: 'equivalent' },
+  ]);
+  assert.deepEqual(getOperationToolAssociation('mail_templates', 'open_detail', false).toolAssociations, [
+    { name: 'congres_get_mail_template_details', coverage: 'direct' },
+  ]);
   assert.deepEqual(getOperationToolAssociation('calendar', 'create_calendar_configuration', true).toolAssociations, [
     { name: 'congres_get_calendar_configuration_fields', coverage: 'equivalent' },
     { name: 'congres_create_calendar_configuration', coverage: 'equivalent' },

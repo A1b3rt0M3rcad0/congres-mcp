@@ -1,13 +1,18 @@
 # Validação
 
-## Atualização das Tools de permissões e setor padrão V2 — 2026-12-17
+## Validação das 30 operações catalog-only V2 — 2026-12-17
 
-- As 64 Tools de negócio despacham por `CongresV2Client`; nenhuma retorna `unavailable` por ausência de implementação. A auditoria estática encontrou 66 registros no servidor: 64 Tools de negócio encaminhadas ao cliente V2, `integration_status` local e `congres_accessible_capabilities` suspensa. Nenhum handler instancia o cliente V1.
+- O servidor agora registra 70 Tools: 68 de negócio em `CongresV2Client`, `integration_status` local e `congres_accessible_capabilities` suspensa. Nenhum handler de negócio instancia o cliente V1.
 - `congres_get_user_manager_options` agora lê `GET /admin/users/module/{module}`. Uma leitura autenticada sem dados de usuários consultou os quatro módulos (`calendar`, `task`, `project`, `performance`); cada um retornou quatro papéis e suas opções de campos extras. A Tool devolve apenas opções necessárias para administrar permissões; não expõe registros nem identidades candidatas e não simula atribuição em lote da V1.
 - `congres_set_scope_filter` agora corresponde ao fluxo observado da V2: `GET /project/dashboard/scope`, `PATCH /account/field` com `dashboard_project_scope_uuid` e GET independente para conferir o valor. A leitura da página e do bundle V2 confirmou o campo e a rota. Fixtures validam mudança, no-op, UUID/rótulo inválido, ausência de confirmação e divergência no read-back. Nenhum PATCH real foi enviado: ele altera uma preferência persistente da conta e não houve autorização para um setor-alvo específico nesta revisão.
-- O contrato V1 completo continua sem equivalência: opções de papéis não fornecem identidades candidatas para gerente, e a preferência V2 afeta somente o painel de projetos, não os sete formulários V1. O inventário de 112 operações agora classifica 60 como executáveis diretas/equivalentes, 22 como alternativas limitadas e 30 como catalog-only.
-- `npm run test:unit`: 165/165; `npm run typecheck`, `npm run build`, `npm run docs:inventory` e `git diff --check` passaram.
-- O smoke MCP por HTTP não foi executado porque `MCP_OAUTH_TEST_TOKEN` não está disponível. Nenhuma escrita real, deployment ou publicação foi feita nesta revisão.
+- Das 30 operações anteriormente catalog-only, seis agora estão associadas a leituras V2: opções de cópia, estrutura de painéis, desempenho por modelo, formulário de modelo de email, formulário de edição e detalhe de modelo. As 24 restantes continuam catalog-only, com justificativa por operação em `api-inventory.md`.
+- As leituras autenticadas já observadas confirmaram `/admin/panel-structure` (exige `canViewList`), `/performance/models`, `/performance/dashboard/{uuid}`, `/admin/mail-templates/task` e `/admin/mail-templates/{uuid}`. `/user/calendar` e `/user/performance` retornaram 404 na inspeção atual. As novas Tools passaram testes locais sintéticos somente GET.
+- O contrato V1 completo continua sem equivalência: opções de papéis não fornecem identidades candidatas para gerente, e a preferência V2 afeta somente o painel de projetos, não os sete formulários V1. O inventário de 112 operações classifica 66 como executáveis diretas/equivalentes, 22 como alternativas limitadas e 24 como catalog-only.
+- Nenhuma escrita real, deployment, push ou publicação foi feita nesta revisão.
+- Validação local final: `npm run test:unit` passou com 168/168; `npm run typecheck`, `npm run build`, `npm run docs:inventory`, `node --check scripts/smoke.mjs` e `git diff --check` passaram. O build gerou `/api/health` e `/api/mcp`.
+- Graphify incremental code-only foi atualizado para 1.085 nós e 2.713 arestas; arquivos de documentação e dados externos foram excluídos.
+- `npm run test:mcp` parou antes de qualquer requisição MCP porque `MCP_OAUTH_TEST_TOKEN` não está configurado neste ambiente. Assim, `initialize`, `tools/list` e `tools/call` autenticados não foram validados pelo smoke. As seis novas Tools foram verificadas por fixtures locais; as leituras upstream tiveram contratos confirmados em sondagens autenticadas anteriores, mas não foram repetidas após a sessão expirar.
+- O ambiente de validação usa Node.js 24.22.3 enquanto o projeto declara Node.js 22.x; typecheck, testes e build passaram mesmo assim. Commit local `468533a`; nada foi enviado a remoto.
 
 ## Checkpoint anterior — migração local para o cliente V2, 2026-12-16
 

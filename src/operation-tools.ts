@@ -21,6 +21,7 @@ const TOOL_BY_OPERATION: Record<string, string[]> = {
   'projects.update': ['congres_update_project', 'congres_update_project_tags'],
   'projects.delete': ['congres_delete_project'],
   'projects.clone': ['congres_clone_project'],
+  'projects.open_clone_form': ['congres_get_project_clone_options'],
   'projects.share': ['congres_manage_project_auxiliary_action'],
   'projects.materialize': ['congres_manage_project_auxiliary_action'],
   'projects.toggle_favorite': ['congres_manage_project_auxiliary_action'],
@@ -45,6 +46,7 @@ const TOOL_BY_OPERATION: Record<string, string[]> = {
   'references.view_calendar_structure': ['congres_get_page_structure'],
   'calendar.create_calendar_configuration': ['congres_get_calendar_configuration_fields', 'congres_create_calendar_configuration'],
   'references.view_panel_structure': ['congres_get_page_structure'],
+  'performance.open_model_dashboard': ['congres_get_performance_dashboard'],
   'references.create_person_role': ['congres_manage_reference_catalog'],
   'references.update_person_role': ['congres_manage_reference_catalog'],
   'references.delete_person_role': ['congres_manage_reference_catalog'],
@@ -66,6 +68,9 @@ const TOOL_BY_OPERATION: Record<string, string[]> = {
   'mail_templates.clone': ['congres_manage_mail_templates'],
   'mail_templates.delete': ['congres_manage_mail_templates'],
   'mail_templates.open_task_templates': ['congres_get_mail_templates'],
+  'mail_templates.open_create_form': ['congres_get_mail_template_form_fields'],
+  'mail_templates.open_update_form': ['congres_get_mail_template_form_fields', 'congres_get_mail_template_details'],
+  'mail_templates.open_detail': ['congres_get_mail_template_details'],
 };
 
 const LIMITED_ALTERNATIVES: Record<string, { tool: string; reason: string }> = {
@@ -138,9 +143,6 @@ const LIMITED_ALTERNATIVES: Record<string, { tool: string; reason: string }> = {
 const V2_GAPS: Record<string, string> = {
   'calendar.open_user_calendar': 'A conta não tem contrato V2 acessível confirmado para consultar eventos ou a agenda pessoal; a estrutura administrativa não substitui essa consulta.',
   'performance.open_user_performance': 'A conta não tem contrato V2 acessível confirmado para registros ou valores individuais de desempenho.',
-  'performance.open_model_dashboard': 'A conta não tem contrato V2 acessível confirmado para indicadores, valores ou gráficos do painel de desempenho.',
-  'references.view_panel_structure': 'A estrutura de painel legada não possui leitura V2 acessível confirmada; a Tool V2 de estrutura aceita somente calendário administrativo e diretório de usuários.',
-  'projects.open_clone_form': 'A clonagem V2 é uma escrita confirmada, mas a antiga tela de prévia do formulário não tem contrato de leitura equivalente.',
   'users.search_city_options': 'O formulário V2 de usuário não fornece uma opção de pesquisa dinâmica por cidades; não há contrato equivalente confirmado.',
   'users.delete': 'Não há ação V2 de exclusão de conta confirmada. Inativar usuário é uma ação diferente e não será usada como substituto.',
   'users.send_email': 'Não há ação V2 de email genérico. Enviar credenciais é uma finalidade específica e não substitui esta operação.',
@@ -166,9 +168,6 @@ const UNAVAILABLE_REASONS: Record<string, string> = {
   'routines.delete_item': 'A lista de rotinas estava vazia e não revelou IDs ou estrutura de itens; alvo e leitura de retorno não estão disponíveis.',
   'tasks.alternate_personal_task': 'A rota aparece em JavaScript, mas seus parâmetros e efeito não foram observados.',
   'notifications.push_subscription': 'A inscrição depende da Push API e de permissão/interação no navegador; não é uma operação que o MCP possa executar no lugar do cliente browser.',
-  'mail_templates.open_create_form': 'A leitura autenticada de /mail-template/create retornou HTTP 403; formulário e schema não estão disponíveis.',
-  'mail_templates.open_update_form': 'O formulário de edição não foi acessado nem teve schema confirmado.',
-  'mail_templates.open_detail': 'A rota de detalhe não teve conteúdo/resposta validado; a Tool atual só lista nomes.',
 };
 
 export function getOperationToolAssociation(module: string, operation: string, executable: boolean): {

@@ -33,6 +33,7 @@ const NEW_ROUTINE_UUID = '523e4567-e89b-12d3-a456-426614174001';
 const CLONED_ROUTINE_UUID = '623e4567-e89b-12d3-a456-426614174001';
 const PERMISSION_UUID = '723e4567-e89b-12d3-a456-426614174001';
 const AUTH_USER_UUID = '823e4567-e89b-12d3-a456-426614174001';
+const MODEL_UUID = '923e4567-e89b-12d3-a456-426614174001';
 
 test('V2 fetcher accepts the observed 20 KB response headers with a bounded limit', async () => {
   const server = createServer((_request, response) => {
@@ -144,7 +145,7 @@ function scopeFilterFixture(options: { ignorePatch?: boolean; initialScope?: str
   return { fetcher, calls, get loginPosts() { return loginPosts; }, get selectedScope() { return selectedScope; } };
 }
 
-function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canViewLastAccess?: boolean; mismatchedProjectId?: boolean; taskCanEdit?: boolean; userCanEdit?: boolean; userCanEditScope?: boolean; userCanEditUsername?: boolean; administersUsers?: boolean; canCreateCalendar?: boolean; permissionCanEdit?: boolean; permissionCanDelete?: boolean; canToggleStatus?: boolean; canToggleClientAdmin?: boolean; canToggleKeyPerson?: boolean; canToggleMcpAccess?: boolean; canSendCredentials?: boolean; authUserId?: string } = {}) {
+function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canViewLastAccess?: boolean; mismatchedProjectId?: boolean; taskCanEdit?: boolean; userCanEdit?: boolean; userCanEditScope?: boolean; userCanEditUsername?: boolean; administersUsers?: boolean; canCreateCalendar?: boolean; canViewPanelStructure?: boolean; permissionCanEdit?: boolean; permissionCanDelete?: boolean; canToggleStatus?: boolean; canToggleClientAdmin?: boolean; canToggleKeyPerson?: boolean; canToggleMcpAccess?: boolean; canSendCredentials?: boolean; authUserId?: string } = {}) {
   const calls: Call[] = [];
   let loginPosts = 0;
   const scopes = [{ id: 'scope-1', uuid: 'scope-1', name: 'GAB' }, { id: 'scope-2', uuid: 'scope-2', name: 'Banco de Projetos' }];
@@ -364,6 +365,35 @@ function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canVie
     if (url.pathname === '/admin/calendar-structure' && method === 'GET') return new Response(page('Admin/CalendarStructure/Show', {
       canCreate: options.canCreateCalendar ?? true,
       structure: calendarStructureRows,
+    }), { status: 200, headers: { 'content-type': 'text/html' } });
+    if (url.pathname === '/admin/panel-structure' && method === 'GET') return new Response(page('Admin/PanelStructure/Show', {
+      canViewList: options.canViewPanelStructure ?? true,
+      structure: [{ uuid: SCOPE_UUID, name: 'Painel sintético', parent_uuid: null, acting_as_uuid: null, can_receive_task_from_all: false }],
+    }), { status: 200, headers: { 'content-type': 'text/html' } });
+    if (url.pathname === '/performance/models' && method === 'GET') return new Response(page('Performance/Models/Index', {
+      models: { data: [{ uuid: MODEL_UUID, name: 'Modelo sintético', active: true, recurrence: 'monthly', recurrence_label: 'Mensal', indicators_count: 2, last_score: 87, last_score_period: '2026-12' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } },
+    }), { status: 200, headers: { 'content-type': 'text/html' } });
+    if (url.pathname === `/performance/dashboard/${MODEL_UUID}` && method === 'GET') return new Response(page('Performance/Models/Dashboard', {
+      dashboard: {
+        score: 87, compareScore: 82, indicators: [
+          { uuid: TAG_ONE_UUID, name: 'Indicador sintético', area: 'Área', subarea: 'Subárea', sector: 'GAB', score: 87, compare_score: 82, value: 10, value_label: '10', unit: 'un', weight: 1, has_target: true },
+          { uuid: TAG_TWO_UUID, name: 'Outro indicador', area: null, subarea: null, sector: null, score: null, compare_score: null, value: 'n/a', value_label: 'Sem dado', unit: null, weight: null, has_target: false },
+        ],
+      },
+    }), { status: 200, headers: { 'content-type': 'text/html' } });
+    if (url.pathname === '/admin/panel-structure' && method === 'GET') return new Response(page('Admin/PanelStructure/Show', {
+      structure: [{ uuid: SCOPE_UUID, name: 'Painel sintético', parent_uuid: null, acting_as_uuid: null, can_receive_task_from_all: false }],
+    }), { status: 200, headers: { 'content-type': 'text/html' } });
+    if (url.pathname === '/performance/models' && method === 'GET') return new Response(page('Performance/Models/Index', {
+      models: { data: [{ uuid: MODEL_UUID, name: 'Modelo sintético', active: true, recurrence: 'monthly', recurrence_label: 'Mensal', indicators_count: 2, last_score: 87, last_score_period: '2026-12' }], meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 } },
+    }), { status: 200, headers: { 'content-type': 'text/html' } });
+    if (url.pathname === `/performance/dashboard/${MODEL_UUID}` && method === 'GET') return new Response(page('Performance/Models/Dashboard', {
+      dashboard: {
+        score: 87, compareScore: 82, indicators: [
+          { uuid: TAG_ONE_UUID, name: 'Indicador sintético', area: 'Área', subarea: 'Subárea', sector: 'GAB', score: 87, compare_score: 82, value: 10, value_label: '10', unit: 'un', weight: 1, has_target: true },
+          { uuid: TAG_TWO_UUID, name: 'Outro indicador', area: null, subarea: null, sector: null, score: null, compare_score: null, value: 'n/a', value_label: 'Sem dado', unit: null, weight: null, has_target: false },
+        ],
+      },
     }), { status: 200, headers: { 'content-type': 'text/html' } });
     if (url.pathname === '/calendar/agendas/create' && method === 'GET') return json({
       parents: [{ uuid: SCOPE_UUID, name: 'GAB', parent_uuid: null }],
@@ -745,6 +775,53 @@ test('V2 task email template list returns distinct names without UUIDs or conten
   const result = await new CongresV2Client(fixture.fetcher, env).getMailTemplates();
   assert.deepEqual(result, { templates: ['Modelo sintético'] });
   assert.deepEqual(fixture.calls.filter((call) => call.path === '/admin/mail-templates/task').map((call) => call.method), ['GET']);
+});
+
+test('V2 project clone options expose the current form without creating a copy', async () => {
+  const fixture = projectMutationFixture();
+  const result = await new CongresV2Client(fixture.fetcher, env).getProjectCloneOptions({ projectId: PROJECT_UUID });
+  assert.deepEqual(result, {
+    projectId: PROJECT_UUID, projectName: 'Projeto sintético', targetScopes: ['GAB', 'Banco de Projetos'],
+    defaultScope: 'GAB', defaultStartDate: '2026-12-01', formFields: ['name', 'scope_uuid', 'start'], cloneOptionsAccessible: true,
+  });
+  assert.equal(fixture.calls.some((call) => call.path === `/project/projects/${PROJECT_UUID}/clone-options` && call.method === 'GET'), true);
+  assert.equal(fixture.calls.some((call) => call.path.includes('/clone') && call.method !== 'GET'), false);
+});
+
+test('V2 mail template form and details use read-only contracts and resolve one exact name', async () => {
+  const fixture = projectMutationFixture();
+  const client = new CongresV2Client(fixture.fetcher, env);
+  const form = await client.getMailTemplateFormFields({ target: 'task' });
+  assert.deepEqual(form, {
+    target: 'task', fields: ['body', 'name', 'recursive', 'reply_to', 'scope_uuid', 'subject', 'type'],
+    scopes: ['GAB', 'Banco de Projetos'], types: [{ value: 'email', label: 'Email' }], clipCount: 1, canSelectGlobal: true,
+  });
+  const details = await client.getMailTemplateDetails({ templateName: 'Modelo sintético' });
+  assert.equal(details.templateId, TEMPLATE_ONE_UUID);
+  assert.equal(details.name, 'Modelo sintético');
+  assert.equal(details.bodyHtml, '<p>Conteúdo sintético</p>');
+  assert.deepEqual([details.canUpdate, details.canDelete, details.canClone], [true, false, true]);
+  assert.equal(fixture.calls.some((call) => call.path === `/admin/mail-templates/${TEMPLATE_ONE_UUID}` && call.method === 'GET'), true);
+  assert.equal(fixture.calls.some((call) => call.path.startsWith('/admin/mail-templates/') && call.method !== 'GET'), false);
+});
+
+test('V2 performance dashboard lists models and returns a bounded page for an exact model', async () => {
+  const fixture = fixtureFetch();
+  const client = new CongresV2Client(fixture.fetcher, env);
+  const catalog = await client.getPerformanceDashboard({ indicatorOffset: 0, indicatorLimit: 50 });
+  assert.equal(catalog.totalModels, 1);
+  assert.equal(catalog.models[0]?.modelId, MODEL_UUID);
+  assert.equal(catalog.selectedModel, null);
+  const dashboard = await client.getPerformanceDashboard({ modelName: 'Modelo sintético', indicatorOffset: 1, indicatorLimit: 1 });
+  assert.equal(dashboard.selectedModel?.name, 'Modelo sintético');
+  assert.equal(dashboard.score, 87);
+  assert.equal(dashboard.compareScore, 82);
+  assert.equal(dashboard.totalIndicators, 2);
+  assert.equal(dashboard.indicators.length, 1);
+  assert.equal(dashboard.indicators[0]?.name, 'Outro indicador');
+  assert.equal(dashboard.indicatorsTruncated, false);
+  assert.equal(fixture.calls.filter((call) => call.path.startsWith('/performance/') && call.method !== 'GET').length, 0);
+  await assert.rejects(client.getPerformanceDashboard({ modelName: 'modelo', indicatorOffset: 0, indicatorLimit: 10 }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
 });
 
 test('V2 project tag fields bind selected values to a unique project UUID', async () => {
@@ -1251,8 +1328,15 @@ test('V2 reference catalogs and page structures use only accessible role, user, 
   assert.equal(calendars.kind, 'calendars');
   assert.equal(calendars.tables[0]?.rowCount, 1);
   assert.deepEqual(calendars.tables[0]?.columns, ['uuid', 'name', 'parent_uuid', 'acting_as_uuid', 'can_receive_task_from_all']);
+  const panels = await client.getPageStructure({ kind: 'panels' });
+  assert.equal(panels.kind, 'panels');
+  assert.equal(panels.tables[0]?.rowCount, 1);
+  assert.deepEqual(panels.tables[0]?.columns, ['uuid', 'name', 'parent_uuid', 'acting_as_uuid', 'can_receive_task_from_all']);
+  assert.equal(fixture.calls.some((call) => call.path === '/admin/panel-structure' && call.method === 'GET'), true);
+  const noPanelPermission = fixtureFetch({ canViewPanelStructure: false });
+  await assert.rejects(new CongresV2Client(noPanelPermission.fetcher, env).getPageStructure({ kind: 'panels' }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
   await assert.rejects(client.getReferenceCatalog({ catalog: 'event_types' }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
-  for (const kind of ['panels', 'user_calendar', 'user_performance', 'routine_view', 'model_performance']) {
+  for (const kind of ['user_calendar', 'user_performance', 'routine_view', 'model_performance']) {
     await assert.rejects(client.getPageStructure({ kind }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
   }
 });
@@ -1537,7 +1621,9 @@ function projectMutationFixture(options: { canUpdate?: boolean; canDelete?: bool
       return json({ ok: true });
     }
     if (url.pathname === '/admin/mail-templates/task' && method === 'GET') return new Response(page('Admin/MailTemplates/Index', {
-      target: 'task', templates: { data: templates.map((template) => ({ ...template })), meta: { current_page: 1, last_page: 1, per_page: 100, total: templates.length } },
+      target: 'task', scopes: optionsData.scopes, types: { email: 'Email' }, clips: [{ uuid: 'clip-1', name: 'Identificação' }], canSelectGlobal: true,
+      validationRules: { store: { body: [], name: [], recursive: [], reply_to: [], scope_uuid: [], subject: [], type: [] } },
+      templates: { data: templates.map((template) => ({ ...template })), meta: { current_page: 1, last_page: 1, per_page: 100, total: templates.length } },
     }), { status: 200, headers: { 'content-type': 'text/html' } });
     const templateClonePath = url.pathname.match(/^\/admin\/mail-templates\/([0-9a-f-]+)\/clone$/i);
     if (templateClonePath && method === 'POST') {
@@ -1546,6 +1632,17 @@ function projectMutationFixture(options: { canUpdate?: boolean; canDelete?: bool
       return json({ uuid: NEW_TEMPLATE_UUID }, 201);
     }
     const templatePath = url.pathname.match(/^\/admin\/mail-templates\/([0-9a-f-]+)$/i);
+    if (templatePath && method === 'GET') {
+      const source = templates.find((template) => template.uuid === templatePath[1]);
+      if (!source) return new Response('not found', { status: 404 });
+      return json({
+        template: {
+          uuid: source.uuid, name: source.name, target: 'task', subject: 'Assunto sintético', body: '<p>Conteúdo sintético</p>',
+          reply_to: null, type: 'email', recursive: false, scope_name: 'GAB', fixed: source.fixed,
+        },
+        abilities: { can_update: true, can_delete: !source.fixed, can_clone: true },
+      });
+    }
     if (templatePath && method === 'DELETE') {
       const index = templates.findIndex((template) => template.uuid === templatePath[1]);
       if (index >= 0) templates.splice(index, 1);

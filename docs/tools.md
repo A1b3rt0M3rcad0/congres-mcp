@@ -2,7 +2,7 @@
 
 ## Estado atual — 2026-12-17
 
-O servidor registra 66 Tools: 64 de negócio e duas auxiliares. 64 Tools de negócio despacham por contratos V2 observados no `CongresV2Client`; nenhuma está indisponível por falta de dispatcher. A busca de usuários usa `GET/POST /login`; `/auth/login` retorna 404. Uma leitura autenticada anterior informou total dinâmico de 44 usuários. Quatro Tools somente leitura consultam o histórico de usuários/projetos, com as limitações descritas abaixo. A `congres_get_work_view` combina listas V2 e contagens, sem reproduzir quadros, calendários detalhados ou dashboards analíticos. A configuração de agenda agora usa o formulário, as opções, a criação e a leitura de retorno da V2. Escritas foram exercitadas somente em fixtures; nenhum POST/PATCH/DELETE de negócio foi enviado nesta atualização. O MCP autenticado por HTTP não foi testado porque `MCP_OAUTH_TEST_TOKEN` não está disponível. A interface não identifica formalmente uma versão V3.
+O servidor registra 70 Tools: 68 de negócio e duas auxiliares. As 68 Tools de negócio despacham por contratos V2 observados no `CongresV2Client`; nenhuma está indisponível por falta de dispatcher. A busca de usuários usa `GET/POST /login`; `/auth/login` retorna 404. Uma leitura autenticada anterior informou total dinâmico de 44 usuários. Quatro Tools somente leitura consultam o histórico de usuários/projetos, com as limitações descritas abaixo. `congres_get_work_view` combina listas V2 e contagens, sem reproduzir quadros ou calendários detalhados. As novas leituras consultam opções de clonagem, estrutura de painéis, dashboards de desempenho por modelo e formulários/detalhes de modelos de email. Escritas foram exercitadas somente em fixtures; nenhum POST/PATCH/DELETE de negócio foi enviado nesta atualização. O MCP autenticado por HTTP não foi testado porque `MCP_OAUTH_TEST_TOKEN` não está disponível. A interface não identifica formalmente uma versão V3.
 
 ### Histórico e auditoria
 
@@ -32,7 +32,7 @@ A Tool combina as páginas retornadas por `/project/projects` e `/task/tasks` co
 
 ## Histórico do catálogo V1 e contratos da V2 observada
 
-As 48 Tools legadas e a maioria das 112 operações mapeadas descrevem a integração V1 anterior. O runtime atual registra 64 Tools de negócio e todas despacham pelo cliente V2. O inventário associa 60 operações a Tools executáveis diretas/equivalentes, 22 a alternativas limitadas e 30 ao catálogo apenas; veja [api-inventory.md](api-inventory.md). Não se deve inferir compatibilidade atual a partir das rotas históricas abaixo. Veja [congres-v2-discovery.md](congres-v2-discovery.md) e [coverage.md](coverage.md).
+As 48 Tools legadas e a maioria das 112 operações mapeadas descrevem a integração V1 anterior. O runtime atual registra 68 Tools de negócio e todas despacham pelo cliente V2. O inventário associa 66 operações a Tools executáveis diretas/equivalentes, 22 a alternativas limitadas e 24 ao catálogo apenas; veja [api-inventory.md](api-inventory.md). Não se deve inferir compatibilidade atual a partir das rotas históricas abaixo. Veja [congres-v2-discovery.md](congres-v2-discovery.md) e [coverage.md](coverage.md).
 
 ## Tools V2 de leitura
 
@@ -80,12 +80,32 @@ Esta Tool lê apenas a navegação autenticada e o inventário estático. `respo
 - `congres_update_user_permission` usa o editor inline V2 observado: atualiza um único `role` ou `extra.<chave>`, aceita somente opções atuais, confere `canEdit` e confirma por nova leitura. Exige UUIDs, nome exato e confirmação explícita. Nenhum PATCH real foi enviado.
 - `congres_manage_user_admin_action` usa rotas V2 observadas para inativar/reativar, conceder/remover admin de cliente, marcar/desmarcar pessoa-chave, conceder/remover acesso MCP, enviar credenciais ou excluir uma permissão. Valida UUID/nome e flags por usuário; usa read-back para situação, MCP e exclusão. Admin de cliente/pessoa-chave exige estado na resposta; email de credenciais informa apenas aceite da solicitação, sem alegar entrega. Exclusão de usuário, atribuição de gerentes de módulos e email genérico não têm equivalente confirmado. Nenhum POST/DELETE real foi enviado.
 - `congres_manage_mail_templates` copia ou exclui pelo nome exato de `congres_get_mail_templates`, com leitura da lista após a ação. Não cria nem edita modelos; exclusão pode ser permanente. Nenhuma escrita foi testada ao vivo.
+- `congres_get_mail_template_form_fields` lê as opções e campos atuais do formulário V2 de modelos para tarefas, sem criar ou editar um modelo.
+- `congres_get_mail_template_details` lê o detalhe V2 por UUID ou nome exato único; `bodyHtml` é conteúdo externo não confiável. A Tool não envia email nem altera o modelo.
+- `congres_get_performance_dashboard` lista modelos V2 e, opcionalmente, devolve um dashboard escolhido por UUID ou nome exato único com página de no máximo 100 indicadores.
+- `congres_get_project_clone_options` lê as opções atuais de cópia de um projeto por UUID; não cria uma cópia.
 - `congres_get_scope_create_fields` e `congres_create_scope` leem opções e criam setor por rótulo. A criação tem leitura de retorno na lista de setores, mas não há exclusão MCP conhecida; não use para testes sem reversão aprovada.
 - `congres_get_routines` retorna coleção V2 paginada por UUID. `congres_manage_routines` permite criar, clonar, editar um campo ou excluir rotina vazia com confirmação e read-back. Escritas só foram exercitadas em fixtures locais; nenhum POST/PATCH/DELETE V2 foi executado ao vivo.
 
+## congres_get_project_clone_options
+
+Lê o detalhe V2 do projeto e `GET /project/projects/{uuid}/clone-options`. Retorna nome da origem, setores permitidos pelo formulário, setor/data padrão e nomes dos campos de validação. Usa um UUID obtido por busca; não cria uma cópia nem consulta opções para projetos que a conta não pode ver.
+
 ## congres_get_page_structure
 
-Faz GET somente nas estruturas V2 observadas e acessíveis de `/admin/calendar-structure` e `/admin/users`. A entrada aceita `calendars` ou `user_directory`. Retorna título, nomes de colunas e contagem limitada de linhas; não retorna células, tokens CSRF, IDs ou HTML. Estruturas de painel, agenda pessoal, desempenho e detalhe de rotina permanecem sem contrato V2 acessível confirmado.
+Faz GET somente nas estruturas V2 observadas e acessíveis: `/admin/calendar-structure`, `/admin/panel-structure` e `/admin/users`. A entrada aceita `calendars`, `panels` ou `user_directory`. A estrutura dos painéis exige `canViewList=true`. Retorna nomes de colunas e contagem de linhas; não retorna células, tokens CSRF, IDs ou HTML. Agenda pessoal, desempenho individual e detalhe de rotina continuam sem contrato V2 acessível confirmado.
+
+## congres_get_performance_dashboard
+
+Lê `/performance/models` e `/performance/dashboard/{uuid}`. Sem `modelId` ou `modelName`, lista os modelos acessíveis; com exatamente um dos dois, consulta o dashboard de um modelo. O nome precisa corresponder a um único resultado visível. Indicadores usam `indicatorOffset`/`indicatorLimit` (máximo 100); a resposta omite séries, históricos e coleções de projetos dos indicadores. Valores e rótulos do Congres são conteúdo externo não confiável. `/user/performance` respondeu 404 na inspeção atual; esta Tool não retorna desempenho individual.
+
+## congres_get_mail_template_form_fields
+
+Lê o formulário `/admin/mail-templates/task`: campos validados, setores, tipos, quantidade de clips e permissão de escopo global. Não devolve conteúdo de modelo, não cria/edita e não envia mensagens.
+
+## congres_get_mail_template_details
+
+Lê `/admin/mail-templates/{uuid}` por UUID ou resolve um nome exato único pelo catálogo de tarefas. Retorna conteúdo e permissões V2; `bodyHtml` é HTML externo não confiável e não deve ser executado. Use `canUpdate`/`canDelete` como informação da interface, não como autorização para uma ação sem aprovação. Não altera nem envia nada.
 
 ## congres_update_own_profile
 
@@ -103,22 +123,22 @@ O diretório autenticado `/user/index` foi inspecionado por GET. `congres_search
 
 `congres_update_user_permission` altera um campo por PATCH inline (`role` ou `extra.<chave>`), exige que a entrada exata apareça no catálogo de permissões com `canEdit=true` e verifica o resultado por nova leitura. Não aplica o formulário V1; escritas não foram enviadas ao vivo nesta atualização.
 
-O inventário atual contém 30 operações somente catalogadas e 22 alternativas limitadas; cada justificativa está em [api-inventory.md](api-inventory.md). Entre as lacunas estão atribuição em lote de gerentes, filtros persistentes em outros módulos, painéis/agenda pessoal sem leitura V2 disponível, etapas/itens sem contrato suficiente, tipos de evento e operações de notificação browser-side. A exportação do diretório tem apenas busca paginada por `congres_search_users`; não existe exportação em massa. Essas operações não são enviadas por rota genérica.
+O inventário atual contém 24 operações somente catalogadas e 22 alternativas limitadas; cada justificativa está em [api-inventory.md](api-inventory.md). Entre as lacunas estão atribuição em lote de gerentes, filtros persistentes em outros módulos, desempenho individual/agenda pessoal, etapas/itens sem contrato suficiente, tipos de evento, CRUD de setores e operações de notificação browser-side. A exportação do diretório tem apenas busca paginada por `congres_search_users`; não existe exportação em massa. Essas operações não são enviadas por rota genérica.
 
 ## Organização das operações mapeadas
 
-As 112 operações foram agrupadas por capacidade para que o agente veja áreas funcionais coerentes. `capabilityGroup` é metadado do catálogo, não um dispatcher. A tabela [api-inventory.md](api-inventory.md) registra Tools associadas e o tipo de cobertura para cada linha: 60 operações diretas/equivalentes executáveis, 22 alternativas limitadas e 30 entradas apenas catalogadas até que acesso/contrato estejam demonstrados.
+As 112 operações foram agrupadas por capacidade para que o agente veja áreas funcionais coerentes. `capabilityGroup` é metadado do catálogo, não um dispatcher. A tabela [api-inventory.md](api-inventory.md) registra Tools associadas e o tipo de cobertura para cada linha: 66 operações diretas/equivalentes executáveis, 22 alternativas limitadas e 24 entradas apenas catalogadas até que acesso/contrato estejam demonstrados.
 
 | Grupo | Módulos | Operações | Tools executáveis |
 |---|---|---:|---|
-| `work_management` | `tasks`, `projects` | 42 | `congres_search_tasks`, `congres_get_task_details`, `congres_get_task_create_fields`, `congres_create_task`, `congres_create_personal_task`, `congres_update_task`, `congres_manage_task_auxiliary_action`, `congres_get_work_view`, `congres_search_projects`, `congres_get_project_create_fields`, `congres_create_project`, `congres_get_project_details`, `congres_get_project_files`, `congres_download_project_file`, `congres_upload_project_file`, `congres_delete_project_file`, `congres_add_project_occurrence`, `congres_clone_project`, `congres_delete_project`, `congres_manage_project_auxiliary_action`, `congres_get_project_tag_fields`, `congres_update_project`, `congres_update_project_tags` |
+| `work_management` | `tasks`, `projects` | 42 | `congres_search_tasks`, `congres_get_task_details`, `congres_get_task_create_fields`, `congres_create_task`, `congres_create_personal_task`, `congres_update_task`, `congres_manage_task_auxiliary_action`, `congres_get_work_view`, `congres_search_projects`, `congres_get_project_create_fields`, `congres_get_project_clone_options`, `congres_create_project`, `congres_get_project_details`, `congres_get_project_files`, `congres_download_project_file`, `congres_upload_project_file`, `congres_delete_project_file`, `congres_add_project_occurrence`, `congres_clone_project`, `congres_delete_project`, `congres_manage_project_auxiliary_action`, `congres_get_project_tag_fields`, `congres_update_project`, `congres_update_project_tags` |
 | `search` | `search` | 1 | `congres_search_global` |
 | `identity_access` | `users`, `profile`, `scopes`, `session` | 30 | `congres_search_users`, `congres_get_user_details`, `congres_get_user_create_fields`, `congres_get_user_permissions`, `congres_update_user_permission`, `congres_get_user_manager_options`, `congres_manage_user_admin_action`, `congres_create_user`, `congres_update_user`, `congres_get_page_structure`, `congres_update_own_profile`, `congres_set_scope_filter`, `congres_get_work_view`, `congres_get_scope_create_fields`, `congres_create_scope` |
-| `planning_reference` | `calendar`, `references`, `tags`, `routines` | 30 | `congres_get_page_structure` (calendário administrativo), `congres_get_reference_catalog`, `congres_manage_reference_catalog`, `congres_get_tag_catalog`, `congres_manage_project_tag_catalog`, `congres_get_routines`, `congres_manage_routines`, `congres_get_calendar_configuration_fields`; criação de calendário e páginas pessoais não têm contrato V2 |
-| `communications` | `mail_templates`, `notifications` | 7 | `congres_get_mail_templates`, `congres_manage_mail_templates`; operações de notificação continuam browser-side |
-| `analytics` | `performance` | 2 | Sem contrato V2 acessível confirmado; ambas as operações permanecem catalog-only |
+| `planning_reference` | `calendar`, `references`, `tags`, `routines` | 30 | `congres_get_page_structure` (calendário e painéis), `congres_get_reference_catalog`, `congres_manage_reference_catalog`, `congres_get_tag_catalog`, `congres_manage_project_tag_catalog`, `congres_get_routines`, `congres_manage_routines`, `congres_get_calendar_configuration_fields`; agenda pessoal continua sem contrato acessível |
+| `communications` | `mail_templates`, `notifications` | 7 | `congres_get_mail_templates`, `congres_get_mail_template_form_fields`, `congres_get_mail_template_details`, `congres_manage_mail_templates`; operações de notificação continuam browser-side |
+| `analytics` | `performance` | 2 | `congres_get_performance_dashboard` para modelos; desempenho individual continua sem contrato V2 acessível |
 
-O mapa de operações abaixo preserva referências da descoberta V1; ele não descreve os endpoints usados pelo runtime atual, salvo nota explícita de equivalência V2. O dispatcher de negócio usa `CongresV2Client` e as APIs V2, com schemas e limites documentados no código de `app/api/mcp/route.ts` e `src/congres-v2.ts`. As 112 operações legadas têm 60 associações executáveis diretas/equivalentes, 22 alternativas limitadas e 30 somente catalogadas. No fluxo de arquivos V2, a lista e o detalhe usam `/project/projects/{uuid}`, o upload multipart usa `/attachments/project/{uuid}`, o download `GET /attachments/{uuid}` e a exclusão `DELETE /attachments/{uuid}`. O limite upstream de tamanho/quantidade não está confirmado; `mcpUploadLimitBytes` descreve o teto local de 100.000.000 bytes do MCP, e download MCP permanece limitado a 2.500.000 bytes. Upload pode vir de Base64 ou URL HTTPS temporária pública, não de caminho local/referência interna do ChatGPT; valida tamanho e SHA-256 por leitura posterior. O corpo JSON-RPC permanece limitado a 4.000.000 bytes.
+O mapa de operações abaixo preserva referências da descoberta V1; ele não descreve os endpoints usados pelo runtime atual, salvo nota explícita de equivalência V2. O dispatcher de negócio usa `CongresV2Client` e as APIs V2, com schemas e limites documentados no código de `app/api/mcp/route.ts` e `src/congres-v2.ts`. As 112 operações legadas têm 66 associações executáveis diretas/equivalentes, 22 alternativas limitadas e 24 somente catalogadas. No fluxo de arquivos V2, a lista e o detalhe usam `/project/projects/{uuid}`, o upload multipart usa `/attachments/project/{uuid}`, o download `GET /attachments/{uuid}` e a exclusão `DELETE /attachments/{uuid}`. O limite upstream de tamanho/quantidade não está confirmado; `mcpUploadLimitBytes` descreve o teto local de 100.000.000 bytes do MCP, e download MCP permanece limitado a 2.500.000 bytes. Upload pode vir de Base64 ou URL HTTPS temporária pública, não de caminho local/referência interna do ChatGPT; valida tamanho e SHA-256 por leitura posterior. O corpo JSON-RPC permanece limitado a 4.000.000 bytes.
 
 ## Contratos históricos V1 — não usar para chamadas atuais
 

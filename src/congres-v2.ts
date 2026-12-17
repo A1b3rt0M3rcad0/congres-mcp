@@ -98,6 +98,79 @@ export type V2ProjectSummary = {
   progress: number | null;
 };
 
+export type V2ProjectCloneOptions = {
+  projectId: string;
+  projectName: string;
+  targetScopes: string[];
+  defaultScope: string | null;
+  defaultStartDate: string;
+  formFields: string[];
+  cloneOptionsAccessible: true;
+};
+
+export type V2MailTemplateFormFields = {
+  target: string;
+  fields: string[];
+  scopes: string[];
+  types: Array<{ value: string; label: string }>;
+  clipCount: number;
+  canSelectGlobal: boolean;
+};
+
+export type V2MailTemplateDetails = {
+  templateId: string;
+  target: string;
+  name: string;
+  subject: string;
+  bodyHtml: string;
+  replyTo: string | null;
+  type: string;
+  recursive: boolean;
+  scope: string | null;
+  fixed: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+  canClone: boolean;
+};
+
+export type V2PerformanceModelSummary = {
+  modelId: string;
+  name: string;
+  active: boolean | null;
+  recurrence: string | null;
+  indicatorCount: number | null;
+  lastScore: number | null;
+  lastScorePeriod: string | null;
+};
+
+export type V2PerformanceIndicator = {
+  indicatorId: string;
+  name: string;
+  area: string | null;
+  subarea: string | null;
+  sector: string | null;
+  score: number | null;
+  compareScore: number | null;
+  value: number | string | null;
+  valueLabel: string | null;
+  unit: string | null;
+  weight: number | null;
+  hasTarget: boolean | null;
+};
+
+export type V2PerformanceDashboard = {
+  models: V2PerformanceModelSummary[];
+  totalModels: number;
+  modelsTruncated: boolean;
+  selectedModel: V2PerformanceModelSummary | null;
+  score: number | null;
+  compareScore: number | null;
+  totalIndicators: number | null;
+  indicatorOffset: number;
+  indicators: V2PerformanceIndicator[];
+  indicatorsTruncated: boolean;
+};
+
 export type V2ProjectDetails = {
   projectId: string;
   number: number;
@@ -1059,6 +1132,41 @@ export class CongresV2Client {
     });
   }
 
+  async getProjectCloneOptions(input: { projectId: string }, signal?: AbortSignal): Promise<V2ProjectCloneOptions> {
+    if (!isUuid(input.projectId)) throw new CongresError('Use a project UUID returned by the V2 project search.', 'contract');
+    const source = await this.getProjectDetails({ projectId: input.projectId }, signal);
+    return this.withSession(signal, async (_getPage, getJson) => {
+      const options = await getJson(`/project/projects/${encodeURIComponent(input.projectId)}/clone-options`);
+      const defaults = object(options.defaults);
+      const scopes = array(options.scopes);
+      const rules = object(options.validationRules);
+      const defaultScopeId = text(defaults.scope_uuid);
+      const defaultStartDate = text(defaults.start);
+      const targetScopes = scopes.map((value) => {
+        const scope = object(value);
+        const id = text(scope.uuid);
+        const name = text(scope.name);
+        if (!id || !name) throw new CongresError('The V2 project clone options returned an invalid sector option.', 'contract');
+        return { id, name };
+      });
+      if (!targetScopes.length || !defaultScopeId || !defaultStartDate || !/^\d{4}-\d{2}-\d{2}$/.test(defaultStartDate)
+        || !['name', 'scope_uuid', 'start'].every((field) => field in rules)) {
+        throw new CongresError('The V2 project clone options changed; no form metadata was returned.', 'contract');
+      }
+      const defaultScope = targetScopes.find((scope) => scope.id === defaultScopeId)?.name;
+      if (!defaultScope) throw new CongresError('The V2 project clone default sector is absent from its current options.', 'contract');
+      return {
+        projectId: input.projectId,
+        projectName: source.title,
+        targetScopes: targetScopes.map(({ name }) => name),
+        defaultScope,
+        defaultStartDate,
+        formFields: jsonFields(rules),
+        cloneOptionsAccessible: true,
+      };
+    });
+  }
+
   async cloneProject(input: {
     projectId?: string;
     projectName?: string;
@@ -1878,6 +1986,191 @@ export class CongresV2Client {
     });
   }
 
+  async getMailTemplateFormFields(input: { target: 'task' }, signal?: AbortSignal): Promise<V2MailTemplateFormFields> {
+    return this.withSession(signal, async (getPage) => {
+      const page = await getPage(`/admin/mail-templates/${encodeURIComponent(input.target)}`);
+      if (page.component !== 'Admin/MailTemplates/Index' || text(page.props.target) !== input.target) {
+        throw new CongresError('The V2 mail-template index did not match the requested target.', 'contract');
+      }
+      const validationRules = object(page.props.validationRules);
+      const storeRules = object(validationRules.store);
+      const fields = jsonFields(storeRules);
+      const expected = ['body', 'name', 'recursive', 'reply_to', 'scope_uuid', 'subject', 'type'];
+      if (expected.some((field) => !fields.includes(field))) throw new CongresError('The V2 mail-template create form contract changed.', 'contract');
+      const scopeRows = array(page.props.scopes);
+      const scopes = scopeRows.flatMap((value) => {
+        const row = object(value);
+        const name = text(row.name);
+        return name ? [name] : [];
+      });
+      const rawTypes = page.props.types;
+      const types = Array.isArray(rawTypes)
+        ? rawTypes.flatMap((value) => {
+          const row = object(value);
+          const valueName = optionId(row);
+          const label = optionLabel(row);
+          return valueName && label ? [{ value: valueName, label }] : [];
+        })
+        : Object.entries(object(rawTypes)).flatMap(([value, label]) => {
+          const textLabel = optionLabel(label);
+          return textLabel ? [{ value, label: textLabel }] : [];
+        });
+      const clips = page.props.clips;
+      if (!scopes.length || !types.length || !Array.isArray(clips) || typeof page.props.canSelectGlobal !== 'boolean') {
+        throw new CongresError('The V2 mail-template form options changed; no fields were returned.', 'contract');
+      }
+      return {
+        target: input.target,
+        fields,
+        scopes: scopes.slice(0, 200),
+        types: types.slice(0, 20),
+        clipCount: clips.length,
+        canSelectGlobal: page.props.canSelectGlobal,
+      };
+    });
+  }
+
+  async getMailTemplateDetails(input: { templateId?: string; templateName?: string }, signal?: AbortSignal): Promise<V2MailTemplateDetails> {
+    if ((input.templateId === undefined) === (input.templateName === undefined)) {
+      throw new CongresError('Provide exactly one V2 template UUID or exact template name.', 'contract');
+    }
+    let templateId = input.templateId;
+    if (templateId !== undefined && !isUuid(templateId)) throw new CongresError('Use a template UUID returned by the current V2 template list.', 'contract');
+    if (input.templateName !== undefined) {
+      const name = input.templateName.trim();
+      if (name.length < 1 || name.length > 200) throw new CongresError('Provide an exact template name of 1–200 characters.', 'contract');
+      const matches = (await this.readTaskMailTemplateRows(signal)).filter((row) => row.name === name);
+      if (matches.length !== 1) throw new CongresError(matches.length ? 'The exact V2 template name is ambiguous; use its UUID.' : 'No V2 task mail template matched the exact name.', 'unavailable');
+      templateId = matches[0]!.id;
+    }
+    const selectedTemplateId = templateId!;
+    return this.withSession(signal, async (_getPage, getJson) => {
+      const data = await getJson(`/admin/mail-templates/${encodeURIComponent(selectedTemplateId)}`);
+      const template = object(data.template);
+      const abilities = object(data.abilities);
+      const uuid = text(template.uuid);
+      const name = text(template.name);
+      const target = text(template.target);
+      const subject = text(template.subject);
+      const bodyHtml = text(template.body);
+      const type = text(template.type);
+      if (uuid !== selectedTemplateId || !name || target !== 'task' || subject === null || bodyHtml === null || bodyHtml.length > 30_000 || !type
+        || typeof template.recursive !== 'boolean' || typeof template.fixed !== 'boolean'
+        || typeof abilities.can_update !== 'boolean' || typeof abilities.can_delete !== 'boolean' || typeof abilities.can_clone !== 'boolean') {
+        throw new CongresError('The V2 mail-template detail did not match the observed response contract.', 'contract');
+      }
+      return {
+        templateId: uuid,
+        target,
+        name,
+        subject,
+        bodyHtml,
+        replyTo: nullableText(template.reply_to),
+        type,
+        recursive: template.recursive,
+        scope: nullableText(template.scope_name),
+        fixed: template.fixed,
+        canUpdate: abilities.can_update,
+        canDelete: abilities.can_delete,
+        canClone: abilities.can_clone,
+      };
+    });
+  }
+
+  async getPerformanceDashboard(input: {
+    modelId?: string;
+    modelName?: string;
+    indicatorOffset: number;
+    indicatorLimit: number;
+  }, signal?: AbortSignal): Promise<V2PerformanceDashboard> {
+    if (input.modelId && !isUuid(input.modelId)) throw new CongresError('Use a model UUID returned by the V2 performance catalog.', 'contract');
+    if (input.modelName !== undefined && (input.modelName.trim().length < 1 || input.modelName.trim().length > 200)) {
+      throw new CongresError('Provide an exact model name of 1–200 characters.', 'contract');
+    }
+    if (!Number.isInteger(input.indicatorOffset) || input.indicatorOffset < 0 || input.indicatorOffset > 100_000
+      || !Number.isInteger(input.indicatorLimit) || input.indicatorLimit < 1 || input.indicatorLimit > 100) {
+      throw new CongresError('The V2 performance indicator page is outside the supported bounds.', 'contract');
+    }
+    if (input.modelId && input.modelName) throw new CongresError('Provide either modelId or modelName, not both.', 'contract');
+
+    return this.withSession(signal, async (getPage) => {
+      const path = '/performance/models';
+      const first = await getPage(path);
+      if (first.component !== 'Performance/Models/Index') throw new CongresError('The V2 performance model catalog changed; no dashboard data was returned.', 'contract');
+      const firstCollection = pageCollection(first, 'models');
+      const totalPages = positiveInteger(firstCollection.meta.last_page, 1);
+      if (totalPages > 10) throw new CongresError('The V2 performance model catalog exceeds the bounded read.', 'contract');
+      const modelRows = [...firstCollection.rows];
+      for (let pageNumber = 2; pageNumber <= totalPages; pageNumber++) {
+        const page = await getPage(`${path}?page=${pageNumber}`);
+        if (page.component !== 'Performance/Models/Index') throw new CongresError('The V2 performance model catalog changed during pagination.', 'contract');
+        modelRows.push(...pageCollection(page, 'models').rows);
+      }
+      if (modelRows.length > 1000) throw new CongresError('The V2 performance model catalog exceeds the output limit.', 'contract');
+      const models: V2PerformanceModelSummary[] = modelRows.map((value) => {
+        const row = object(value);
+        const modelId = text(row.uuid);
+        const name = auditPlainText(row.name, 200);
+        if (!modelId || !isUuid(modelId) || !name) throw new CongresError('A V2 performance model is missing its observed UUID or name.', 'contract');
+        return {
+          modelId,
+          name,
+          active: typeof row.active === 'boolean' ? row.active : null,
+          recurrence: auditPlainText(row.recurrence_label ?? row.recurrence, 100),
+          indicatorCount: nonNegativeIntegerOrNull(row.indicators_count),
+          lastScore: finiteNumber(row.last_score),
+          lastScorePeriod: auditPlainText(row.last_score_period, 100),
+        };
+      });
+      const totalModels = positiveInteger(firstCollection.meta.total, models.length);
+      if (!input.modelId && !input.modelName) return {
+        models, totalModels, modelsTruncated: totalModels > models.length,
+        selectedModel: null, score: null, compareScore: null, totalIndicators: null,
+        indicatorOffset: 0, indicators: [], indicatorsTruncated: false,
+      };
+
+      const matches = input.modelId
+        ? models.filter((model) => model.modelId === input.modelId)
+        : models.filter((model) => normalized(model.name) === normalized(input.modelName!));
+      if (matches.length !== 1) throw new CongresError(matches.length ? 'The exact V2 performance model is ambiguous.' : 'The V2 performance model was not found in the accessible catalog.', 'unavailable');
+      const selectedModel = matches[0]!;
+      const dashboardPage = await getPage(`/performance/dashboard/${encodeURIComponent(selectedModel.modelId)}`);
+      if (dashboardPage.component !== 'Performance/Models/Dashboard') throw new CongresError('The V2 performance dashboard page changed.', 'contract');
+      const dashboard = object(dashboardPage.props.dashboard);
+      if (!Array.isArray(dashboard.indicators) || !('score' in dashboard) || !('compareScore' in dashboard)) {
+        throw new CongresError('The V2 performance dashboard response changed; no indicator values were returned.', 'contract');
+      }
+      const allIndicators = dashboard.indicators;
+      const indicators: V2PerformanceIndicator[] = allIndicators.slice(input.indicatorOffset, input.indicatorOffset + input.indicatorLimit).map((value) => {
+        const row = object(value);
+        const indicatorId = text(row.uuid);
+        const name = auditPlainText(row.name, 300);
+        if (!indicatorId || !isUuid(indicatorId) || !name) throw new CongresError('A V2 performance indicator is missing its observed UUID or name.', 'contract');
+        const rawValue = row.value;
+        const safeValue = typeof rawValue === 'string' ? auditPlainText(rawValue, 500) : finiteNumber(rawValue);
+        return {
+          indicatorId, name,
+          area: auditPlainText(row.area, 200),
+          subarea: auditPlainText(row.subarea, 200),
+          sector: auditPlainText(row.sector, 200),
+          score: finiteNumber(row.score),
+          compareScore: finiteNumber(row.compare_score),
+          value: safeValue,
+          valueLabel: auditPlainText(row.value_label, 500),
+          unit: auditPlainText(row.unit, 100),
+          weight: finiteNumber(row.weight),
+          hasTarget: typeof row.has_target === 'boolean' ? row.has_target : null,
+        };
+      });
+      return {
+        models, totalModels, modelsTruncated: totalModels > models.length, selectedModel,
+        score: finiteNumber(dashboard.score), compareScore: finiteNumber(dashboard.compareScore),
+        totalIndicators: allIndicators.length, indicatorOffset: input.indicatorOffset, indicators,
+        indicatorsTruncated: input.indicatorOffset + indicators.length < allIndicators.length,
+      };
+    });
+  }
+
   private async readTaskMailTemplateRows(signal?: AbortSignal): Promise<Array<{ id: string; name: string; scopeId: string | null; fixed: boolean; canClone: boolean | null }>> {
     return this.withSession(signal, async (getPage) => {
       const path = '/admin/mail-templates/task';
@@ -1973,6 +2266,21 @@ export class CongresV2Client {
   }
 
   async getPageStructure(input: { kind: string }, signal?: AbortSignal): Promise<PageStructure> {
+    if (input.kind === 'panels') {
+      return this.withSession(signal, async (getPage) => {
+        const page = await getPage('/admin/panel-structure');
+        if (page.component !== 'Admin/PanelStructure/Show') throw new CongresError('The V2 panel-structure page changed; no structure was returned.', 'contract');
+        if (page.props.canViewList !== true) throw new CongresError('The current account does not have permission to view the V2 panel structure.', 'unavailable');
+        const rows = array(page.props.structure);
+        const columns = rows.length
+          ? Object.keys(object(rows[0])).filter((key) => /^[a-z][a-z0-9_]{0,63}$/i.test(key)).slice(0, 40)
+          : [];
+        return {
+          kind: 'panels', title: 'Estrutura dos painéis', headings: [],
+          tables: [{ columns, rowCount: rows.length }], formFields: [],
+        };
+      });
+    }
     if (input.kind === 'calendars') {
       return this.withSession(signal, async (getPage) => {
         const page = await getPage('/admin/calendar-structure');

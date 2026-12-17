@@ -1,3 +1,23 @@
+# Congres V2 — lacunas catalog-only de leitura e operação — 2026-12-17
+
+## Estado atual
+
+- Reavaliei as 30 operações catalog-only contra os contratos V2 observados. Seis agora têm Tools de leitura executáveis: `projects.open_clone_form` (`congres_get_project_clone_options`), `references.view_panel_structure` (`congres_get_page_structure` com `panels`), `performance.open_model_dashboard` (`congres_get_performance_dashboard`), `mail_templates.open_create_form` (`congres_get_mail_template_form_fields`), `mail_templates.open_update_form` (campos + detalhe) e `mail_templates.open_detail` (`congres_get_mail_template_details`). Foram adicionadas quatro Tools de negócio; a Tool de estrutura existente foi estendida com permissão `canViewList`.
+- As 24 operações restantes continuam catalog-only em [api-inventory.md](../docs/api-inventory.md), com motivo por operação. Incluem alterações sem payload/retorno ou autorização confirmados, rotas sem contrato acessível, uma rota de calendário com 403, agenda/desempenho individual com 404, operações browser-side e remoções sem alvo/reversão segura. Nenhuma rota V1 foi reutilizada como contrato V2.
+- As novas Tools usam paginação/seleção limitada, correspondência exata única e validação estrita do schema. A saída de painel contém somente colunas/contagem; a de desempenho pagina até 100 indicadores e omite séries/histórico/projetos; HTML do modelo de email é identificado como conteúdo externo não confiável. Testes locais usam fixtures e só enviam GETs de negócio.
+- Inventário recalculado: 112 operações, 66 diretas/equivalentes executáveis, 22 alternativas limitadas, 24 catalog-only. O servidor passa a ter 68 Tools de negócio e duas auxiliares.
+- Não enviei POST, PUT, PATCH ou DELETE de negócio, não alterei dados reais, não fiz deploy, push ou publicação. A sessão autenticada expirou durante uma sondagem independente; as rotas dependentes foram interrompidas sem repetição.
+
+## Validação final deste checkpoint
+
+- `npm run test:unit`: 168/168; `npm run typecheck`, `npm run build`, `npm run docs:inventory`, `node --check scripts/smoke.mjs` e `git diff --check` passaram.
+- Graphify incremental code-only: 1.085 nós e 2.713 arestas; sem documentos ou dados externos na extração.
+- `npm run test:mcp` foi bloqueado antes de qualquer request por ausência de `MCP_OAUTH_TEST_TOKEN`; o cliente MCP não executou `initialize`, `tools/list` ou `tools/call` autenticados. Nenhum token foi criado ou registrado.
+- Node.js da validação: 24.22.3; o projeto declara Node 22.x. Os checks locais passaram sob a versão disponível.
+- Revisei o diff e não encontrei credenciais adicionadas. Commit local `468533a`; não publiquei, fiz push ou deploy.
+
+---
+
 # Checkpoint — Tools de CRUD de projetos
 
 Data: 2026-11-27. Escopo: implementar as Tools MCP para consultar opções, criar, editar, copiar e excluir projetos. Sem publicação ou deployment.

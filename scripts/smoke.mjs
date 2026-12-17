@@ -132,7 +132,7 @@ headers['mcp-protocol-version'] = initialized.protocolVersion;
 await rpc('notifications/initialized', {}, true);
 
 const listed = await rpc('tools/list', {});
-assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), ['congres_accessible_capabilities', 'congres_add_project_occurrence', 'congres_check_user_changed_project', 'congres_clone_project', 'congres_count_user_changes', 'congres_create_calendar_configuration', 'congres_create_personal_task', 'congres_create_project', 'congres_create_scope', 'congres_create_task', 'congres_create_user', 'congres_delete_project', 'congres_delete_project_file', 'congres_download_project_file', 'congres_get_calendar_configuration_fields', 'congres_get_mail_templates', 'congres_get_page_structure', 'congres_get_project_create_fields', 'congres_get_project_details', 'congres_get_project_files', 'congres_get_project_history', 'congres_get_project_tag_fields', 'congres_get_reference_catalog', 'congres_get_routines', 'congres_get_scope_create_fields', 'congres_get_tag_catalog', 'congres_get_task_create_fields', 'congres_get_task_details', 'congres_get_user_create_fields', 'congres_get_user_details', 'congres_get_user_history', 'congres_get_user_manager_options', 'congres_get_user_permissions', 'congres_get_work_view', 'congres_manage_mail_templates', 'congres_manage_project_auxiliary_action', 'congres_manage_project_tag_catalog', 'congres_manage_reference_catalog', 'congres_manage_routines', 'congres_manage_task_auxiliary_action', 'congres_manage_user_admin_action', 'congres_search_global', 'congres_search_projects', 'congres_search_tasks', 'congres_search_users', 'congres_set_scope_filter', 'congres_update_own_profile', 'congres_update_project', 'congres_update_project_tags', 'congres_update_task', 'congres_update_user', 'congres_update_user_permission', 'congres_upload_project_file', 'congres_v2_get_project_create_fields', 'congres_v2_get_project_details', 'congres_v2_get_task_create_fields', 'congres_v2_get_task_details', 'congres_v2_get_user_create_fields', 'congres_v2_get_user_details', 'congres_v2_get_work_queue_summary', 'congres_v2_list_person_roles', 'congres_v2_list_scopes', 'congres_v2_search_projects', 'congres_v2_search_tasks', 'congres_v2_search_users', 'integration_status']);
+assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), ['congres_accessible_capabilities', 'congres_add_project_occurrence', 'congres_check_user_changed_project', 'congres_clone_project', 'congres_count_user_changes', 'congres_create_calendar_configuration', 'congres_create_personal_task', 'congres_create_project', 'congres_create_scope', 'congres_create_task', 'congres_create_user', 'congres_delete_project', 'congres_delete_project_file', 'congres_download_project_file', 'congres_get_calendar_configuration_fields', 'congres_get_mail_template_details', 'congres_get_mail_template_form_fields', 'congres_get_mail_templates', 'congres_get_page_structure', 'congres_get_performance_dashboard', 'congres_get_project_clone_options', 'congres_get_project_create_fields', 'congres_get_project_details', 'congres_get_project_files', 'congres_get_project_history', 'congres_get_project_tag_fields', 'congres_get_reference_catalog', 'congres_get_routines', 'congres_get_scope_create_fields', 'congres_get_tag_catalog', 'congres_get_task_create_fields', 'congres_get_task_details', 'congres_get_user_create_fields', 'congres_get_user_details', 'congres_get_user_history', 'congres_get_user_manager_options', 'congres_get_user_permissions', 'congres_get_work_view', 'congres_manage_mail_templates', 'congres_manage_project_auxiliary_action', 'congres_manage_project_tag_catalog', 'congres_manage_reference_catalog', 'congres_manage_routines', 'congres_manage_task_auxiliary_action', 'congres_manage_user_admin_action', 'congres_search_global', 'congres_search_projects', 'congres_search_tasks', 'congres_search_users', 'congres_set_scope_filter', 'congres_update_own_profile', 'congres_update_project', 'congres_update_project_tags', 'congres_update_task', 'congres_update_user', 'congres_update_user_permission', 'congres_upload_project_file', 'congres_v2_get_project_create_fields', 'congres_v2_get_project_details', 'congres_v2_get_task_create_fields', 'congres_v2_get_task_details', 'congres_v2_get_user_create_fields', 'congres_v2_get_user_details', 'congres_v2_get_work_queue_summary', 'congres_v2_list_person_roles', 'congres_v2_list_scopes', 'congres_v2_search_projects', 'congres_v2_search_tasks', 'congres_v2_search_users', 'integration_status']);
 assert(listed.tools.every((tool) => tool.title && tool.description && tool.inputSchema && tool.outputSchema && tool.annotations));
 const writeTools = listed.tools.filter((tool) => tool.annotations.readOnlyHint === false);
 assert.equal(writeTools.length, 25, 'Expected all 25 write Tools to advertise their behavior');
@@ -148,7 +148,7 @@ for (const tool of writeTools) {
   assert(confirmIsRequired(tool.inputSchema), `${tool.name} must require confirm=true in every input variant`);
 }
 const v2Tools = listed.tools.filter((tool) => tool.name.startsWith('congres_v2_'));
-assert.equal(listed.tools.length, 66, 'Expected 64 business Tools and two utilities');
+assert.equal(listed.tools.length, 70, 'Expected 68 business Tools and two utilities');
 assert.equal(v2Tools.length, 12, 'Expected twelve read-only Congres V2 Tools');
 assert(v2Tools.every((tool) => tool.annotations?.readOnlyHint === true));
 const v2ProjectSearch = listed.tools.find((tool) => tool.name === 'congres_v2_search_projects');
@@ -227,6 +227,15 @@ const projectUploadTool = listed.tools.find((tool) => tool.name === 'congres_upl
 assert(projectUploadTool && projectUploadTool.inputSchema.properties.contentBase64 && projectUploadTool.inputSchema.properties.fileName && projectUploadTool.inputSchema.properties.confirm);
 const pageStructureTool = listed.tools.find((tool) => tool.name === 'congres_get_page_structure');
 assert(pageStructureTool && pageStructureTool.inputSchema.properties.kind);
+assert(pageStructureTool.inputSchema.properties.kind.enum.includes('panels'));
+const cloneOptionsTool = listed.tools.find((tool) => tool.name === 'congres_get_project_clone_options');
+assert(cloneOptionsTool && cloneOptionsTool.inputSchema.properties.projectId && cloneOptionsTool.outputSchema.properties.targetScopes);
+const performanceDashboardTool = listed.tools.find((tool) => tool.name === 'congres_get_performance_dashboard');
+assert(performanceDashboardTool && performanceDashboardTool.inputSchema.properties.indicatorOffset && performanceDashboardTool.outputSchema.properties.indicators);
+const mailTemplateFormTool = listed.tools.find((tool) => tool.name === 'congres_get_mail_template_form_fields');
+assert(mailTemplateFormTool && mailTemplateFormTool.outputSchema.properties.fields && mailTemplateFormTool.outputSchema.properties.canSelectGlobal);
+const mailTemplateDetailsTool = listed.tools.find((tool) => tool.name === 'congres_get_mail_template_details');
+assert(mailTemplateDetailsTool && mailTemplateDetailsTool.inputSchema.properties.templateName && mailTemplateDetailsTool.outputSchema.properties.bodyHtml);
 const mailTemplatesTool = listed.tools.find((tool) => tool.name === 'congres_get_mail_templates');
 assert(mailTemplatesTool && mailTemplatesTool.outputSchema.properties.templates);
 const projectCreateTool = listed.tools.find((tool) => tool.name === 'congres_create_project');
@@ -264,8 +273,8 @@ assert(!called.isError && called.content.length > 0);
 assert.deepEqual(called.structuredContent, {
   server: 'ready',
   upstreamCredentialsConfigured: Boolean((process.env.USUARIO_CONGRES || process.env.CONGRES_USERNAME) && (process.env.PASSWORD_CONGRES || process.env.CONGRES_PASSWORD)),
-  businessTools: 64,
-  v2ImplementedBusinessTools: 64,
+  businessTools: 68,
+  v2ImplementedBusinessTools: 68,
   unavailableBusinessTools: 0,
   congresV3ContractConfirmed: false,
   writesEnabled: true,
@@ -569,4 +578,4 @@ if (process.env.CONGRES_MCP_LIVE === '1') {
 
 console.log(process.env.CONGRES_MCP_LIVE === '1'
   ? 'MCP smoke: endpoint privado, handshake e leituras autenticadas limitadas passaram; nenhuma escrita de negócio foi executada.'
-  : 'MCP smoke: auth, Origin, limite de corpo, tools/list (66), contratos (25 escritas com confirmação) e validação de chamadas passaram. Use CONGRES_MCP_LIVE=1 para leituras autenticadas limitadas.');
+  : 'MCP smoke: auth, Origin, limite de corpo, tools/list (70), contratos (25 escritas com confirmação) e validação de chamadas passaram. Use CONGRES_MCP_LIVE=1 para leituras autenticadas limitadas.');

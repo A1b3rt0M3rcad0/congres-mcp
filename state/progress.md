@@ -1,3 +1,16 @@
+# Multiusuário — etapa 2/5: login Google e frontend — 2026-12-18
+
+## Estado
+
+- Branch da issue #2: `feat/google-login-frontend`, baseada em `master` depois do merge da etapa 1. A aplicação web usa `@auth0/nextjs-auth0` oficial compatível com Next.js 16, com `proxy.ts`, home, página privada de conta e página para configurar conta Congres.
+- A conexão `google-oauth2` e o mesmo tenant de `MCP_OAUTH_ISSUER` são fixos no servidor. A URL `APP_BASE_URL` é obrigatória, HTTPS fora de localhost e usada para callback/redirect sem confiar no Host recebido. Sessão e cookie de transação têm `HttpOnly`, `SameSite=Lax` e `Secure` em HTTPS. O SDK gerencia state, nonce, PKCE e logout.
+- O upsert só recebe `sub`, nome e email da sessão Auth0 obtida no servidor. Nenhum identificador de dono é lido do browser; e-mail/nome ficam como dados de exibição. Sem configuração Auth0, `/account` falha fechado com 503; sem sessão válida, páginas de conta redirecionam para a home.
+- A aplicação web deve ser Regular Web Application separada do cliente SPA ChatGPT, com conexão Google habilitada no painel e URLs exatas. Detalhes e variáveis estão em `docs/auth-google.md`; `.env.example` lista só nomes vazios.
+- Testes da etapa cobrem opções de cookies e Google, origem fixa, callback ausente/inválido, emissão de code flow com PKCE/state/nonce, rejeição de Host encaminhado, upsert por `user.sub`, ausência de sessão e bloqueio da rota privada sem configuração. `npm run typecheck`, `npm run test:unit` (188/188), `npm run build`, smoke local sem sessão e `git diff --check` passaram. Graphify code-only foi atualizado para 1.250 nós e 3.083 arestas.
+- **Bloqueio de validação live:** as variáveis Auth0, a conexão Google do tenant e os secrets Turso não estão disponíveis neste executor. Não foi possível concluir login Google real ou confirmar gravação na base Turso. Nenhum dado externo foi alterado e não houve deployment. A ativação real depende das configurações em `docs/auth-google.md`.
+
+---
+
 # Multiusuário — etapa 1/5: base Turso e cofre Congres — 2026-12-18
 
 ## Estado

@@ -26,6 +26,7 @@ const TEMPLATE_TWO_UUID = 'e23e4567-e89b-12d3-a456-426614174000';
 const NEW_TEMPLATE_UUID = 'f23e4567-e89b-12d3-a456-426614174000';
 const NEW_ROLE_UUID = '023e4567-e89b-12d3-a456-426614174001';
 const NEW_PROJECT_UUID = '123e4567-e89b-12d3-a456-426614174001';
+const NEW_PROJECT_STEP_UUID = '133e4567-e89b-12d3-a456-426614174001';
 const SHARE_LINK_UUID = '223e4567-e89b-12d3-a456-426614174001';
 const PERSONAL_TASK_UUID = '323e4567-e89b-12d3-a456-426614174001';
 const ROUTINE_UUID = '423e4567-e89b-12d3-a456-426614174001';
@@ -145,11 +146,18 @@ function scopeFilterFixture(options: { ignorePatch?: boolean; initialScope?: str
   return { fetcher, calls, get loginPosts() { return loginPosts; }, get selectedScope() { return selectedScope; } };
 }
 
-function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canViewLastAccess?: boolean; mismatchedProjectId?: boolean; taskCanEdit?: boolean; userCanEdit?: boolean; userCanEditScope?: boolean; userCanEditUsername?: boolean; administersUsers?: boolean; canCreateCalendar?: boolean; canViewPanelStructure?: boolean; permissionCanEdit?: boolean; permissionCanDelete?: boolean; canToggleStatus?: boolean; canToggleClientAdmin?: boolean; canToggleKeyPerson?: boolean; canToggleMcpAccess?: boolean; canSendCredentials?: boolean; authUserId?: string } = {}) {
+function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canViewLastAccess?: boolean; mismatchedProjectId?: boolean; taskCanEdit?: boolean; taskCanSendEmail?: boolean; projectCanUpdate?: boolean; scopeCanUpdate?: boolean; userCanEdit?: boolean; userCanEditScope?: boolean; userCanEditUsername?: boolean; administersUsers?: boolean; canCreateCalendar?: boolean; canViewPanelStructure?: boolean; permissionCanEdit?: boolean; permissionCanDelete?: boolean; canToggleStatus?: boolean; canToggleClientAdmin?: boolean; canToggleKeyPerson?: boolean; canToggleMcpAccess?: boolean; canSendCredentials?: boolean; authUserId?: string } = {}) {
   const calls: Call[] = [];
   let loginPosts = 0;
   const scopes = [{ id: 'scope-1', uuid: 'scope-1', name: 'GAB' }, { id: 'scope-2', uuid: 'scope-2', name: 'Banco de Projetos' }];
   const scopeRows: Array<Record<string, unknown>> = [{ uuid: SCOPE_UUID, name: 'GAB', parent_name: 'Prefeitura', projects_count: 12, tasks_count: 5, users_count: 3, can_receive_task_from_all: true }];
+  let scopeName = 'GAB';
+  let scopeReceivesAllTasks = true;
+  const scopePermissions = { can_update: options.scopeCanUpdate ?? true, can_delete: true, can_view_history: true };
+  const projectStages: Array<{ uuid: string; name: string }> = [
+    { uuid: '143e4567-e89b-12d3-a456-426614174001', name: 'Etapa sintética A' },
+    { uuid: '153e4567-e89b-12d3-a456-426614174001', name: 'Etapa sintética B' },
+  ];
   const calendarStructureRows: Array<Record<string, unknown>> = [{ uuid: SCOPE_UUID, name: 'GAB', parent_uuid: null, acting_as_uuid: null, can_receive_task_from_all: true }];
   const personRoles: Array<Record<string, unknown>> = [{ uuid: ROLE_UUID, name: 'Gerente', active: true, count: 4 }];
   const projectOptions = {
@@ -254,9 +262,29 @@ function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canVie
     }), { status: 200, headers: { 'content-type': 'text/html' } });
     if (url.pathname === `/project/projects/${PROJECT_UUID}` && method === 'GET') return new Response(page('Project/Projects/Show', {
       project: { uuid: PROJECT_UUID, name: 'Projeto de teste de anexos' },
+      overview: { stages: projectStages.map((stage) => ({ ...stage, total: 0 })) },
       attachments: attachments.map((item) => ({ ...item })),
-      permissions: { manageAttachments: true },
+      permissions: { update: options.projectCanUpdate ?? true, manageAttachments: true },
     }), { status: 200, headers: { 'content-type': 'text/html' } });
+    if (url.pathname === `/project/projects/${PROJECT_UUID}/steps` && method === 'POST') {
+      const payload = JSON.parse(body ?? '{}') as Record<string, unknown>;
+      assert.deepEqual(payload, { name: 'Etapa sintética C', parent_uuid: null });
+      projectStages.push({ uuid: NEW_PROJECT_STEP_UUID, name: String(payload.name) });
+      return json({ ok: true }, 201);
+    }
+    if (url.pathname === `/project/projects/${PROJECT_UUID}/steps/reorder` && method === 'PATCH') {
+      const payload = JSON.parse(body ?? '{}') as { order?: string[] };
+      assert.ok(Array.isArray(payload.order));
+      projectStages.sort((left, right) => payload.order!.indexOf(left.uuid) - payload.order!.indexOf(right.uuid));
+      return json({ ok: true });
+    }
+    const projectStepFieldMatch = url.pathname.match(new RegExp(`^/project/projects/${PROJECT_UUID}/steps/([0-9a-f-]+)/field$`, 'i'));
+    if (projectStepFieldMatch && method === 'PATCH') {
+      const step = projectStages.find((value) => value.uuid === projectStepFieldMatch[1]);
+      const payload = JSON.parse(body ?? '{}') as { field?: string; value?: unknown };
+      if (step && payload.field === 'name') step.name = String(payload.value);
+      return json({ field: payload.field, value: payload.value });
+    }
     if (url.pathname.startsWith('/attachments/') && method === 'GET') {
       const id = url.pathname.slice('/attachments/'.length);
       const file = attachmentBytes.get(id);
@@ -297,7 +325,7 @@ function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canVie
     if (url.pathname === `/project/projects/${PROJECT_UUID}/data`) return json({
       project: { ...projectRow, ...(options.mismatchedProjectId ? { uuid: '423e4567-e89b-12d3-a456-426614174000' } : {}), body: '<p><strong>Descrição colorida</strong></p>', end_expected: '2027-01-01', end: null },
       form: { project: { body: '<p><strong>Descrição colorida</strong></p>' }, options: { statuses: projectOptions.statuses, priorities: projectOptions.priorities }, validationRules: { tag_uuids: [], 'tag_uuids.*': [] } },
-      permissions: { update: true, delete: false, manageAttachments: true },
+      permissions: { update: options.projectCanUpdate ?? true, delete: false, manageAttachments: true },
     });
     if (url.pathname === '/task/tasks' && method === 'GET') {
       const row = { ...taskRecord, source: null, project: null, deadline_at: taskRecord.deadline_at ?? '2026-12-07' };
@@ -310,7 +338,11 @@ function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canVie
       attachments: taskAttachments.map((attachment) => ({ ...attachment })),
       statuses: [{ id: 'task-status-1', name: 'Pendente' }, { id: 'task-status-2', name: 'Em andamento' }],
       priorities: [{ id: 2, name: 'Normal' }, { id: 3, name: 'Alta' }],
-      permissions: { edit: options.taskCanEdit ?? true, changeStatus: options.taskCanEdit ?? true, delete: false, pick: true, manageAttachments: true },
+      permissions: { edit: options.taskCanEdit ?? true, changeStatus: options.taskCanEdit ?? true, sendEmail: options.taskCanSendEmail ?? true, delete: false, pick: true, manageAttachments: true },
+    });
+    if (url.pathname === `/task/tasks/${TASK_UUID}/email/options` && method === 'GET') return json({
+      templates: [{ uuid: TEMPLATE_ONE_UUID, name: 'Aviso sintético', subject: 'Atualização da tarefa', body: '<p>Conteúdo não exposto pela Tool</p>' }],
+      attachments: [], clips: [{ label: 'Identificação', tag: 'identificacao' }],
     });
     if (url.pathname === `/task/tasks/${TASK_UUID}/pick` && method === 'POST') return json({ ok: true });
     if (url.pathname === `/attachments/task/${TASK_UUID}` && method === 'POST') {
@@ -433,6 +465,16 @@ function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canVie
         parentScopes: [{ uuid: SCOPE_UUID, name: 'GAB' }],
         administersUsers: options.administersUsers ?? true,
       }), { status: 200, headers: { 'content-type': 'text/html' } });
+    }
+    if (url.pathname === `/admin/scopes/${SCOPE_UUID}` && method === 'GET') return json({
+      uuid: SCOPE_UUID, name: scopeName, parent_uuid: null, can_receive_task_from_all: scopeReceivesAllTasks,
+      counts: { projects: 12, tasks: 5, users: 3 }, permissions: scopePermissions,
+    });
+    if (url.pathname === `/admin/scopes/${SCOPE_UUID}/inline-update` && method === 'PATCH') {
+      const payload = JSON.parse(body ?? '{}') as Record<string, unknown>;
+      if (typeof payload.name === 'string') { scopeName = payload.name; scopeRows[0]!.name = scopeName; }
+      if (typeof payload.can_receive_task_from_all === 'boolean') scopeReceivesAllTasks = payload.can_receive_task_from_all;
+      return json({ ok: true });
     }
     if (url.pathname === '/admin/scopes' && method === 'POST') {
       const payload = JSON.parse(body ?? '{}') as Record<string, unknown>;
@@ -760,6 +802,65 @@ test('V2 project detail preserves rich description content and permission flags'
   assert.equal(result.sector, 'GAB');
 });
 
+test('V2 project stages are readable and create, rename, and reorder use observed contracts with read-back', async () => {
+  const fixture = fixtureFetch();
+  const client = new CongresV2Client(fixture.fetcher, env);
+  const before = await client.getProjectSteps({ projectId: PROJECT_UUID });
+  assert.equal(before.canUpdate, true);
+  assert.deepEqual(before.steps.map(({ name }) => name), ['Etapa sintética A', 'Etapa sintética B']);
+
+  const created = await client.manageProjectSteps({
+    action: 'create', projectId: PROJECT_UUID, projectName: 'Projeto de teste de anexos', stepName: 'Etapa sintética C', confirm: true,
+  });
+  assert.deepEqual(created, {
+    action: 'create', projectId: PROJECT_UUID, projectName: 'Projeto de teste de anexos',
+    stepId: NEW_PROJECT_STEP_UUID, stepName: 'Etapa sintética C', verified: true,
+  });
+  const post = fixture.calls.find((call) => call.path === `/project/projects/${PROJECT_UUID}/steps` && call.method === 'POST');
+  assert.ok(post);
+  assert.deepEqual(JSON.parse(post.body ?? '{}'), { name: 'Etapa sintética C', parent_uuid: null });
+
+  const renamed = await client.manageProjectSteps({
+    action: 'rename', projectId: PROJECT_UUID, projectName: 'Projeto de teste de anexos',
+    stepId: NEW_PROJECT_STEP_UUID, newName: 'Etapa sintética C renomeada', confirm: true,
+  });
+  assert.equal(renamed.stepName, 'Etapa sintética C renomeada');
+  const rename = fixture.calls.find((call) => call.path === `/project/projects/${PROJECT_UUID}/steps/${NEW_PROJECT_STEP_UUID}/field` && call.method === 'PATCH');
+  assert.ok(rename);
+  assert.deepEqual(JSON.parse(rename.body ?? '{}'), { field: 'name', value: 'Etapa sintética C renomeada' });
+
+  const orderedIds = [NEW_PROJECT_STEP_UUID, before.steps[0]!.stepId, before.steps[1]!.stepId];
+  const reordered = await client.manageProjectSteps({
+    action: 'reorder', projectId: PROJECT_UUID, projectName: 'Projeto de teste de anexos', stepIds: orderedIds, confirm: true,
+  });
+  assert.equal(reordered.verified, true);
+  assert.deepEqual(reordered.orderedStepIds, orderedIds);
+  const reorder = fixture.calls.find((call) => call.path === `/project/projects/${PROJECT_UUID}/steps/reorder` && call.method === 'PATCH');
+  assert.ok(reorder);
+  assert.deepEqual(JSON.parse(reorder.body ?? '{}'), { order: orderedIds });
+  assert.equal(fixture.calls.filter((call) => call.path.startsWith(`/project/projects/${PROJECT_UUID}/steps`) && call.method !== 'GET').length, 3);
+});
+
+test('V2 project stage mutations require the exact project, explicit confirmation, and update permission', async () => {
+  const denied = fixtureFetch({ projectCanUpdate: false });
+  await assert.rejects(new CongresV2Client(denied.fetcher, env).manageProjectSteps({
+    action: 'create', projectId: PROJECT_UUID, projectName: 'Projeto de teste de anexos', stepName: 'Etapa sem autorização', confirm: true,
+  }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
+  assert.equal(denied.calls.some((call) => call.path.endsWith('/steps') && call.method === 'POST'), false);
+
+  const wrongName = fixtureFetch();
+  await assert.rejects(new CongresV2Client(wrongName.fetcher, env).manageProjectSteps({
+    action: 'create', projectId: PROJECT_UUID, projectName: 'Projeto diferente', stepName: 'Etapa não enviada', confirm: true,
+  }), (error: unknown) => error instanceof CongresError && error.code === 'contract');
+  assert.equal(wrongName.calls.some((call) => call.path.endsWith('/steps') && call.method === 'POST'), false);
+
+  const unconfirmed = fixtureFetch();
+  await assert.rejects(new CongresV2Client(unconfirmed.fetcher, env).manageProjectSteps({
+    action: 'create', projectId: PROJECT_UUID, projectName: 'Projeto de teste de anexos', stepName: 'Etapa não enviada', confirm: false,
+  } as never), (error: unknown) => error instanceof CongresError && error.code === 'contract');
+  assert.equal(unconfirmed.calls.length, 0);
+});
+
 test('V2 tag catalog returns confirmed groups without exposing internal UUIDs', async () => {
   const fixture = projectMutationFixture();
   const result = await new CongresV2Client(fixture.fetcher, env).getTagCatalog({ module: 'project' });
@@ -906,6 +1007,24 @@ test('V2 task list, detail, and create fields retain page totals and omit form t
   assert.ok(fields.fields.includes('name'));
   assert.equal(JSON.stringify(fields).includes('must-not-escape'), false);
   assert.equal(JSON.stringify(fields).includes('draftToken'), false);
+});
+
+test('V2 task email options require the per-task permission and return only safe labels', async () => {
+  const fixture = fixtureFetch();
+  const result = await new CongresV2Client(fixture.fetcher, env).getTaskEmailOptions({ taskId: TASK_UUID });
+  assert.deepEqual(result, {
+    taskId: TASK_UUID, taskName: 'Tarefa sintética',
+    templates: [{ name: 'Aviso sintético', subject: 'Atualização da tarefa' }], templateCount: 1,
+    attachmentCount: 0, clips: [{ label: 'Identificação', tag: 'identificacao' }], modes: ['individual', 'coletivo'],
+  });
+  const serialized = JSON.stringify(result);
+  assert.equal(serialized.includes(TEMPLATE_ONE_UUID), false);
+  assert.equal(serialized.includes('Conteúdo não exposto pela Tool'), false);
+  assert.deepEqual(fixture.calls.filter((call) => call.path.includes('/email/options')).map(({ method }) => method), ['GET']);
+
+  const denied = fixtureFetch({ taskCanSendEmail: false });
+  await assert.rejects(new CongresV2Client(denied.fetcher, env).getTaskEmailOptions({ taskId: TASK_UUID }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
+  assert.equal(denied.calls.some((call) => call.path.endsWith('/email/options')), false);
 });
 
 test('V2 task update uses the observed single-field PATCH contract and verifies by a separate GET', async () => {
@@ -1361,6 +1480,45 @@ test('V2 scope creation refuses an existing name and absent administration permi
   const denied = fixtureFetch({ administersUsers: false });
   await assert.rejects(new CongresV2Client(denied.fetcher, env).createScope({ scopeName: 'Setor novo', confirm: true }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
   assert.equal(denied.calls.some((call) => call.path === '/admin/scopes' && call.method === 'POST'), false);
+});
+
+test('V2 scope update changes one permitted field and verifies it through the scope detail read-back', async () => {
+  const fixture = fixtureFetch();
+  const client = new CongresV2Client(fixture.fetcher, env);
+  const renamed = await client.updateScope({ scopeId: SCOPE_UUID, currentName: 'GAB', newName: 'GAB Atualizado', confirm: true });
+  assert.deepEqual(renamed, { scopeId: SCOPE_UUID, scopeName: 'GAB Atualizado', updatedField: 'name', verified: true });
+  const patch = fixture.calls.find((call) => call.path === `/admin/scopes/${SCOPE_UUID}/inline-update` && call.method === 'PATCH');
+  assert.ok(patch);
+  assert.deepEqual(JSON.parse(patch.body ?? '{}'), { name: 'GAB Atualizado' });
+  assert.equal(fixture.calls.filter((call) => call.path === `/admin/scopes/${SCOPE_UUID}` && call.method === 'GET').length, 2);
+
+  const flagFixture = fixtureFetch();
+  const flagResult = await new CongresV2Client(flagFixture.fetcher, env).updateScope({
+    scopeId: SCOPE_UUID, currentName: 'GAB', canReceiveTasksFromAll: false, confirm: true,
+  });
+  assert.deepEqual(flagResult, { scopeId: SCOPE_UUID, scopeName: 'GAB', updatedField: 'can_receive_task_from_all', verified: true });
+  const flagPatch = flagFixture.calls.find((call) => call.path === `/admin/scopes/${SCOPE_UUID}/inline-update` && call.method === 'PATCH');
+  assert.deepEqual(JSON.parse(flagPatch?.body ?? '{}'), { can_receive_task_from_all: false });
+});
+
+test('V2 scope update refuses missing permission, mismatched identity, multiple fields, or missing confirmation before PATCH', async () => {
+  const denied = fixtureFetch({ scopeCanUpdate: false });
+  await assert.rejects(new CongresV2Client(denied.fetcher, env).updateScope({ scopeId: SCOPE_UUID, currentName: 'GAB', newName: 'Novo nome', confirm: true }), (error: unknown) => error instanceof CongresError && error.code === 'unavailable');
+  assert.equal(denied.calls.some((call) => call.method === 'PATCH'), false);
+
+  const mismatch = fixtureFetch();
+  await assert.rejects(new CongresV2Client(mismatch.fetcher, env).updateScope({ scopeId: SCOPE_UUID, currentName: 'Outro setor', newName: 'Novo nome', confirm: true }), (error: unknown) => error instanceof CongresError && error.code === 'contract');
+  assert.equal(mismatch.calls.some((call) => call.method === 'PATCH'), false);
+
+  const invalid = fixtureFetch();
+  await assert.rejects(new CongresV2Client(invalid.fetcher, env).updateScope({
+    scopeId: SCOPE_UUID, currentName: 'GAB', newName: 'Novo nome', canReceiveTasksFromAll: false, confirm: true,
+  } as never), (error: unknown) => error instanceof CongresError && error.code === 'contract');
+  assert.equal(invalid.calls.length, 0);
+
+  const unconfirmed = fixtureFetch();
+  await assert.rejects(new CongresV2Client(unconfirmed.fetcher, env).updateScope({ scopeId: SCOPE_UUID, currentName: 'GAB', newName: 'Novo nome', confirm: false } as never), (error: unknown) => error instanceof CongresError && error.code === 'contract');
+  assert.equal(unconfirmed.calls.length, 0);
 });
 
 test('V2 calendar configuration fields use the agenda form and bounded city/owner lookups', async () => {

@@ -132,11 +132,11 @@ headers['mcp-protocol-version'] = initialized.protocolVersion;
 await rpc('notifications/initialized', {}, true);
 
 const listed = await rpc('tools/list', {});
-assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), ['congres_accessible_capabilities', 'congres_add_project_occurrence', 'congres_check_user_changed_project', 'congres_clone_project', 'congres_count_user_changes', 'congres_create_calendar_configuration', 'congres_create_personal_task', 'congres_create_project', 'congres_create_scope', 'congres_create_task', 'congres_create_user', 'congres_delete_project', 'congres_delete_project_file', 'congres_download_project_file', 'congres_get_calendar_configuration_fields', 'congres_get_mail_template_details', 'congres_get_mail_template_form_fields', 'congres_get_mail_templates', 'congres_get_page_structure', 'congres_get_performance_dashboard', 'congres_get_project_clone_options', 'congres_get_project_create_fields', 'congres_get_project_details', 'congres_get_project_files', 'congres_get_project_history', 'congres_get_project_tag_fields', 'congres_get_reference_catalog', 'congres_get_routines', 'congres_get_scope_create_fields', 'congres_get_tag_catalog', 'congres_get_task_create_fields', 'congres_get_task_details', 'congres_get_user_create_fields', 'congres_get_user_details', 'congres_get_user_history', 'congres_get_user_manager_options', 'congres_get_user_permissions', 'congres_get_work_view', 'congres_manage_mail_templates', 'congres_manage_project_auxiliary_action', 'congres_manage_project_tag_catalog', 'congres_manage_reference_catalog', 'congres_manage_routines', 'congres_manage_task_auxiliary_action', 'congres_manage_user_admin_action', 'congres_search_global', 'congres_search_projects', 'congres_search_tasks', 'congres_search_users', 'congres_set_scope_filter', 'congres_update_own_profile', 'congres_update_project', 'congres_update_project_tags', 'congres_update_task', 'congres_update_user', 'congres_update_user_permission', 'congres_upload_project_file', 'congres_v2_get_project_create_fields', 'congres_v2_get_project_details', 'congres_v2_get_task_create_fields', 'congres_v2_get_task_details', 'congres_v2_get_user_create_fields', 'congres_v2_get_user_details', 'congres_v2_get_work_queue_summary', 'congres_v2_list_person_roles', 'congres_v2_list_scopes', 'congres_v2_search_projects', 'congres_v2_search_tasks', 'congres_v2_search_users', 'integration_status']);
+assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), ['congres_accessible_capabilities', 'congres_add_project_occurrence', 'congres_check_user_changed_project', 'congres_clone_project', 'congres_count_user_changes', 'congres_create_calendar_configuration', 'congres_create_personal_task', 'congres_create_project', 'congres_create_scope', 'congres_create_task', 'congres_create_user', 'congres_delete_project', 'congres_delete_project_file', 'congres_download_project_file', 'congres_get_calendar_configuration_fields', 'congres_get_mail_template_details', 'congres_get_mail_template_form_fields', 'congres_get_mail_templates', 'congres_get_page_structure', 'congres_get_performance_dashboard', 'congres_get_project_clone_options', 'congres_get_project_create_fields', 'congres_get_project_details', 'congres_get_project_files', 'congres_get_project_history', 'congres_get_project_tag_fields', 'congres_get_reference_catalog', 'congres_get_routines', 'congres_get_scope_create_fields', 'congres_get_tag_catalog', 'congres_get_task_create_fields', 'congres_get_task_details', 'congres_get_user_create_fields', 'congres_get_user_details', 'congres_get_user_history', 'congres_get_user_manager_options', 'congres_get_user_permissions', 'congres_get_work_view', 'congres_manage_mail_templates', 'congres_manage_project_auxiliary_action', 'congres_manage_project_tag_catalog', 'congres_manage_reference_catalog', 'congres_manage_routines', 'congres_manage_task_auxiliary_action', 'congres_manage_user_admin_action', 'congres_search_global', 'congres_search_projects', 'congres_search_tasks', 'congres_search_users', 'congres_set_scope_filter', 'congres_update_own_profile', 'congres_update_project', 'congres_update_project_tags', 'congres_update_task', 'congres_update_user', 'congres_update_user_permission', 'congres_upload_project_file', 'congres_v2_get_project_create_fields', 'congres_v2_get_project_details', 'congres_v2_get_project_steps', 'congres_v2_get_task_create_fields', 'congres_v2_get_task_details', 'congres_v2_get_task_email_options', 'congres_v2_get_user_create_fields', 'congres_v2_get_user_details', 'congres_v2_get_work_queue_summary', 'congres_v2_list_person_roles', 'congres_v2_list_scopes', 'congres_v2_manage_project_steps', 'congres_v2_search_projects', 'congres_v2_search_tasks', 'congres_v2_search_users', 'congres_v2_update_scope', 'integration_status']);
 assert(listed.tools.every((tool) => tool.title && tool.description && tool.inputSchema && tool.outputSchema && tool.annotations));
 const writeTools = listed.tools.filter((tool) => tool.annotations.readOnlyHint === false);
-assert.equal(writeTools.length, 25, 'Expected all 25 write Tools to advertise their behavior');
-assert.equal(listed.tools.filter((tool) => tool.annotations.readOnlyHint === true).length, 41);
+assert.equal(writeTools.length, 27, 'Expected all 27 write Tools to advertise their behavior');
+assert.equal(listed.tools.filter((tool) => tool.annotations.readOnlyHint === true).length, 43);
 function confirmIsRequired(schema) {
   const branches = [...(schema.oneOf ?? []), ...(schema.anyOf ?? [])];
   if (branches.length) return branches.every(confirmIsRequired);
@@ -148,9 +148,18 @@ for (const tool of writeTools) {
   assert(confirmIsRequired(tool.inputSchema), `${tool.name} must require confirm=true in every input variant`);
 }
 const v2Tools = listed.tools.filter((tool) => tool.name.startsWith('congres_v2_'));
-assert.equal(listed.tools.length, 70, 'Expected 68 business Tools and two utilities');
-assert.equal(v2Tools.length, 12, 'Expected twelve read-only Congres V2 Tools');
-assert(v2Tools.every((tool) => tool.annotations?.readOnlyHint === true));
+assert.equal(listed.tools.length, 74, 'Expected 72 business Tools and two utilities');
+assert.equal(v2Tools.length, 16, 'Expected sixteen Congres V2 Tools');
+assert.equal(v2Tools.filter((tool) => tool.annotations?.readOnlyHint === true).length, 14);
+assert.equal(v2Tools.filter((tool) => tool.annotations?.readOnlyHint === false).length, 2);
+const projectStepsRead = listed.tools.find((tool) => tool.name === 'congres_v2_get_project_steps');
+assert(projectStepsRead?.inputSchema.properties.projectId && projectStepsRead.outputSchema.properties.steps && projectStepsRead.outputSchema.properties.canUpdate);
+const projectStepsWrite = listed.tools.find((tool) => tool.name === 'congres_v2_manage_project_steps');
+assert(projectStepsWrite?.inputSchema.oneOf?.length === 3 && projectStepsWrite.inputSchema.oneOf.every((action) => action.properties?.confirm?.const === true));
+const scopeUpdate = listed.tools.find((tool) => tool.name === 'congres_v2_update_scope');
+assert(scopeUpdate?.inputSchema.properties.scopeId && scopeUpdate.inputSchema.properties.currentName && scopeUpdate.inputSchema.properties.confirm?.const === true);
+const taskEmailOptions = listed.tools.find((tool) => tool.name === 'congres_v2_get_task_email_options');
+assert(taskEmailOptions?.inputSchema.properties.taskId && taskEmailOptions.outputSchema.properties.templates && taskEmailOptions.annotations.readOnlyHint === true);
 const v2ProjectSearch = listed.tools.find((tool) => tool.name === 'congres_v2_search_projects');
 assert(v2ProjectSearch?.outputSchema.properties.total && v2ProjectSearch.outputSchema.properties.totalPages);
 const v2UserDetails = listed.tools.find((tool) => tool.name === 'congres_v2_get_user_details');
@@ -273,8 +282,8 @@ assert(!called.isError && called.content.length > 0);
 assert.deepEqual(called.structuredContent, {
   server: 'ready',
   upstreamCredentialsConfigured: Boolean((process.env.USUARIO_CONGRES || process.env.CONGRES_USERNAME) && (process.env.PASSWORD_CONGRES || process.env.CONGRES_PASSWORD)),
-  businessTools: 68,
-  v2ImplementedBusinessTools: 68,
+  businessTools: 72,
+  v2ImplementedBusinessTools: 72,
   unavailableBusinessTools: 0,
   congresV3ContractConfirmed: false,
   writesEnabled: true,
@@ -287,6 +296,8 @@ const invalidArguments = await rpc('tools/call', {
 assert.equal(invalidArguments.isError, true);
 
 const unconfirmedWrites = [
+  ['congres_v2_manage_project_steps', { action: 'create', projectId: '123e4567-e89b-12d3-a456-426614174000', projectName: 'Synthetic project', stepName: 'Synthetic step' }],
+  ['congres_v2_update_scope', { scopeId: '123e4567-e89b-12d3-a456-426614174000', currentName: 'Synthetic scope', newName: 'Renamed scope' }],
   ['congres_create_project', { projectName: 'Unauthorized write check', description: 'Safe synthetic description', startDate: '2026-11-27', manager: 'manager', scope: 'scope', status: 'draft', priority: 'normal' }],
   ['congres_clone_project', { projectName: 'Source project', copyName: 'Copy project' }],
   ['congres_delete_project', { projectName: 'Project to delete' }],

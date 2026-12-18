@@ -51,7 +51,7 @@ import {
   type ResponseEvidence,
   credentialsConfigured,
 } from '../../../src/congres';
-import { CongresV2Client, type V2AuditHistoryPage, type V2GlobalSearchResult, type V2ProjectFiles, type V2ProjectFileDeleteResult, type V2ProjectFileUploadResult, type V2ScopeCreateFields, type V2ScopeCreateResult, type V2CalendarConfigurationFields, type V2CalendarConfigurationCreateInput, type V2CalendarConfigurationCreateResult, type V2UserChangeCount, type V2UserProjectChangeCheck, type V2UserCreateResult, type V2UserMutationResult, type V2UserPermissionCatalog, type V2UserPermissionUpdateInput, type V2UserPermissionUpdateResult, type V2UserAdminActionInput, type V2UserAdminActionResult, type V2PersonalTaskCreateResult, type V2RoutineCatalog, type V2RoutineMutationInput, type V2RoutineMutationResult, type V2WorkOverview, type V2UserManagerOptions, type V2ScopeFilterResult, type V2ProjectCloneOptions, type V2MailTemplateFormFields, type V2MailTemplateDetails, type V2PerformanceDashboard } from '../../../src/congres-v2';
+import { CongresV2Client, type V2AuditHistoryPage, type V2GlobalSearchResult, type V2ProjectFiles, type V2ProjectFileDeleteResult, type V2ProjectFileUploadResult, type V2ScopeCreateFields, type V2ScopeCreateResult, type V2ScopeUpdateInput, type V2ScopeUpdateResult, type V2ProjectSteps, type V2ProjectStepMutationInput, type V2ProjectStepMutationResult, type V2TaskEmailOptions, type V2CalendarConfigurationFields, type V2CalendarConfigurationCreateInput, type V2CalendarConfigurationCreateResult, type V2UserChangeCount, type V2UserProjectChangeCheck, type V2UserCreateResult, type V2UserMutationResult, type V2UserPermissionCatalog, type V2UserPermissionUpdateInput, type V2UserPermissionUpdateResult, type V2UserAdminActionInput, type V2UserAdminActionResult, type V2PersonalTaskCreateResult, type V2RoutineCatalog, type V2RoutineMutationInput, type V2RoutineMutationResult, type V2WorkOverview, type V2UserManagerOptions, type V2ScopeFilterResult, type V2ProjectCloneOptions, type V2MailTemplateFormFields, type V2MailTemplateDetails, type V2PerformanceDashboard } from '../../../src/congres-v2';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -707,6 +707,34 @@ const v2ScopeSummarySchema = z.strictObject({
   userCount: z.number().int().nonnegative().nullable(), canReceiveTasksFromAll: z.boolean().nullable(),
 });
 const v2ScopePageSchema = v2PageMetaSchema.extend({ items: z.array(v2ScopeSummarySchema) });
+const v2ScopeUpdateInputSchema = z.strictObject({
+  scopeId: z.string().uuid().describe('UUID exato retornado por congres_v2_list_scopes.'),
+  currentName: userText(160, 1).describe('Nome atual exato do setor, para confirmar a identidade do UUID.'),
+  newName: userText(160, 1).optional().describe('Novo nome simples para o setor.'),
+  canReceiveTasksFromAll: z.boolean().optional().describe('Novo valor do controle V2 que permite ao setor receber tarefas de todos os setores.'),
+  confirm: z.literal(true).describe('Use somente após aprovação explícita do usuário para o setor e o campo/valor exatos.'),
+}).refine((input) => [input.newName, input.canReceiveTasksFromAll].filter((value) => value !== undefined).length === 1, 'Informe exatamente um campo de setor para alterar.') satisfies z.ZodType<V2ScopeUpdateInput>;
+const v2ScopeUpdateResultSchema = z.strictObject({
+  scopeId: z.string().uuid(), scopeName: z.string(), updatedField: z.enum(['name', 'can_receive_task_from_all']), verified: z.literal(true),
+}) satisfies z.ZodType<V2ScopeUpdateResult>;
+const v2ProjectStepSchema = z.strictObject({ stepId: z.string().uuid(), name: z.string() });
+const v2ProjectStepsSchema = z.strictObject({
+  projectId: z.string().uuid(), projectName: z.string(), canUpdate: z.boolean(), steps: z.array(v2ProjectStepSchema).max(200),
+}) satisfies z.ZodType<V2ProjectSteps>;
+const v2ProjectStepMutationInputSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('create'), projectId: z.string().uuid(), projectName: userText(200, 1), stepName: userText(160, 2), confirm: z.literal(true) }),
+  z.strictObject({ action: z.literal('rename'), projectId: z.string().uuid(), projectName: userText(200, 1), stepId: z.string().uuid(), newName: userText(160, 2), confirm: z.literal(true) }),
+  z.strictObject({ action: z.literal('reorder'), projectId: z.string().uuid(), projectName: userText(200, 1), stepIds: z.array(z.string().uuid()).min(1).max(200), confirm: z.literal(true) }),
+]) satisfies z.ZodType<V2ProjectStepMutationInput>;
+const v2ProjectStepMutationResultSchema = z.strictObject({
+  action: z.enum(['create', 'rename', 'reorder']), projectId: z.string().uuid(), projectName: z.string(), verified: z.literal(true),
+  stepId: z.string().uuid().optional(), stepName: z.string().optional(), orderedStepIds: z.array(z.string().uuid()).max(200).optional(),
+}) satisfies z.ZodType<V2ProjectStepMutationResult>;
+const v2TaskEmailOptionsSchema = z.strictObject({
+  taskId: z.string().uuid(), taskName: z.string(), templates: z.array(z.strictObject({ name: z.string(), subject: z.string() })).max(50),
+  templateCount: z.number().int().nonnegative(), attachmentCount: z.number().int().nonnegative(),
+  clips: z.array(z.strictObject({ label: z.string(), tag: z.string() })).max(100), modes: z.array(z.enum(['individual', 'coletivo'])),
+}) satisfies z.ZodType<V2TaskEmailOptions>;
 const v2PersonRoleSummarySchema = z.strictObject({
   roleId: z.string().uuid(), name: z.string(), active: z.boolean().nullable(), userCount: z.number().int().nonnegative().nullable(),
 });
@@ -863,6 +891,23 @@ const mcp = createMcpHandler((server) => {
   );
 
   server.registerTool(
+    'congres_v2_get_task_email_options',
+    {
+      title: 'Consultar opções atuais de email de uma tarefa',
+      description: 'Lê `GET /task/tasks/{uuid}/email/options` somente quando o detalhe da tarefa expõe `sendEmail: true`. Retorna nomes/assuntos de modelos, quantidade de anexos, rótulos de trechos e modos de entrega; omite UUIDs internos e conteúdo de modelos. Não envia email. A ação de envio permanece indisponível porque a resposta/confirmacão de entrega do POST não foi observada semanticamente.',
+      inputSchema: z.strictObject({ taskId: z.string().uuid().describe('UUID retornado por congres_v2_search_tasks.') }),
+      outputSchema: v2TaskEmailOptionsSchema,
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (input, ctx) => {
+      try {
+        const result = v2TaskEmailOptionsSchema.parse(await new CongresV2Client().getTaskEmailOptions(input, ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
     'congres_v2_get_task_create_fields',
     {
       title: 'Consultar campos e opções de tarefa V2',
@@ -949,6 +994,24 @@ const mcp = createMcpHandler((server) => {
     async (input, ctx) => {
       try {
         const result = v2ScopePageSchema.parse(await new CongresV2Client().listScopes(input, ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    'congres_v2_update_scope',
+    {
+      title: 'Atualizar setor no Congres V2',
+      description: 'Altera somente o nome ou a flag `can_receive_task_from_all` via `PATCH /admin/scopes/{uuid}/inline-update`, enviando o campo como propriedade JSON de topo. Confere UUID/nome atuais, exige `permissions.can_update === true` e verifica por GET independente. Não altera hierarquia nem configuração de atuação. Exige aprovação explícita do usuário para o setor e o valor exatos, além de `confirm: true`.',
+      inputSchema: v2ScopeUpdateInputSchema,
+      outputSchema: v2ScopeUpdateResultSchema,
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    },
+    async (input, ctx) => {
+      if (input.confirm !== true) return { content: [{ type: 'text', text: 'A aprovação explícita para alterar este setor é obrigatória.' }], isError: true };
+      try {
+        const result = v2ScopeUpdateResultSchema.parse(await new CongresV2Client().updateScope(input, ctx.mcpReq.signal));
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) { return toolError(error); }
     },
@@ -1594,6 +1657,41 @@ const mcp = createMcpHandler((server) => {
     async (input, ctx) => {
       try {
         const result = v2ProjectDetailsSchema.parse(await new CongresV2Client().getProjectDetails(input, ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    'congres_v2_get_project_steps',
+    {
+      title: 'Consultar etapas de um projeto no Congres V2',
+      description: 'Lê `GET /project/projects/{uuid}` e retorna os UUIDs e nomes das etapas visíveis, além da permissão `project.update` exposta para o projeto. Não retorna tarefas nem altera a estrutura.',
+      inputSchema: z.strictObject({ projectId: z.string().uuid().describe('UUID retornado por congres_search_projects.') }),
+      outputSchema: v2ProjectStepsSchema,
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (input, ctx) => {
+      try {
+        const result = v2ProjectStepsSchema.parse(await new CongresV2Client().getProjectSteps(input, ctx.mcpReq.signal));
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
+      } catch (error) { return toolError(error); }
+    },
+  );
+
+  server.registerTool(
+    'congres_v2_manage_project_steps',
+    {
+      title: 'Criar, renomear ou reordenar etapas do projeto',
+      description: 'Executa somente os contratos V2 confirmados para criar etapa raiz (`POST /project/projects/{project}/steps`, `name` e `parent_uuid: null`), renomear (`PATCH /steps/{step}/field`, `field`/`value`) ou reordenar (`PATCH /steps/reorder`, lista completa em `order`). Confere o UUID e título do projeto, exige `permissions.update === true`, confirmação `confirm: true` após autorização explícita para os valores exatos e verifica o resultado por nova leitura do projeto. Exclusão de etapas/itens e criação de etapas filhas continuam indisponíveis.',
+      inputSchema: v2ProjectStepMutationInputSchema,
+      outputSchema: v2ProjectStepMutationResultSchema,
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    },
+    async (input, ctx) => {
+      if (input.confirm !== true) return { content: [{ type: 'text', text: 'A aprovação explícita para alterar a estrutura deste projeto é obrigatória.' }], isError: true };
+      try {
+        const result = v2ProjectStepMutationResultSchema.parse(await new CongresV2Client().manageProjectSteps(input, ctx.mcpReq.signal));
         return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
       } catch (error) { return toolError(error); }
     },

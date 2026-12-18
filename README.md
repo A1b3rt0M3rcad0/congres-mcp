@@ -1,6 +1,6 @@
 # Congres MCP
 
-**Estado atual (2026-12-17):** o MCP registra 68 Tools de negócio e duas auxiliares. As 68 Tools de negócio despacham pelo cliente da interface Vue/Inertia observada (referida localmente como V2); nenhuma está indisponível por falta de dispatcher. O inventário associa 66 operações a Tools executáveis diretas/equivalentes, 22 a alternativas limitadas e 24 ao catálogo apenas. As novas leituras incluem opções de clonagem, estrutura de painéis, dashboards de desempenho por modelo e formulários/detalhes de modelos de email; não executam ações de escrita. `congres_get_work_view` combina listas paginadas de projetos/tarefas com contagens da fila, mas não reproduz quadros nem calendários detalhados. A busca do diretório usa `GET/POST /login`; `/auth/login` retorna 404. Não há contrato verificável de uma versão V3. O smoke MCP autenticado por HTTP depende de `MCP_OAUTH_TEST_TOKEN`, indisponível neste ambiente.
+**Estado atual (2026-12-18):** o MCP registra 72 Tools de negócio e duas auxiliares; todas as Tools de negócio despacham pelo cliente da interface Vue/Inertia observada (referida localmente como V2). O inventário associa 70 operações a Tools executáveis diretas/equivalentes, 22 a alternativas limitadas e 20 ao catálogo apenas. Esta revisão acrescenta leitura da estrutura de etapas, criação/renomeação/reordenação de etapas com permissão por projeto e read-back, alteração limitada de setor com `can_update`, e leitura das opções de email de tarefa; o envio de email segue catalog-only. Nenhuma escrita real foi enviada. O smoke MCP autenticado por HTTP depende de `MCP_OAUTH_TEST_TOKEN`, indisponível neste ambiente. Não há contrato verificável de uma versão V3.
 
 Servidor MCP privado para consultas e operações autorizadas no Congres de Imbituba, em https://imbituba.congres.com.br/. A integração atual usa contratos observados da interface Inertia; não presume uma API pública nem trata nomes de rota como prova de compatibilidade.
 
@@ -10,9 +10,11 @@ Servidor MCP privado para consultas e operações autorizadas no Congres de Imbi
 
 - `congres_v2_search_projects`: pesquisa projetos com filtros de texto, setor, gerente, situação, prioridade, ano e tag; inclui total da paginação.
 - `congres_v2_get_project_details`: lê o detalhe por UUID, inclusive descrição rica, gerente, setor, tags e permissões da página.
+- `congres_v2_get_project_steps`: lê etapas e a permissão de atualização exposta na página do projeto.
 - `congres_v2_get_project_create_fields`: lê campos e opções do formulário, sem tokens.
 - `congres_v2_search_tasks`: pesquisa tarefas com situação e total da paginação.
 - `congres_v2_get_task_details`: lê detalhe e permissões por UUID.
+- `congres_v2_get_task_email_options`: lê opções disponíveis somente se a tarefa expõe `sendEmail`; não envia email.
 - `congres_v2_get_task_create_fields`: lê campos/opções do formulário e descarta o draft token.
 - `congres_v2_search_users`: pesquisa usuários por texto, setor, situação e inatividade permitida; minimiza dados pessoais.
 - `congres_v2_get_user_details`: lê o perfil por UUID e respeita as permissões V2 para identificador e último acesso.
@@ -21,11 +23,11 @@ Servidor MCP privado para consultas e operações autorizadas no Congres de Imbi
 - `congres_v2_list_person_roles`: lista cargos paginados, estado ativo e contagem agregada de usuários.
 - `congres_v2_get_work_queue_summary`: retorna contagens da fila pessoal, sem nomes, IDs ou conteúdo.
 
-Essas 12 Tools são somente leitura e consomem páginas autenticadas V2/Inertia observadas. O cliente V2 mantém a sessão em memória e limita chamadas/respostas. Elas têm validação GET autenticada histórica, com saída do smoke limitada a contagens e estrutura. As Tools de negócio encaminham para contratos do cliente V2; operações legadas sem equivalente completo estão marcadas como alternativa limitada ou somente catalogadas em [docs/tools.md](docs/tools.md).
+Essas 14 Tools são somente leitura e consomem páginas autenticadas V2/Inertia observadas. O cliente V2 mantém a sessão em memória e limita chamadas/respostas. Elas têm validação GET autenticada histórica, com saída do smoke limitada a contagens e estrutura. As Tools de negócio encaminham para contratos do cliente V2; operações legadas sem equivalente completo estão marcadas como alternativa limitada ou somente catalogadas em [docs/tools.md](docs/tools.md).
 
 ### Tools de compatibilidade
 
-Os nomes existentes foram preservados. A lista abaixo é um índice histórico de responsabilidades, não uma garantia de disponibilidade na interface atual. As 68 Tools de negócio usam o dispatcher V2; `congres_accessible_capabilities` permanece suspensa como auxiliar local e não chama rotas V1. Os schemas e as descrições apresentados pelo servidor MCP são a referência para cada chamada.
+Os nomes existentes foram preservados. A lista abaixo é um índice histórico de responsabilidades, não uma garantia de disponibilidade na interface atual. As 72 Tools de negócio usam o dispatcher V2; `congres_accessible_capabilities` permanece suspensa como auxiliar local e não chama rotas V1. Os schemas e as descrições apresentados pelo servidor MCP são a referência para cada chamada.
 
 - integration_status: informa estado local do servidor e se as credenciais estão configuradas.
 - congres_accessible_capabilities: suspensa; retorna `unavailable` porque a fonte de capacidades/permissões V2 não foi confirmada.
@@ -37,6 +39,8 @@ Os nomes existentes foram preservados. A lista abaixo é um índice histórico d
 - congres_update_task: altera somente situação, prioridade, descrição e prazo, preservando os demais campos.
 - congres_get_user_manager_options: lê papéis e campos extras por módulo; não lista identidades candidatas nem atribui gerentes em lote.
 - congres_set_scope_filter: altera o setor padrão persistente somente no painel de projetos V2, com autorização e leitura de retorno.
+- congres_v2_update_scope: altera apenas nome ou recebimento geral de tarefas em setor com `can_update`, confirmação e read-back.
+- congres_v2_manage_project_steps: cria etapa raiz, renomeia ou reordena etapas, com autorização por projeto, confirmação e read-back.
 - congres_search_projects: pesquisa projetos por texto, status, ID de tag observado e/ou setor responsável, com 10 itens por página; inclui o rótulo do setor em cada resultado.
 - congres_get_project_create_fields: consulta as opções atuais de criação e escopos disponíveis para um gerente.
 - congres_create_project: cria projeto com confirmação explícita e opções resolvidas do formulário; aceita descrição simples ou HTML formatado com cores e espaçamentos seguros.
@@ -55,7 +59,7 @@ Os nomes existentes foram preservados. A lista abaixo é um índice histórico d
 - congres_manage_project_tag_catalog: oferece ações estritas para criar/renomear/excluir/reordenar grupos e opções globais, com confirmação explícita e leitura de retorno.
 - congres_manage_reference_catalog: cria, renomeia ou exclui tipos de eventos e cargos, com confirmação, read-back e bloqueio de exclusão para itens em uso.
 
-O inventário de 112 operações/93 caminhos preserva majoritariamente referências V1; hoje classifica 66 operações como executáveis diretas/equivalentes, 22 como alternativas limitadas e 24 como catalog-only. A matriz está em [docs/coverage.md](docs/coverage.md); contratos históricos V1 estão em [docs/api-inventory.md](docs/api-inventory.md). Consulte [docs/tools.md](docs/tools.md) para o estado de cada grupo.
+O inventário de 112 operações/93 caminhos preserva majoritariamente referências V1; hoje classifica 70 operações como executáveis diretas/equivalentes, 22 como alternativas limitadas e 20 como catalog-only. A matriz está em [docs/coverage.md](docs/coverage.md); contratos históricos V1 e evidências V2 estão em [docs/api-inventory.md](docs/api-inventory.md). Consulte [docs/tools.md](docs/tools.md) para o estado de cada grupo.
 
 ## Configuração local
 
@@ -83,4 +87,4 @@ Use Node.js 22.x e configure `MCP_OAUTH_ISSUER`, `MCP_OAUTH_CLIENT_ID`, `MCP_RES
 
 ## Estado
 
-Esta atualização é local e não foi publicada. Nenhum POST/PATCH/DELETE de negócio ou download de documento real foi enviado. As 68 Tools de negócio usam o dispatcher V2; operações históricas sem equivalente completo permanecem limitadas ou catalog-only. Consulte [docs/validation.md](docs/validation.md), [docs/coverage.md](docs/coverage.md) e [state/progress.md](state/progress.md) para evidências e limites.
+Esta atualização é local e não foi publicada. Nenhum POST/PATCH/DELETE de negócio ou download de documento real foi enviado. As 72 Tools de negócio usam o dispatcher V2; operações históricas sem equivalente completo permanecem limitadas ou catalog-only. Consulte [docs/validation.md](docs/validation.md), [docs/coverage.md](docs/coverage.md) e [state/progress.md](state/progress.md) para evidências e limites.

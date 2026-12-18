@@ -188,6 +188,27 @@ export type V2ProjectDetails = {
   permissions: Record<string, boolean>;
 };
 
+export type V2ProjectStep = { stepId: string; name: string };
+export type V2ProjectSteps = {
+  projectId: string;
+  projectName: string;
+  canUpdate: boolean;
+  steps: V2ProjectStep[];
+};
+export type V2ProjectStepMutationInput =
+  | { action: 'create'; projectId: string; projectName: string; stepName: string; confirm: true }
+  | { action: 'rename'; projectId: string; projectName: string; stepId: string; newName: string; confirm: true }
+  | { action: 'reorder'; projectId: string; projectName: string; stepIds: string[]; confirm: true };
+export type V2ProjectStepMutationResult = {
+  action: V2ProjectStepMutationInput['action'];
+  projectId: string;
+  projectName: string;
+  verified: true;
+  stepId?: string;
+  stepName?: string;
+  orderedStepIds?: string[];
+};
+
 export type V2ProjectFiles = {
   projectId: string;
   projectName: string;
@@ -513,6 +534,28 @@ export type V2ScopeSummary = {
 
 export type V2ScopeCreateFields = { parentScopes: string[] };
 export type V2ScopeCreateResult = { scopeName: string; created: true; verified: true };
+export type V2ScopeUpdateInput = {
+  scopeId: string;
+  currentName: string;
+  newName?: string;
+  canReceiveTasksFromAll?: boolean;
+  confirm: true;
+};
+export type V2ScopeUpdateResult = {
+  scopeId: string;
+  scopeName: string;
+  updatedField: 'name' | 'can_receive_task_from_all';
+  verified: true;
+};
+export type V2TaskEmailOptions = {
+  taskId: string;
+  taskName: string;
+  templates: Array<{ name: string; subject: string }>;
+  templateCount: number;
+  attachmentCount: number;
+  clips: Array<{ label: string; tag: string }>;
+  modes: Array<'individual' | 'coletivo'>;
+};
 export type V2CalendarConfigurationFields = {
   parentScopes: string[];
   levels: string[];
@@ -1129,6 +1172,134 @@ export class CongresV2Client {
         tags: tags.slice(0, 100),
         permissions: permissionMap(data.permissions),
       };
+    });
+  }
+
+  async getProjectSteps(input: { projectId: string }, signal?: AbortSignal): Promise<V2ProjectSteps> {
+    if (!isUuid(input.projectId)) throw new CongresError('Use a project UUID returned by the V2 project search.', 'contract');
+    return this.withSession(signal, async (getPage) => {
+      const page = await getPage(`/project/projects/${encodeURIComponent(input.projectId)}`);
+      const project = object(page.props.project);
+      if (page.component !== 'Project/Projects/Show' || text(project.uuid) !== input.projectId) {
+        throw new CongresError('Congres returned a different V2 project page than the requested UUID.', 'contract');
+      }
+      const permissions = object(page.props.permissions);
+      if (typeof permissions.update !== 'boolean') throw new CongresError('The V2 project page did not expose the observed update permission.', 'contract');
+      const stages = object(page.props.overview).stages;
+      if (!Array.isArray(stages) || stages.length > 200) throw new CongresError('The V2 project stage summary changed shape or exceeds the bounded read.', 'contract');
+      const steps = stages.map((value) => {
+        const row = object(value);
+        const stepId = text(row.uuid);
+        const name = text(row.name);
+        if (!stepId || !isUuid(stepId) || !name) throw new CongresError('The V2 project stage summary omitted its observed UUID or name.', 'contract');
+        return { stepId, name };
+      });
+      if (new Set(steps.map((step) => step.stepId)).size !== steps.length) throw new CongresError('The V2 project stage summary contains duplicate UUIDs.', 'contract');
+      return { projectId: input.projectId, projectName: text(project.name) ?? '', canUpdate: permissions.update, steps };
+    });
+  }
+
+  async manageProjectSteps(input: V2ProjectStepMutationInput, signal?: AbortSignal): Promise<V2ProjectStepMutationResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit approval is required before changing a V2 project structure.', 'contract');
+    if (!isUuid(input.projectId)) throw new CongresError('Use the project UUID returned by the V2 project search.', 'contract');
+    if (!input.projectName.trim() || input.projectName.length > 200 || /[\u0000-\u001f\u007f]/.test(input.projectName)) {
+      throw new CongresError('Provide the exact project title shown by V2 search.', 'contract');
+    }
+    const validName = (value: string) => {
+      const name = value.trim();
+      if (name.length < 2 || name.length > 160 || /[<>\u0000-\u001f\u007f]/.test(name)) throw new CongresError('Provide a plain-text stage name between 2 and 160 characters.', 'contract');
+      return name;
+    };
+    if (input.action === 'rename' && !isUuid(input.stepId)) throw new CongresError('Use a stage UUID returned by congres_get_project_steps.', 'contract');
+    if (input.action === 'create') validName(input.stepName);
+    if (input.action === 'rename') validName(input.newName);
+    if (input.action === 'reorder' && (!input.stepIds.length || input.stepIds.length > 200 || input.stepIds.some((id) => !isUuid(id)))) {
+      throw new CongresError('Provide the complete ordered list of current stage UUIDs.', 'contract');
+    }
+
+    return this.withSession(signal, async (getPage, _getJson, _readText, _readInertiaPage, mutate) => {
+      const read = async (): Promise<V2ProjectSteps> => {
+        const page = await getPage(`/project/projects/${encodeURIComponent(input.projectId)}`);
+        const project = object(page.props.project);
+        if (page.component !== 'Project/Projects/Show' || text(project.uuid) !== input.projectId) {
+          throw new CongresError('Congres returned a different V2 project page than the requested UUID; inspect before retrying.', 'contract');
+        }
+        if (normalized(text(project.name) ?? '') !== normalized(input.projectName)) {
+          throw new CongresError('The project UUID and exact title do not match; no project structure was changed.', 'contract');
+        }
+        const permissions = object(page.props.permissions);
+        if (typeof permissions.update !== 'boolean') throw new CongresError('The V2 project page did not expose the observed update permission.', 'contract');
+        const stages = object(page.props.overview).stages;
+        if (!Array.isArray(stages) || stages.length > 200) throw new CongresError('The V2 project stage summary changed shape or exceeds the bounded read.', 'contract');
+        const steps = stages.map((value) => {
+          const row = object(value);
+          const stepId = text(row.uuid);
+          const name = text(row.name);
+          if (!stepId || !isUuid(stepId) || !name) throw new CongresError('The V2 project stage summary omitted its observed UUID or name.', 'contract');
+          return { stepId, name };
+        });
+        if (new Set(steps.map((step) => step.stepId)).size !== steps.length) throw new CongresError('The V2 project stage summary contains duplicate UUIDs.', 'contract');
+        return { projectId: input.projectId, projectName: text(project.name) ?? '', canUpdate: permissions.update, steps };
+      };
+
+      const before = await read();
+      if (!before.canUpdate) throw new CongresError('The current V2 account cannot update this project structure.', 'unavailable');
+      const verifyAfterWrite = async (write: Promise<V2MutationResult>, verify: (after: V2ProjectSteps) => boolean, message: string): Promise<V2ProjectSteps> => {
+        let writeError: unknown;
+        try { await write; } catch (error) { writeError = error; }
+        let after: V2ProjectSteps;
+        try { after = await read(); }
+        catch { throw new CongresError(`${message} The request may have been submitted; inspect this project before retrying.`, 'unavailable'); }
+        if (verify(after)) return after;
+        if (writeError) throw new CongresError(`${message} Read-back did not confirm the change. Inspect this project before retrying.`, 'unavailable');
+        throw new CongresError(`${message} Read-back did not confirm the requested project state.`, 'unavailable');
+      };
+
+      if (input.action === 'create') {
+        const stepName = validName(input.stepName);
+        if (before.steps.some((step) => normalized(step.name) === normalized(stepName))) throw new CongresError('A stage with this exact name already exists in the project; no duplicate was created.', 'contract');
+        const previousIds = new Set(before.steps.map((step) => step.stepId));
+        const after = await verifyAfterWrite(
+          mutate('POST', `/project/projects/${encodeURIComponent(input.projectId)}/steps`, { name: stepName, parent_uuid: null }),
+          (state) => state.steps.filter((step) => !previousIds.has(step.stepId) && normalized(step.name) === normalized(stepName)).length === 1,
+          'The V2 stage create request could not be verified.',
+        );
+        const created = after.steps.filter((step) => !previousIds.has(step.stepId) && normalized(step.name) === normalized(stepName));
+        if (created.length !== 1) throw new CongresError('The create request was sent once, but a unique new stage UUID/name was not confirmed. Inspect the project before retrying.', 'unavailable');
+        return { action: input.action, projectId: input.projectId, projectName: after.projectName, stepId: created[0]!.stepId, stepName: created[0]!.name, verified: true };
+      }
+
+      if (input.action === 'rename') {
+        const current = before.steps.find((step) => step.stepId === input.stepId);
+        if (!current) throw new CongresError('The stage UUID is not present in this project; no change was sent.', 'contract');
+        const newName = validName(input.newName);
+        if (before.steps.some((step) => step.stepId !== input.stepId && normalized(step.name) === normalized(newName))) throw new CongresError('Another stage already uses this exact name; no rename was sent.', 'contract');
+        if (normalized(current.name) === normalized(newName)) return { action: input.action, projectId: input.projectId, projectName: before.projectName, stepId: current.stepId, stepName: current.name, verified: true };
+        const after = await verifyAfterWrite(
+          mutate('PATCH', `/project/projects/${encodeURIComponent(input.projectId)}/steps/${encodeURIComponent(input.stepId)}/field`, { field: 'name', value: newName }),
+          (state) => state.steps.some((step) => step.stepId === input.stepId && normalized(step.name) === normalized(newName)),
+          'The V2 stage rename request could not be verified.',
+        );
+        const updated = after.steps.find((step) => step.stepId === input.stepId);
+        if (!updated || normalized(updated.name) !== normalized(newName)) throw new CongresError('The stage rename request was sent once but its UUID/name read-back did not match. Inspect before retrying.', 'unavailable');
+        return { action: input.action, projectId: input.projectId, projectName: after.projectName, stepId: updated.stepId, stepName: updated.name, verified: true };
+      }
+
+      const currentIds = before.steps.map((step) => step.stepId);
+      if (input.stepIds.length !== currentIds.length || new Set(input.stepIds).size !== input.stepIds.length || currentIds.some((id) => !input.stepIds.includes(id))) {
+        throw new CongresError('Reordering requires each current stage UUID exactly once, with no missing or foreign stages.', 'contract');
+      }
+      if (input.stepIds.every((id, index) => id === currentIds[index])) {
+        return { action: input.action, projectId: input.projectId, projectName: before.projectName, orderedStepIds: currentIds, verified: true };
+      }
+      const after = await verifyAfterWrite(
+        mutate('PATCH', `/project/projects/${encodeURIComponent(input.projectId)}/steps/reorder`, { order: input.stepIds }),
+        (state) => state.steps.every((step, index) => step.stepId === input.stepIds[index]),
+        'The V2 stage reorder request could not be verified.',
+      );
+      const orderedStepIds = after.steps.map((step) => step.stepId);
+      if (orderedStepIds.some((id, index) => id !== input.stepIds[index])) throw new CongresError('The stage reorder request was sent once but the V2 order read-back did not match. Inspect before retrying.', 'unavailable');
+      return { action: input.action, projectId: input.projectId, projectName: after.projectName, orderedStepIds, verified: true };
     });
   }
 
@@ -2677,6 +2848,47 @@ export class CongresV2Client {
     });
   }
 
+  async getTaskEmailOptions(input: { taskId: string }, signal?: AbortSignal): Promise<V2TaskEmailOptions> {
+    if (!isUuid(input.taskId)) throw new CongresError('Use a task UUID returned by V2 task search.', 'contract');
+    return this.withSession(signal, async (_getPage, getJson) => {
+      const detail = await getJson(`/task/tasks/${encodeURIComponent(input.taskId)}/data`);
+      const task = object(detail.task);
+      if (text(task.uuid) !== input.taskId) throw new CongresError('Congres returned a different V2 task than the requested UUID.', 'contract');
+      if (object(detail.permissions).sendEmail !== true) throw new CongresError('The task does not expose the V2 email capability for this account.', 'unavailable');
+
+      const options = await getJson(`/task/tasks/${encodeURIComponent(input.taskId)}/email/options`);
+      const templates = options.templates;
+      const attachments = options.attachments;
+      const clips = options.clips;
+      if (!Array.isArray(templates) || templates.length > 50 || !Array.isArray(attachments) || attachments.length > 500 || !Array.isArray(clips) || clips.length > 100) {
+        throw new CongresError('The V2 task email options changed shape or exceed bounded limits.', 'contract');
+      }
+      const safeTemplates = templates.map((value) => {
+        const row = object(value);
+        const name = text(row.name);
+        const subject = row.subject === '' ? '' : text(row.subject);
+        if (!text(row.uuid) || !name || subject === null) throw new CongresError('A V2 task email template omitted its observed UUID, name, or subject.', 'contract');
+        return { name, subject };
+      });
+      const safeClips = clips.map((value) => {
+        const row = object(value);
+        const label = text(row.label);
+        const tag = row.tag === null || row.tag === undefined ? '' : text(row.tag);
+        if (!label || tag === null) throw new CongresError('A V2 task email clip omitted its observed label or tag.', 'contract');
+        return { label, tag };
+      });
+      return {
+        taskId: input.taskId,
+        taskName: text(task.name) ?? '',
+        templates: safeTemplates,
+        templateCount: safeTemplates.length,
+        attachmentCount: attachments.length,
+        clips: safeClips,
+        modes: ['individual', 'coletivo'],
+      };
+    });
+  }
+
   async updateTask(input: {
     taskId: string; status?: string; priority?: string; description?: string; deadline?: string; confirm: true;
   }, signal?: AbortSignal): Promise<V2TaskMutationResult> {
@@ -3529,6 +3741,60 @@ export class CongresV2Client {
       throw new CongresError(`Sector ${matches[0]!.scopeId} was created but its parent did not match. Do not retry; inspect this exact sector.`, 'unavailable');
     }
     return { scopeName: name, created: true, verified: true };
+  }
+
+  async updateScope(input: V2ScopeUpdateInput, signal?: AbortSignal): Promise<V2ScopeUpdateResult> {
+    if (input.confirm !== true) throw new CongresError('Explicit approval is required before updating a Congres V2 sector.', 'contract');
+    if (!isUuid(input.scopeId)) throw new CongresError('Use a sector UUID returned by the V2 sector directory.', 'contract');
+    if (!input.currentName.trim() || input.currentName.length > 160 || /[\u0000-\u001f\u007f]/.test(input.currentName)) {
+      throw new CongresError('Provide the exact current sector name shown by V2.', 'contract');
+    }
+    const requestedFields = [input.newName !== undefined, input.canReceiveTasksFromAll !== undefined].filter(Boolean).length;
+    if (requestedFields !== 1) throw new CongresError('Update exactly one confirmed V2 sector field: newName or canReceiveTasksFromAll.', 'contract');
+    const newName = input.newName?.trim();
+    if (newName !== undefined && (newName.length < 2 || newName.length > 160 || /[<>\u0000-\u001f\u007f]/.test(newName))) {
+      throw new CongresError('Provide a plain-text sector name between 2 and 160 characters.', 'contract');
+    }
+
+    return this.withSession(signal, async (_getPage, getJson, _readText, _readInertiaPage, mutate) => {
+      const path = `/admin/scopes/${encodeURIComponent(input.scopeId)}`;
+      const before = await getJson(path);
+      if (text(before.uuid) !== input.scopeId || normalized(text(before.name) ?? '') !== normalized(input.currentName)) {
+        throw new CongresError('The sector UUID and exact current name do not match; no update was sent.', 'contract');
+      }
+      if (object(before.permissions).can_update !== true) throw new CongresError('The current V2 account cannot update this sector.', 'unavailable');
+
+      let field: V2ScopeUpdateResult['updatedField'];
+      let value: string | boolean;
+      if (newName !== undefined) {
+        field = 'name';
+        value = newName;
+        if (normalized(text(before.name) ?? '') === normalized(newName)) return { scopeId: input.scopeId, scopeName: text(before.name)!, updatedField: field, verified: true };
+        const duplicates = await this.findExactScopes(newName, signal);
+        if (duplicates.some((scope) => scope.scopeId !== input.scopeId)) throw new CongresError('Another V2 sector already uses this exact name; no update was sent.', 'contract');
+      } else {
+        field = 'can_receive_task_from_all';
+        value = input.canReceiveTasksFromAll!;
+        if (before.can_receive_task_from_all === value) return { scopeId: input.scopeId, scopeName: text(before.name)!, updatedField: field, verified: true };
+      }
+
+      let writeError: unknown;
+      try {
+        // The V2 inline editor sends the changed field as a top-level JSON property.
+        await mutate('PATCH', `${path}/inline-update`, { [field]: value });
+      } catch (error) { writeError = error; }
+      let after: ObjectValue;
+      try { after = await getJson(path); }
+      catch { throw new CongresError('The V2 sector update may have been submitted, but its read-back failed. Inspect this sector before retrying.', 'unavailable'); }
+      const verified = text(after.uuid) === input.scopeId && (field === 'name'
+        ? normalized(text(after.name) ?? '') === normalized(String(value))
+        : after.can_receive_task_from_all === value);
+      if (!verified) {
+        if (writeError) throw new CongresError('The V2 sector update was not confirmed by read-back. Inspect this sector before retrying.', 'unavailable');
+        throw new CongresError('The V2 sector update response was received, but its requested field did not match on read-back.', 'unavailable');
+      }
+      return { scopeId: input.scopeId, scopeName: text(after.name) ?? input.currentName, updatedField: field, verified: true };
+    });
   }
 
   private async findExactScopes(name: string, signal?: AbortSignal): Promise<V2ScopeSummary[]> {

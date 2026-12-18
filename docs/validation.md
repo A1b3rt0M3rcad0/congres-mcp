@@ -1,6 +1,16 @@
 # Validação
 
-## Validação das 30 operações catalog-only V2 — 2026-12-17
+## Validação das 24 lacunas catalog-only iniciais — 2026-12-18
+
+- O inventário agora tem uma matriz V2 para cada uma das 24 lacunas iniciais, com rota/método, payload, resposta/read-back, permissão e evidência. Quatro têm associação direta nova: update de setor, criação/renomeação/reordenação de etapas. Permanecem 20 catalog-only.
+- Foram registradas quatro Tools: `congres_v2_get_project_steps`, `congres_v2_manage_project_steps`, `congres_v2_update_scope` e `congres_v2_get_task_email_options`. A ferramenta de etapas aceita somente create raiz, rename e reorder; edição/exclusão de itens e exclusão de etapas continuam bloqueadas. O email é somente leitura; envio permanece catalog-only.
+- As mudanças de setor e estrutura de etapas exigem `confirm: true`, autorização explícita para alvo e valores exatos, permissão atual do registro e read-back independente. Testes sintéticos cobrem payload, confirmação, permissão, correspondência do alvo e estado posterior. Nenhuma mutação real ou email foi enviado ao Congres.
+- `npm run typecheck`, `npm run test:unit` (173/173), `npm run build`, `npm run docs:inventory`, `git diff --check` e `node --check scripts/smoke.mjs` passaram. Build gerou `/api/health` e `/api/mcp`.
+- Graphify incremental code-only atualizou o grafo para 1.109 nós e 2.766 arestas; ignorou documentação e dados externos.
+- O smoke HTTP autenticado `npm run test:mcp` não foi executado porque este ambiente não tem `MCP_OAUTH_TEST_TOKEN`; portanto `initialize`, `tools/list` e chamadas MCP autenticadas não foram validados por HTTP. O script passou em `node --check` e foi atualizado para esperar 74 Tools totais, 72 de negócio, 14 Tools V2 somente de leitura e dois mutadores V2.
+- A evidência live upstream usada para as leituras V2 e permissões veio das sondagens autenticadas registradas anteriormente na descoberta; nesta revisão, os testes das novas mutações foram só fixtures. Não foi feito deploy, push ou publicação.
+
+## Checkpoint anterior: 30 lacunas catalog-only — 2026-12-17
 
 - O servidor agora registra 70 Tools: 68 de negócio em `CongresV2Client`, `integration_status` local e `congres_accessible_capabilities` suspensa. Nenhum handler de negócio instancia o cliente V1.
 - `congres_get_user_manager_options` agora lê `GET /admin/users/module/{module}`. Uma leitura autenticada sem dados de usuários consultou os quatro módulos (`calendar`, `task`, `project`, `performance`); cada um retornou quatro papéis e suas opções de campos extras. A Tool devolve apenas opções necessárias para administrar permissões; não expõe registros nem identidades candidatas e não simula atribuição em lote da V1.

@@ -27,6 +27,9 @@ const TOOL_BY_OPERATION: Record<string, string[]> = {
   'projects.toggle_favorite': ['congres_manage_project_auxiliary_action'],
   'projects.add_note': ['congres_add_project_occurrence'],
   'projects.open_detail': ['congres_get_project_details'],
+  'projects.create_step': ['congres_v2_manage_project_steps'],
+  'projects.update_step': ['congres_v2_manage_project_steps'],
+  'projects.reorder_steps': ['congres_v2_manage_project_steps'],
   'projects.open_update_form': ['congres_get_project_details', 'congres_get_project_tag_fields'],
   'projects.list_attachments': ['congres_get_project_files'],
   'projects.download_attachment': ['congres_download_project_file'],
@@ -42,6 +45,7 @@ const TOOL_BY_OPERATION: Record<string, string[]> = {
   'users.delete_permission': ['congres_manage_user_admin_action'],
   'users.open_index': ['congres_get_page_structure', 'congres_search_users'],
   'scopes.create': ['congres_get_scope_create_fields', 'congres_create_scope'],
+  'scopes.update': ['congres_v2_update_scope'],
   'references.list_person_roles': ['congres_get_reference_catalog'],
   'references.view_calendar_structure': ['congres_get_page_structure'],
   'calendar.create_calendar_configuration': ['congres_get_calendar_configuration_fields', 'congres_create_calendar_configuration'],
@@ -71,6 +75,13 @@ const TOOL_BY_OPERATION: Record<string, string[]> = {
   'mail_templates.open_create_form': ['congres_get_mail_template_form_fields'],
   'mail_templates.open_update_form': ['congres_get_mail_template_form_fields', 'congres_get_mail_template_details'],
   'mail_templates.open_detail': ['congres_get_mail_template_details'],
+};
+
+const V2_EQUIVALENCE_REASONS: Record<string, string> = {
+  'scopes.update': 'A operação é coberta pelos campos limitados e confirmados de PATCH /admin/scopes/{uuid}/inline-update em congres_v2_update_scope; o caminho e método da linha principal preservam a referência histórica, não são chamados pelo runtime.',
+  'projects.create_step': 'O frontend V2 confirma POST /project/projects/{project}/steps com name e parent_uuid null; a antiga rota/campos da linha principal não são chamados.',
+  'projects.update_step': 'O frontend V2 confirma PATCH /project/projects/{project}/steps/{step}/field com field/value e read-back em overview.stages; a antiga rota/campos da linha principal não são chamados.',
+  'projects.reorder_steps': 'O frontend V2 confirma PATCH /project/projects/{project}/steps/reorder com a lista completa de UUIDs em order e read-back em overview.stages; a antiga rota/campos da linha principal não são chamados.',
 };
 
 const LIMITED_ALTERNATIVES: Record<string, { tool: string; reason: string }> = {
@@ -147,7 +158,7 @@ const V2_GAPS: Record<string, string> = {
   'users.delete': 'Não há ação V2 de exclusão de conta confirmada. Inativar usuário é uma ação diferente e não será usada como substituto.',
   'users.send_email': 'Não há ação V2 de email genérico. Enviar credenciais é uma finalidade específica e não substitui esta operação.',
   'users.add_permission': 'A V2 permite editar ou remover uma permissão visível, mas não foi confirmado um contrato para criar permissões.',
-  'tasks.email_action': 'O composer V2 exige opções atuais de modelo, destinatários e modo de entrega; o contrato antigo de assunto/corpo foi mantido fechado.',
+  'tasks.email_action': 'Rota e payload do composer V2 foram confirmados, e congres_v2_get_task_email_options lê as opções sem expor conteúdo; o POST de envio permanece catalog-only porque a resposta/entrega não pode ser confirmada semanticamente.',
   'references.list_event_types': 'O catálogo V2 de tipos de evento não foi confirmado para esta conta; cargos pessoais são outro catálogo.',
   'references.create_event_type': 'A V2 não expõe um contrato de criação para tipos de evento; cargos pessoais são outro catálogo.',
   'references.update_event_type': 'A V2 não expõe um contrato de edição para tipos de evento; cargos pessoais são outro catálogo.',
@@ -156,14 +167,10 @@ const V2_GAPS: Record<string, string> = {
 
 const UNAVAILABLE_REASONS: Record<string, string> = {
   'session.select_scope': 'O formulário POST da página raiz não foi inspecionado; congres_set_scope_filter cobre somente a preferência de setor do painel de projetos V2.',
-  'scopes.update': 'Método, campos e leitura de retorno não foram confirmados; não envie a rota de alteração por suposição.',
-  'scopes.delete': 'Método e resposta não foram confirmados; exclusão de setor não tem leitura de retorno segura.',
+  'scopes.delete': 'V2 tem DELETE e GET deletion-preview com permission_count/scope_count, mas o resultado real da exclusão e uma reversão segura não foram validados; manter fora do MCP até haver aprovação e teste descartável reversível.',
   'calendar.manage': 'A rota de gerenciamento respondeu HTTP 403 na inspeção autenticada; não há schema acessível.',
-  'projects.create_step': 'O JavaScript mostra name e parent_id, mas não foi observado o contexto do projeto, formato do corpo nem leitura de retorno.',
-  'projects.update_step': 'O JavaScript mostra id e name, mas a lista de etapas, formato do corpo e leitura de retorno não foram observados.',
-  'projects.delete_step': 'A referência estática mostra id, mas o alvo e a possibilidade de restauração não foram confirmados.',
-  'projects.reorder_steps': 'A referência estática mostra id e order, mas os IDs, formato de ordenação e leitura de retorno não foram observados.',
-  'projects.delete_item': 'A referência estática mostra id, mas o tipo de item, alvo e reversão não foram confirmados.',
+  'projects.delete_step': 'V2 mostra DELETE /project/projects/{project}/steps/{step}, mas a leitura resumida não confirma filhos/itens nem uma reversão; a Tool não envia exclusões de etapas.',
+  'projects.delete_item': 'V2 mostra DELETE /project/projects/{project}/items/{item}, mas não há listagem confirmada de itens/projeto para resolver o alvo e os efeitos; a Tool não envia exclusões de itens.',
   'routines.delete_assignment': 'A lista de rotinas estava vazia e não revelou IDs ou estrutura de atribuições; alvo e leitura de retorno não estão disponíveis.',
   'routines.delete_item': 'A lista de rotinas estava vazia e não revelou IDs ou estrutura de itens; alvo e leitura de retorno não estão disponíveis.',
   'tasks.alternate_personal_task': 'A rota aparece em JavaScript, mas seus parâmetros e efeito não foram observados.',
@@ -183,6 +190,7 @@ export function getOperationToolAssociation(module: string, operation: string, e
   const tools = TOOL_BY_OPERATION[key];
   if (tools) return {
     toolAssociations: tools.map((name) => ({ name, coverage: tools.length === 1 ? 'direct' : 'equivalent' })),
+    ...(V2_EQUIVALENCE_REASONS[key] ? { supportReason: V2_EQUIVALENCE_REASONS[key] } : {}),
   };
   const alternative = LIMITED_ALTERNATIVES[key];
   if (alternative) return {

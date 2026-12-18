@@ -2107,10 +2107,10 @@ test('discovers the authenticated visible menu without calling any observed acti
   assert.deepEqual(result.capabilityGroups, [
     { group: 'analytics', modules: ['performance'], operationCount: 2, executableOperations: 1 },
     { group: 'communications', modules: ['mail_templates', 'notifications'], operationCount: 7, executableOperations: 6 },
-    { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 30, executableOperations: 10 },
+    { group: 'identity_access', modules: ['profile', 'scopes', 'session', 'users'], operationCount: 30, executableOperations: 11 },
     { group: 'planning_reference', modules: ['calendar', 'references', 'routines', 'tags'], operationCount: 30, executableOperations: 21 },
     { group: 'search', modules: ['search'], operationCount: 1, executableOperations: 1 },
-    { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 42, executableOperations: 27 },
+    { group: 'work_management', modules: ['projects', 'tasks'], operationCount: 42, executableOperations: 30 },
   ]);
   assert.deepEqual(mock.calls.map(({ url, init }) => [url.pathname, init.method ?? 'GET']), [
     ['/auth/login', 'GET'], ['/auth/login', 'POST'], ['/auth/router', 'GET'], ['/task/task/mine', 'GET'], ['/task/task/mine', 'GET'],
@@ -2143,7 +2143,7 @@ test('discovers the authenticated visible menu without calling any observed acti
     search: 1,
     work_management: 42,
   });
-  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 66);
+  assert.equal(operations.filter((operation) => operation.mcpEnabled).length, 70);
   assert(operations.every((operation) => ['mcp_output_contract_validated', 'http_200_schema_unknown', 'json_empty_shape_only', 'not_observed'].includes(operation.responseEvidence)));
   assert.equal(operations.filter((operation) => operation.responseEvidence === 'mcp_output_contract_validated').length, 26);
   assert.equal(operations.filter((operation) => operation.responseEvidence === 'http_200_schema_unknown').length, 21);
@@ -2208,4 +2208,14 @@ test('discovers the authenticated visible menu without calling any observed acti
     { name: 'congres_get_calendar_configuration_fields', coverage: 'equivalent' },
     { name: 'congres_create_calendar_configuration', coverage: 'equivalent' },
   ]);
+  for (const operation of ['create_step', 'update_step', 'reorder_steps']) {
+    assert.deepEqual(getOperationToolAssociation('projects', operation, false).toolAssociations, [
+      { name: 'congres_v2_manage_project_steps', coverage: 'direct' },
+    ]);
+  }
+  assert.deepEqual(getOperationToolAssociation('scopes', 'update', false).toolAssociations, [
+    { name: 'congres_v2_update_scope', coverage: 'direct' },
+  ]);
+  assert.equal(getOperationToolAssociation('tasks', 'email_action', false).toolAssociations[0]?.coverage, 'catalog_only', 'email options are a separate read tool; message sending remains unimplemented');
+  assert.equal(operations.filter((operation) => operation.toolAssociations.every((association) => association.coverage === 'catalog_only')).length, 20);
 });

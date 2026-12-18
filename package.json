@@ -11,11 +11,12 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:unit": "node --conditions=react-server --experimental-strip-types --test tests/*.test.ts",
     "docs:inventory": "node --experimental-strip-types scripts/export-api-inventory.mjs",
     "test:mcp": "node --env-file-if-exists=.env.local scripts/smoke.mjs"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
     "@modelcontextprotocol/server": "^2.0.0",
     "jose": "6.2.19",
     "mcp-handler": "^2.0.0",
@@ -23,6 +24,7 @@
     "parse5": "7.3.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "server-only": "^0.0.1",
     "undici": "7.30.5",
     "zod": "^4.2.0"
   },

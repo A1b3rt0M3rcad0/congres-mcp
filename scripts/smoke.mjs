@@ -162,6 +162,8 @@ const taskEmailOptions = listed.tools.find((tool) => tool.name === 'congres_v2_g
 assert(taskEmailOptions?.inputSchema.properties.taskId && taskEmailOptions.outputSchema.properties.templates && taskEmailOptions.annotations.readOnlyHint === true);
 const v2ProjectSearch = listed.tools.find((tool) => tool.name === 'congres_v2_search_projects');
 assert(v2ProjectSearch?.outputSchema.properties.total && v2ProjectSearch.outputSchema.properties.totalPages);
+assert(v2ProjectSearch.outputSchema.properties.items.items.properties.strategicIndicator, 'V2 project search must expose the linked indicator name or null');
+assert(v2ProjectSearch.outputSchema.properties.items.items.required.includes('strategicIndicator'), 'V2 project search must always return the indicator field');
 const v2UserDetails = listed.tools.find((tool) => tool.name === 'congres_v2_get_user_details');
 assert(v2UserDetails?.inputSchema.properties.userId && v2UserDetails.outputSchema.properties.canViewLastAccess);
 const v2ScopeList = listed.tools.find((tool) => tool.name === 'congres_v2_list_scopes');
@@ -226,6 +228,8 @@ assert(calendarConfigurationReadTool && calendarConfigurationReadTool.outputSche
 const projectSearchTool = listed.tools.find((tool) => tool.name === 'congres_search_projects');
 assert(projectSearchTool && projectSearchTool.inputSchema.properties.sector && projectSearchTool.inputSchema.properties.manager);
 assert(projectSearchTool.outputSchema.properties.items.items.properties.sector);
+assert(projectSearchTool.outputSchema.properties.items.items.properties.strategicIndicator, 'Compatibility project search must expose the linked indicator name or null');
+assert(projectSearchTool.outputSchema.properties.items.items.required.includes('strategicIndicator'), 'Compatibility project search must always return the indicator field');
 const projectDetailsTool = listed.tools.find((tool) => tool.name === 'congres_get_project_details');
 assert(projectDetailsTool && projectDetailsTool.outputSchema.properties.sector && projectDetailsTool.outputSchema.properties.managerName && projectDetailsTool.outputSchema.properties.descriptionHtml);
 const projectFilesTool = listed.tools.find((tool) => tool.name === 'congres_get_project_files');

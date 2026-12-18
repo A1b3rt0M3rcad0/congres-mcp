@@ -101,6 +101,7 @@ export type V2ProjectSummary = {
   priority: string | null;
   year: number | null;
   progress: number | null;
+  strategicIndicator?: string | null;
 };
 
 export type V2ProjectCloneOptions = {
@@ -188,6 +189,7 @@ export type V2ProjectDetails = {
   expectedEnd: string | null;
   end: string | null;
   year: number | null;
+  strategicIndicator: string | null;
   description: unknown;
   tags: string[];
   permissions: Record<string, boolean>;
@@ -862,6 +864,16 @@ function recordName(value: unknown): string | null {
   return text(object(value).name) ?? text(object(value).label);
 }
 
+function projectIndicatorName(project: ObjectValue): string | null {
+  if (!Object.hasOwn(project, 'indicator')) throw new CongresError('The V2 project detail omitted the observed indicator field.', 'contract');
+  const value = project.indicator;
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string' || value.length > 300 || /[\u0000-\u001f\u007f]/.test(value)) {
+    throw new CongresError('The V2 project indicator changed its observed plain-text shape.', 'contract');
+  }
+  return value.trim() || null;
+}
+
 function optionMappedLabel(value: unknown, options: unknown): string | null {
   const id = optionId(value);
   if (id) {
@@ -1120,9 +1132,13 @@ export class CongresV2Client {
 
   async searchProjects(input: {
     query?: string; sector?: string; manager?: string; status?: string; priority?: string;
-    year?: string; tag?: string; page: number; perPage: number;
+    year?: string; tag?: string; page: number; perPage: number; includeIndicatorDetails?: boolean;
   }, signal?: AbortSignal): Promise<V2PageResult<V2ProjectSummary>> {
-    return this.withSession(signal, async (getPage) => {
+    const includeIndicatorDetails = input.includeIndicatorDetails !== false;
+    if (includeIndicatorDetails && input.perPage > 20) {
+      throw new CongresError('Project search with indicator details is limited to 20 projects per page; use pagination for more results.', 'contract');
+    }
+    return this.withSession(signal, async (getPage, getJson) => {
       const first = await getPage('/project/projects');
       const opts = object(first.props.options);
       const params = new URLSearchParams();
@@ -1156,7 +1172,22 @@ export class CongresV2Client {
           progress: finiteNumber(row.progress),
         };
       });
-      return pageResult(collection.meta, items);
+      if (!includeIndicatorDetails) return pageResult(collection.meta, items);
+      if (items.length > input.perPage || items.length > 20) {
+        throw new CongresError('The V2 project list returned more rows than the requested bounded page.', 'contract');
+      }
+      const enriched: V2ProjectSummary[] = [];
+      for (let offset = 0; offset < items.length; offset += 5) {
+        const batch = await Promise.all(items.slice(offset, offset + 5).map(async (item) => {
+          if (!isUuid(item.projectId)) throw new CongresError('The V2 project list omitted a valid project UUID.', 'contract');
+          const detail = await getJson(`/project/projects/${encodeURIComponent(item.projectId)}/data`);
+          const project = object(detail.project);
+          if (text(project.uuid) !== item.projectId) throw new CongresError('The V2 project detail did not match its search result UUID.', 'contract');
+          return { ...item, strategicIndicator: projectIndicatorName(project) };
+        }));
+        enriched.push(...batch);
+      }
+      return pageResult(collection.meta, enriched);
     });
   }
 
@@ -1186,6 +1217,7 @@ export class CongresV2Client {
         expectedEnd: nullableText(project.end_expected),
         end: nullableText(project.end),
         year: yearFrom(project.start),
+        strategicIndicator: projectIndicatorName(project),
         description: typeof description === 'string' ? sanitizeProjectDescriptionHtml(description) : description,
         tags: tags.slice(0, 100),
         permissions: permissionMap(data.permissions),
@@ -1400,7 +1432,7 @@ export class CongresV2Client {
       if (!scopes.some((scope) => text(object(scope).uuid) === scopeId)) throw new CongresError('The selected clone sector is not available in the current form.', 'contract');
       const start = input.startDate ?? defaultStart;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new CongresError('The V2 clone form returned an invalid start date.', 'contract');
-      const exists = await this.searchProjects({ query: copyName, page: 1, perPage: 100 }, signal);
+      const exists = await this.searchProjects({ query: copyName, page: 1, perPage: 100, includeIndicatorDetails: false }, signal);
       if (exists.items.some((project) => normalized(project.title) === normalized(copyName))) throw new CongresError('A project with the requested exact copy title already exists; no clone was created.', 'contract');
       return { sourceId, source, scopeId, start, mutate };
     });
@@ -1415,7 +1447,7 @@ export class CongresV2Client {
       with_task_destination: false,
     });
 
-    const copied = await this.searchProjects({ query: copyName, page: 1, perPage: 100 }, signal);
+    const copied = await this.searchProjects({ query: copyName, page: 1, perPage: 100, includeIndicatorDetails: false }, signal);
     const exactCopies = copied.items.filter((project) => normalized(project.title) === normalized(copyName));
     if (exactCopies.length !== 1) throw new CongresError('The clone request was sent once, but the exact new project could not be confirmed. Inspect the project list before retrying.', 'unavailable');
     const [after, sourceAfter] = await Promise.all([
@@ -1897,11 +1929,11 @@ export class CongresV2Client {
   }
 
   private async findExactProjects(title: string, signal?: AbortSignal): Promise<V2ProjectSummary[]> {
-    const first = await this.searchProjects({ query: title, page: 1, perPage: 100 }, signal);
+    const first = await this.searchProjects({ query: title, page: 1, perPage: 100, includeIndicatorDetails: false }, signal);
     if (first.totalPages > 20) throw new CongresError('The V2 title search is too broad to verify safely; refine the exact title before retrying.', 'contract');
     const matches = [...first.items.filter((item) => normalized(item.title) === normalized(title))];
     for (let page = 2; page <= first.totalPages; page++) {
-      const next = await this.searchProjects({ query: title, page, perPage: 100 }, signal);
+      const next = await this.searchProjects({ query: title, page, perPage: 100, includeIndicatorDetails: false }, signal);
       matches.push(...next.items.filter((item) => normalized(item.title) === normalized(title)));
     }
     return matches;
@@ -2833,7 +2865,7 @@ export class CongresV2Client {
     const term = query.trim();
     if (term.length < 2 || term.length > 120 || /[\u0000-\u001f\u007f]/.test(term)) throw new CongresError('Provide a plain-text V2 global search term between 2 and 120 characters.', 'contract');
     const [projects, tasks] = await Promise.all([
-      this.searchProjects({ query: term, page: 1, perPage: 20 }, signal),
+      this.searchProjects({ query: term, page: 1, perPage: 20, includeIndicatorDetails: false }, signal),
       this.searchTasks({ query: term, page: 1, perPage: 20 }, signal),
     ]);
     return {
@@ -4035,6 +4067,7 @@ export class CongresV2Client {
         tag: input.tag,
         page: input.page,
         perPage: input.perPage,
+        includeIndicatorDetails: false,
       }, signal),
       this.searchTasks({
         query: input.query,

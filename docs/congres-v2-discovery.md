@@ -78,6 +78,14 @@ Não foi feito upload nesta investigação. Limites de tamanho/quantidade, respo
 
 ## Acesso observado e bloqueios
 
+### Indicador estratégico na busca de projetos — 2026-12-18
+
+- A lista autenticada `GET /project/projects` não inclui o vínculo do indicador nos registros da coleção.
+- O detalhe autenticado `GET /project/projects/{uuid}/data` devolve `project.indicator` como o nome visível do indicador, ou `null` quando não há associação. O formulário também expõe o UUID do indicador selecionado; uma leitura filtrada por UUID retornou um projeto cujo detalhe confirmou o mesmo UUID e nome.
+- As Tools `congres_v2_search_projects` e `congres_search_projects` agora consultam o detalhe para cada item da página e retornam `strategicIndicator`. A saída usa `null` explicitamente para projetos sem indicador.
+- Para manter as leituras auxiliares limitadas, a busca aceita até 20 projetos por página. Internamente, chamadas que apenas localizam registros ou compõem uma visão geral desativam o enriquecimento.
+- Nenhuma escrita foi enviada. A validação local cobre indicador presente, ausência de vínculo, mudança inesperada do contrato, limite de página e correspondência do UUID.
+
 GETs de projeto, tarefas, usuários, escopos, cargos e dashboard responderam com estruturas reconhecíveis. `GET /notifications` redirecionou para a página de autenticação durante a inspeção; não foi adicionado ao MCP. `/task/routines` respondeu HTTP 403. GETs de calendário, desempenho, contratos, helpdesk e processos também responderam HTTP 403 nesta conta. A rota de grupos de tags não retornou JSON utilizável no teste. Não houve tentativa de contornar as permissões.
 
 As rotas de criação/edição/exclusão de projeto, tarefa e usuário aparecem no registro do frontend, mas os payloads completos, respostas, verificações de persistência e permissões de escrita V2 ainda não foram validados. Ações dessas áreas não foram executadas.

@@ -78,6 +78,7 @@ const TOOL_BY_OPERATION: Record<string, string[]> = {
 };
 
 const V2_EQUIVALENCE_REASONS: Record<string, string> = {
+  'projects.search': 'A busca MCP usa o contrato V2 observado e enriquece cada projeto da página com GET /project/projects/{uuid}/data: project.indicator retorna o nome visível ou null quando não há vínculo. A página é limitada a 20 itens por causa dessas leituras adicionais.',
   'scopes.update': 'A operação é coberta pelos campos limitados e confirmados de PATCH /admin/scopes/{uuid}/inline-update em congres_v2_update_scope; o caminho e método da linha principal preservam a referência histórica, não são chamados pelo runtime.',
   'projects.create_step': 'O frontend V2 confirma POST /project/projects/{project}/steps com name e parent_uuid null; a antiga rota/campos da linha principal não são chamados.',
   'projects.update_step': 'O frontend V2 confirma PATCH /project/projects/{project}/steps/{step}/field com field/value e read-back em overview.stages; a antiga rota/campos da linha principal não são chamados.',

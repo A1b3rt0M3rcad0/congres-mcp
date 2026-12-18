@@ -461,3 +461,19 @@ Essa validação não comprova configuração real de Auth0/Turso nem conclui o 
 | Escritas/deployment | Nenhuma chamada ao Congres, escrita em Turso, alteração de dados ou deployment foi feita. |
 
 O fluxo multiusuário ainda precisa de credenciais de ambiente e validação Preview da etapa 5. Os testes locais confirmam que a identidade validada seleciona somente o vínculo correspondente e que requisições sem vínculo não iniciam uma sessão upstream.
+
+## Multiusuário — etapa 5, E2E sintético e prontidão de cutover — 2026-12-18
+
+| Verificação | Resultado |
+|---|---|
+| E2E local | `npm run test:e2e:multi-user` passou: 1/1. O fluxo cobre sessão Auth0 sintética, upsert de dois sujeitos, login V2 fixture, persistência cifrada, autenticação OAuth com claims verificados, lookup por sujeito e leituras MCP paralelas com os projetos corretos. |
+| Usuário sem vínculo | Um terceiro sujeito teve credenciais inválidas recusadas e não persistidas; chamada MCP seguinte retornou 403 sem nova requisição upstream. |
+| Isolamento/segredos | As chamadas paralelas usaram cookie jars e credenciais distintos; a conta global legada não foi usada. Nenhuma senha, cookie ou ciphertext apareceu na saída MCP. |
+| Migrações | Testes cobrem schema limpo, repetição idempotente e upgrade da versão 1 com perfil e ciphertext existentes preservados. `tests/database.test.ts`: 11/11 passou. |
+| Suíte e build | `npm run test:unit`: 210/210; `npm run test:e2e:multi-user`: 1/1; `npm run typecheck`, `npm run build`, `npm run docs:inventory`, `node --check scripts/smoke.mjs` e `git diff --check` passaram. O build inclui `/api/mcp`, `/account` e `/account/congres`. |
+| Smoke HTTP local sem secrets | `GET /api/health` respondeu 200; `/api/mcp` sem OAuth configurado e `/account` sem Auth0 responderam 503. O servidor local foi encerrado após o smoke. |
+| Segurança do repositório | `.env.local`, `.env` e `.env.vercel` não estão rastreados. `.env.example` contém somente nomes/valores vazios e identifica credenciais Congres globais como legadas. |
+| Integrações externas | Bloqueadas para validação nesta instância: login Google/Auth0 real, conexão Turso, conta Congres e token MCP de usuário vinculado não estão disponíveis. O Preview autenticado não foi testado; os testes de integração usam fixtures e SQLite em memória. |
+| Escritas e deployment | Nenhuma escrita remota em Turso/Congres/Auth0, alteração de dados ou deployment Production foi realizada. O documento de setup/cutover/rollback está em [multi-user-rollout.md](multi-user-rollout.md). |
+
+O código e o E2E fixture estão prontos para PR/checks, mas a aceitação live de Preview depende de configurar os secrets e URLs documentados, habilitar Google no Auth0 e vincular duas contas Congres autorizadas.

@@ -23,6 +23,21 @@ async function testDb() {
   return db;
 }
 
+test('a clean database receives the complete versioned schema', async () => {
+  const db = createClient({ url: 'file::memory:' });
+  try {
+    await migrateDatabase(db);
+    const migrations = await db.execute('SELECT version FROM app_schema_migrations ORDER BY version');
+    const tables = await db.execute("SELECT name FROM sqlite_master WHERE type = 'table'");
+    assert.deepEqual(migrations.rows.map((row) => Number(row.version)), [1, 2]);
+    for (const table of ['app_users', 'congres_accounts', 'congres_validation_attempts']) {
+      assert.ok(tables.rows.some((row) => row.name === table), `missing ${table}`);
+    }
+  } finally {
+    db.close();
+  }
+});
+
 test('versioned migrations are idempotent and preserve unrelated data', async () => {
   const db = createClient({ url: 'file::memory:' });
   try {
@@ -45,18 +60,25 @@ test('versioned migrations are idempotent and preserve unrelated data', async ()
 
 test('version 2 migration upgrades a database that already has version 1', async () => {
   const db = createClient({ url: 'file::memory:' });
+  const ciphertext = encryptCongresCredentials({ username: 'legacy-fixture-user', password: 'fixture-password' }, key);
   try {
     await db.batch([
       'CREATE TABLE app_schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)',
       'CREATE TABLE app_users (auth0_sub TEXT PRIMARY KEY NOT NULL, email TEXT, name TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
       'CREATE TABLE congres_accounts (auth0_sub TEXT PRIMARY KEY NOT NULL, credentials_ciphertext TEXT NOT NULL, validated_at TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
       { sql: 'INSERT INTO app_schema_migrations (version, applied_at) VALUES (1, ?)', args: ['2026-12-18T00:00:00.000Z'] },
+      { sql: 'INSERT INTO app_users (auth0_sub, email, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', args: ['google-oauth2|legacy', 'legacy@example.invalid', 'Legacy fixture', '2026-12-17T00:00:00.000Z', '2026-12-17T00:00:00.000Z'] },
+      { sql: 'INSERT INTO congres_accounts (auth0_sub, credentials_ciphertext, validated_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', args: ['google-oauth2|legacy', ciphertext, '2026-12-17T00:00:00.000Z', '2026-12-17T00:00:00.000Z', '2026-12-17T00:00:00.000Z'] },
     ], 'write');
     await migrateDatabase(db);
     const migrations = await db.execute('SELECT version FROM app_schema_migrations ORDER BY version');
     assert.deepEqual(migrations.rows.map((row) => Number(row.version)), [1, 2]);
     const tables = await db.execute("SELECT name FROM sqlite_master WHERE type = 'table'");
     assert.ok(tables.rows.some((row) => row.name === 'congres_validation_attempts'));
+    const preserved = await db.execute({ sql: 'SELECT u.email, u.name, c.credentials_ciphertext FROM app_users u JOIN congres_accounts c ON c.auth0_sub = u.auth0_sub WHERE u.auth0_sub = ?', args: ['google-oauth2|legacy'] });
+    assert.equal(preserved.rows[0]?.email, 'legacy@example.invalid');
+    assert.equal(preserved.rows[0]?.name, 'Legacy fixture');
+    assert.equal(preserved.rows[0]?.credentials_ciphertext, ciphertext);
   } finally {
     db.close();
   }

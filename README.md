@@ -1,6 +1,6 @@
 # Congres MCP
 
-**Estado atual (2026-12-18):** o MCP registra 72 Tools de negócio e duas auxiliares; todas as Tools de negócio usam os contratos observados da interface Vue/Inertia (referida localmente como V2). O inventário associa 70 operações a Tools executáveis diretas/equivalentes, 22 a alternativas limitadas e 20 ao catálogo apenas. Esta revisão implementa identidade OAuth verificada, busca do vínculo Congres no Turso pelo `sub` e contexto/sessão V2 isolados por requisição; requisições MCP nunca usam credenciais globais como fallback. Nenhuma escrita real foi enviada. A validação HTTP requer `MCP_OAUTH_TEST_TOKEN` de um usuário que já vinculou e validou sua conta. Não há contrato verificável de uma versão V3.
+**Estado atual (2026-12-18):** o MCP registra 72 Tools de negócio e duas auxiliares; todas as Tools de negócio usam os contratos observados da interface Vue/Inertia (referida localmente como V2). O inventário associa 70 operações a Tools executáveis diretas/equivalentes, 22 a alternativas limitadas e 20 ao catálogo apenas. O fluxo multiusuário valida claims OAuth, resolve o vínculo Congres no Turso pelo `sub` e isola credenciais, cookies e sessões por requisição; requisições MCP nunca usam credenciais globais como fallback. O E2E local com duas identidades sintéticas e as migrações passam. Auth0/Google, Turso e leitura MCP autenticada real ainda exigem secrets e configuração externa. Não houve escrita real nem deployment Production. Não há contrato verificável de uma versão V3.
 
 Servidor MCP privado para consultas e operações autorizadas no Congres de Imbituba, em https://imbituba.congres.com.br/. A integração atual usa contratos observados da interface Inertia; não presume uma API pública nem trata nomes de rota como prova de compatibilidade.
 
@@ -67,7 +67,7 @@ O inventário de 112 operações/93 caminhos preserva majoritariamente referênc
 2. No Auth0, configure uma API com Identifier igual a `MCP_RESOURCE_URI`, algoritmo de assinatura RS256 e permissão `mcp:access`. Autorize nela o app SPA que o ChatGPT usará. Em **Tenant Settings → Advanced**, ative **Resource Parameter Compatibility Profile** para que o Auth0 reconheça o parâmetro `resource` enviado pelo cliente MCP e emita tokens cujo `aud` corresponda ao recurso MCP. Não é necessário alterar o audience padrão do tenant.
 3. Configure `MCP_OAUTH_ISSUER` com o valor exato de `issuer` publicado em `/.well-known/openid-configuration`, incluindo a barra final; `MCP_OAUTH_CLIENT_ID` com o Client ID do app SPA; e `MCP_RESOURCE_URI` igual ao Identifier da API e à URL MCP pública.
 4. O tenant atual não anuncia DCR; use o Client ID do app pré-cadastrado no ChatGPT. No app Auth0, permita exatamente o callback que o ChatGPT mostrar ao configurar o servidor. Sendo um app SPA, a troca usa PKCE e `token_endpoint_auth_method=none`; não configure Client Secret no MCP. O app de login Google descrito em [docs/auth-google.md](docs/auth-google.md) é uma **aplicação web separada**, com segredo próprio no servidor; não reutilize o cliente SPA.
-5. Configure `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` para a base Turso existente. Gere `CONGRES_CREDENTIALS_ENCRYPTION_KEY` com `openssl rand -base64 32`; ela cifra credenciais Congres em repouso e precisa permanecer estável e server-only. Não use valores reais de produção em testes locais.
+5. Configure `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` para uma base Turso do ambiente. Gere `CONGRES_CREDENTIALS_ENCRYPTION_KEY` com `openssl rand -base64 32`; ela cifra credenciais Congres em repouso e precisa permanecer estável e server-only. Não use valores reais de produção em testes locais. Consulte [docs/multi-user-rollout.md](docs/multi-user-rollout.md) para Preview separado, migrações e cutover seguro.
 6. Cada usuário vincula e valida a própria conta em `/account/congres`. Credenciais globais `USUARIO_CONGRES`/`PASSWORD_CONGRES` e aliases `CONGRES_USERNAME`/`CONGRES_PASSWORD` não são usadas nem servem de fallback em requisições MCP autenticadas; podem permanecer somente para chamadas diretas locais/compatibilidade fora do endpoint MCP.
 7. Execute `npm run dev`. Para testes MCP locais, use um token de acesso OAuth do Auth0 em `MCP_OAUTH_TEST_TOKEN` cuja identidade já tenha vínculo Congres validado; não existe token estático MCP. Para conectar o ChatGPT, use o endpoint público HTTPS `/api/mcp`, OAuth com o Client ID do app Auth0 e PKCE.
 
@@ -85,6 +85,7 @@ Use Node.js 22.x e configure `MCP_OAUTH_ISSUER`, `MCP_OAUTH_CLIENT_ID`, `MCP_RES
 
 - npm run typecheck
 - npm run test:unit
+- npm run test:e2e:multi-user
 - npm run build
 - Com o servidor local iniciado, Turso configurado e um access token OAuth de teste em `MCP_OAUTH_TEST_TOKEN` cuja identidade já tenha vínculo Congres validado: npm run test:mcp
 - Para atualizar a tabela completa de operações após uma mudança no inventário: `npm run docs:inventory`.

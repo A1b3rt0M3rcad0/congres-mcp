@@ -131,6 +131,38 @@ test('Google login starts an allowlisted PKCE transaction and ignores forwarded 
   assert.match(setCookies, /SameSite=Lax/i);
 });
 
+test('logout redirects only to the configured Auth0 tenant and clears the application session', async () => {
+  const options = auth0ClientOptions(validConfig);
+  assert.ok(options);
+  const issuer = 'https://dev-example.us.auth0.com/';
+  const client = new Auth0Client({
+    ...options,
+    customFetch: async () => new Response(JSON.stringify({
+      issuer,
+      authorization_endpoint: `${issuer}authorize`,
+      token_endpoint: `${issuer}oauth/token`,
+      end_session_endpoint: `${issuer}v2/logout`,
+      jwks_uri: `${issuer}.well-known/jwks.json`,
+      response_types_supported: ['code'],
+      response_modes_supported: ['query', 'fragment', 'form_post'],
+      subject_types_supported: ['public'],
+      id_token_signing_alg_values_supported: ['RS256'],
+      scopes_supported: ['openid', 'profile', 'email'],
+      token_endpoint_auth_methods_supported: ['client_secret_post'],
+    }), { status: 200, headers: { 'content-type': 'application/json' } }),
+  });
+  const response = await client.middleware(new NextRequest('https://congres-mcp.example.com/auth/logout'));
+  assert.ok([302, 303, 307].includes(response.status));
+  const location = response.headers.get('location');
+  assert.ok(location);
+  const logoutUrl = new URL(location);
+  assert.equal(logoutUrl.hostname, 'dev-example.us.auth0.com');
+  assert.equal(logoutUrl.searchParams.get('client_id'), 'web-client-id');
+  const setCookies = response.headers.getSetCookie().join('; ');
+  assert.match(setCookies, /__session(?:_|=)/i);
+  assert.match(setCookies, /Max-Age=0|Expires=/i);
+});
+
 test('account pages fail closed while Auth0 is not configured', async () => {
   const response = await proxy(new NextRequest('http://localhost/account'));
   assert.equal(response.status, 503);

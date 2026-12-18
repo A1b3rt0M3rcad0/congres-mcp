@@ -428,3 +428,20 @@ Conclusão: servidor MCP e contratos locais passam pelos testes disponíveis, ma
 | Escritas externas | Nenhuma requisição Auth0 de login real, escrita na base Turso, chamada de negócio Congres, deployment ou alteração de dado real |
 
 O código não pode entrar em uso autenticado real até configurar o Regular Web Application/Auth0 Google, callbacks exatos e secrets Turso descritos em [auth-google.md](auth-google.md). O MCP e o cliente SPA do ChatGPT não foram alterados nesta etapa.
+
+## Multiusuário — etapa 3, vínculo validado do Congres — 2026-12-18
+
+| Verificação | Resultado |
+|---|---|
+| Sessão/identidade | Ações server-side derivam o proprietário da sessão Auth0 validada; nenhum ID de usuário é aceito pelo formulário. |
+| Validação de credenciais | Fixture confirma que o cliente V2 recebe somente credenciais explícitas do formulário, autentica e acessa `/dashboard`; override explícito não recai nas credenciais globais. |
+| Persistência | Credenciais são cifradas AES-256-GCM e persistidas depois do sucesso semântico. Testes confirmam que senha em texto não aparece no banco. |
+| Substituição e remoção | Credenciais inválidas/serviço indisponível preservam o vínculo existente; desvinculação remove apenas a conta do `sub` corrente e invalida cache local. |
+| CSRF/origem | Testes aceitam somente `Origin` e `Host` correspondentes à origem canônica; valores ausentes, malformados e de outra origem são negados. Server Actions do Next.js também mantêm a checagem de origem nativa. |
+| Limite de validação | Testes confirmam cinco tentativas por sujeito em 15 minutos, isolamento entre sujeitos e rejeição antes de uma sexta chamada ao Congres. A operação de contador é atômica no SQLite/libSQL. |
+| UI e rotas | Build inclui `/account/congres`. Smoke local de `next start`: `/` HTTP 200; páginas privadas `/account` e `/account/congres` HTTP 307 para `/` sem sessão. Nenhuma senha ou login Congres aparece no HTML de status. |
+| Testes locais | `npm run typecheck`, `npm run test:unit` (200/200), `npm run build`, `git diff --check` e extração Graphify code-only (1.276 nós, 3.185 arestas) passaram. |
+| Serviços externos | Não verificados: Auth0/Google, conta Congres e Turso reais, por ausência dos secrets neste executor. Os testes V2 são fixtures; migração/persistência foi executada em SQLite em memória. |
+| Escritas/deployment | Nenhuma chamada de escrita de negócio, login externo, gravação Turso, publicação ou deployment foi feita. |
+
+Essa validação não comprova configuração real de Auth0/Turso nem conclui o roteamento do MCP para a conta vinculada; ambos pertencem às próximas etapas do plano multiusuário.

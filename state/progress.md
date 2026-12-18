@@ -1,3 +1,17 @@
+# Multiusuário — etapa 3/5: vincular e validar conta Congres — 2026-12-18
+
+## Estado
+
+- Implementado na branch `feat/congres-account-link` para a issue #5. A página autenticada `/account/congres` permite vincular, substituir e desvincular a conta Congres associada ao usuário Google da sessão. O proprietário é derivado exclusivamente do `sub` Auth0 validado no servidor.
+- A vinculação instancia `CongresV2Client` com credenciais explícitas do usuário, sem fallback às credenciais globais do servidor. A validação segue `GET /login`, `POST /login` e `GET /dashboard`; somente após sucesso semântico as credenciais são cifradas e salvas no Turso. Erros e status exibidos são genéricos; usuário Congres e senha não são renderizados.
+- Tentativas são limitadas atomicamente no Turso a cinco por sujeito por janela de 15 minutos. Server Actions validam `Origin`, `Host` e a origem canônica `APP_BASE_URL`; ações sempre derivam a identidade da sessão e não recebem ID de proprietário. Uma tentativa de substituição inválida ou indisponível preserva o vínculo anterior. Desvincular exclui apenas o registro do sujeito atual.
+- Sessões Congres ficam somente em memória, isoladas por hash de credenciais, expiram em cinco minutos, e o cache é limitado a 128 entradas; substituição/desvinculação invalida a sessão local correspondente.
+- Validação: `npm run typecheck`, `npm run test:unit` (200/200), `npm run build` e `git diff --check` passaram. O build inclui `/account/congres`. Smoke em servidor Next de produção local: `/` respondeu 200; `/account` e `/account/congres` responderam 307 para `/` sem sessão Auth0. Grafo Graphify code-only atualizado para 1.276 nós e 3.185 arestas.
+- **Bloqueio externo da validação ao vivo:** as variáveis `AUTH0_*`, `APP_BASE_URL`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, a chave `CONGRES_CREDENTIALS_ENCRYPTION_KEY`, a conexão Google habilitada e credenciais Congres não estão disponíveis nesta instância. A V2 real, Google e persistência no Turso foram exercitadas por fixtures/memória, não por contas reais. Nenhuma escrita no Congres/Turso, deployment ou segredo foi usado.
+- Próximo passo: abrir PR para #5, aguardar Preview/checks, fazer merge em `master`, então iniciar a etapa 4 de roteamento MCP por credenciais do usuário.
+
+---
+
 # Multiusuário — etapa 2/5: login Google e frontend — 2026-12-18
 
 ## Estado

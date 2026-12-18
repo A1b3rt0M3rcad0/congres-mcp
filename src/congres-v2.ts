@@ -39,6 +39,7 @@ const MAX_ATTACHMENT_BYTES = 100_000_000;
 const MAX_RESPONSE_HEADER_BYTES = 64 * 1024;
 const MAX_REDIRECTS = 4;
 const SESSION_CACHE_TTL_MS = 5 * 60_000;
+const MAX_CACHED_SESSIONS = 128;
 const FILE_REQUEST_TIMEOUT_MS = 180_000;
 const FILE_OPERATION_TIMEOUT_MS = 285_000;
 
@@ -69,8 +70,18 @@ type V2MutationMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type V2MutationResult = { status: number; finalPath: string; response?: ObjectValue };
 type V2BinaryResult = { bytes: Uint8Array; contentType: string; contentDisposition: string | null; finalPath: string };
 type SessionCacheEntry = { session?: Session; pending?: Promise<Session> };
+export type CongresV2Credentials = { username: string; password: string };
 const sessionCache = new WeakMap<Fetcher, Map<string, SessionCacheEntry>>();
 const defaultDispatcher = new EnvHttpProxyAgent({ maxHeaderSize: MAX_RESPONSE_HEADER_BYTES });
+
+function credentialsSessionKey(username: string, password: string): string {
+  return createHash('sha256').update(username).update('\0').update(password).digest('hex');
+}
+
+export function invalidateCongresV2Session(credentials: CongresV2Credentials, fetcher: Fetcher = v2Fetcher): void {
+  const cache = sessionCache.get(fetcher);
+  if (cache) cache.delete(credentialsSessionKey(credentials.username.trim(), credentials.password));
+}
 
 export function createV2Fetcher(dispatcher: Dispatcher = defaultDispatcher): Fetcher {
   return (input, init) => undiciFetch(input, { ...init, dispatcher } as Parameters<typeof undiciFetch>[1]) as unknown as Promise<Response>;
@@ -1094,10 +1105,19 @@ function boundedDescription(value: unknown): unknown {
 export class CongresV2Client {
   private readonly fetcher: Fetcher;
   private readonly env: Record<string, string | undefined>;
+  private readonly credentials?: CongresV2Credentials;
 
-  constructor(fetcher: Fetcher = v2Fetcher, env: Record<string, string | undefined> = process.env) {
+  constructor(fetcher: Fetcher = v2Fetcher, env: Record<string, string | undefined> = process.env, credentials?: CongresV2Credentials) {
     this.fetcher = fetcher;
     this.env = env;
+    this.credentials = credentials;
+  }
+
+  async validateCredentials(signal?: AbortSignal): Promise<{ validated: true }> {
+    return this.withSession(signal, async (getPage) => {
+      await getPage('/dashboard');
+      return { validated: true as const };
+    });
   }
 
   async searchProjects(input: {
@@ -4106,8 +4126,12 @@ export class CongresV2Client {
     getBinary: (path: string, maxBytes: number) => Promise<V2BinaryResult>,
     mutateForm: (path: string, form: FormData) => Promise<V2MutationResult>,
   ) => Promise<T>, operationTimeoutMs = OPERATION_TIMEOUT_MS): Promise<T> {
-    const username = this.env.USUARIO_CONGRES?.trim() || this.env.CONGRES_USERNAME?.trim();
-    const password = this.env.PASSWORD_CONGRES || this.env.CONGRES_PASSWORD;
+    const username = this.credentials !== undefined
+      ? this.credentials.username.trim()
+      : this.env.USUARIO_CONGRES?.trim() || this.env.CONGRES_USERNAME?.trim();
+    const password = this.credentials !== undefined
+      ? this.credentials.password
+      : this.env.PASSWORD_CONGRES || this.env.CONGRES_PASSWORD;
     if (!username || !password) throw new CongresError('Configure as credenciais do Congres nas variáveis seguras do servidor.', 'configuration');
     const operationSignal = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(operationTimeoutMs)]);
     const createRequester = (jar: CookieJar) => async (path: string, init: RequestInit = {}, maxBytes = MAX_RESPONSE_BYTES, timeoutMs = REQUEST_TIMEOUT_MS): Promise<RequestResult> => {
@@ -4156,7 +4180,7 @@ export class CongresV2Client {
       throw new CongresError('Congres retornou redirecionamentos demais.', 'contract');
     };
 
-    const sessionKey = createHash('sha256').update(username).update('\0').update(password).digest('hex');
+    const sessionKey = credentialsSessionKey(username, password);
     const session = await this.getSession(sessionKey, async () => {
       const jar = new CookieJar();
       const request = createRequester(jar);
@@ -4309,9 +4333,20 @@ export class CongresV2Client {
       cache = new Map();
       sessionCache.set(this.fetcher, cache);
     }
+    for (const [cachedKey, cached] of cache) {
+      if (!cached.pending && cached.session && cached.session.expiresAt <= Date.now()) cache.delete(cachedKey);
+    }
     let entry = cache.get(key);
     if (!entry) {
+      if (cache.size >= MAX_CACHED_SESSIONS) {
+        const oldestIdle = [...cache.entries()].find(([, cached]) => !cached.pending)?.[0];
+        if (oldestIdle) cache.delete(oldestIdle);
+        else throw new CongresError('O limite de sessões autenticadas temporárias foi atingido; tente novamente mais tarde.', 'unavailable');
+      }
       entry = {};
+      cache.set(key, entry);
+    } else {
+      cache.delete(key);
       cache.set(key, entry);
     }
     if (entry.session && entry.session.expiresAt > Date.now()) return entry.session;

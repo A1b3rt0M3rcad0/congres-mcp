@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { Agent } from 'undici';
 import { CongresError } from '../src/congres.ts';
-import { CongresV2Client, createV2Fetcher } from '../src/congres-v2.ts';
+import { CongresV2Client, createV2Fetcher, invalidateCongresV2Session } from '../src/congres-v2.ts';
 
 const env = { USUARIO_CONGRES: '000.000.000-00', PASSWORD_CONGRES: 'synthetic-test-password' };
 const PROJECT_UUID = '123e4567-e89b-12d3-a456-426614174000';
@@ -59,12 +59,74 @@ test('V2 fetcher accepts the observed 20 KB response headers with a bounded limi
   }
 });
 
+test('V2 validates a supplied Congres account only through login and the semantic dashboard read', async () => {
+  const fixture = credentialValidationFixture(true);
+  const client = new CongresV2Client(fixture.fetcher, {
+    USUARIO_CONGRES: 'server-service-user',
+    PASSWORD_CONGRES: 'server-service-password',
+  }, { username: 'google-user-congres', password: 'user-congres-password' });
+  assert.deepEqual(await client.validateCredentials(), { validated: true });
+  assert.deepEqual(fixture.postedCredentials, { username: 'google-user-congres', password: 'user-congres-password', remember: false });
+  assert.deepEqual(fixture.calls.map(({ method, path }) => `${method} ${path}`), [
+    'GET /login', 'POST /login', 'GET /dashboard', 'GET /dashboard',
+  ]);
+  assert.equal(fixture.calls.some(({ method }) => ['PUT', 'PATCH', 'DELETE'].includes(method)), false);
+});
+
+test('V2 rejects invalid supplied credentials without falling back to the shared server account', async () => {
+  const fixture = credentialValidationFixture(false);
+  const client = new CongresV2Client(fixture.fetcher, {
+    USUARIO_CONGRES: 'server-service-user',
+    PASSWORD_CONGRES: 'server-service-password',
+  }, { username: 'invalid-google-user-congres', password: 'invalid-user-password' });
+  await assert.rejects(client.validateCredentials(), (error: unknown) => error instanceof CongresError && error.code === 'authentication');
+  assert.equal(fixture.postedCredentials.username, 'invalid-google-user-congres');
+  assert.equal(fixture.postedCredentials.password, 'invalid-user-password');
+  assert.equal(fixture.calls.some(({ path }) => path === '/dashboard'), false);
+});
+
+test('V2 account unlink can clear only the selected in-memory session key', async () => {
+  const fixture = credentialValidationFixture(true);
+  const credentials = { username: 'member', password: 'member-password' };
+  const client = new CongresV2Client(fixture.fetcher, {}, credentials);
+  await client.validateCredentials();
+  invalidateCongresV2Session(credentials, fixture.fetcher);
+  await client.validateCredentials();
+  assert.equal(fixture.calls.filter(({ path, method }) => path === '/login' && method === 'POST').length, 2);
+});
+
 function page(component: string, props: Record<string, unknown>, version = 'v2-fixture'): string {
   return `<html><script data-page type="application/json">${JSON.stringify({ component, props, version })}</script></html>`;
 }
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
+}
+
+function credentialValidationFixture(valid: boolean) {
+  const calls: Call[] = [];
+  let postedCredentials: { username?: string; password?: string; remember?: boolean } = {};
+  const fetcher = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input.toString());
+    const method = (init.method ?? 'GET').toUpperCase();
+    const headers = new Headers(init.headers);
+    const body = typeof init.body === 'string' ? init.body : undefined;
+    calls.push({ path: url.pathname, method, search: url.search, headers, body });
+    if (url.pathname === '/login' && method === 'GET') {
+      const responseHeaders = new Headers({ 'content-type': 'text/html; charset=utf-8' });
+      responseHeaders.append('set-cookie', 'XSRF-TOKEN=xsrf-validation; Path=/; Secure; SameSite=Lax');
+      return new Response(`<meta name="csrf-token" content="csrf-validation">${page('Auth/Login', {})}`, { status: 200, headers: responseHeaders });
+    }
+    if (url.pathname === '/login' && method === 'POST') {
+      postedCredentials = JSON.parse(body ?? '{}') as { username?: string; password?: string; remember?: boolean };
+      return valid
+        ? new Response('', { status: 302, headers: { location: '/dashboard', 'set-cookie': 'congres-session=valid-fixture; Path=/; Secure; HttpOnly' } })
+        : new Response(page('Auth/Login', {}), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    }
+    if (url.pathname === '/dashboard' && method === 'GET') return new Response(page('WorkQueue/Index', {}), { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    throw new Error(`Unexpected synthetic request: ${method} ${url.pathname}`);
+  };
+  return { fetcher, calls, get postedCredentials() { return postedCredentials; } };
 }
 
 type Call = { path: string; method: string; search: string; headers: Headers; body: string | undefined };

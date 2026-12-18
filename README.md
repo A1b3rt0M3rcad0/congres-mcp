@@ -71,7 +71,7 @@ O inventário de 112 operações/93 caminhos preserva majoritariamente referênc
 6. Ligue USUARIO_CONGRES e PASSWORD_CONGRES pelo armazenamento seguro do ambiente. O cliente também reconhece CONGRES_USERNAME e CONGRES_PASSWORD quando os nomes canônicos não estiverem definidos. Nunca grave valores reais no repositório, chat ou logs.
 7. Execute `npm run dev`. Para testes MCP locais, use um token de acesso OAuth do Auth0 em `MCP_OAUTH_TEST_TOKEN`; não existe mais token estático MCP. Para conectar o ChatGPT, use o endpoint público HTTPS `/api/mcp`, OAuth com o Client ID do app Auth0 e PKCE.
 
-O MCP valida assinatura RS256, issuer, audience, expiração e a permissão `mcp:access` em cada requisição. O token OAuth usa o cabeçalho HTTP Bearer previsto pelo protocolo; ele substitui o segredo estático compartilhado. O login web Google usa o mesmo tenant Auth0 e grava o `sub` verificado no Turso. A vinculação de credenciais Congres e o roteamento individual das Tools entram nas próximas etapas. Consulte [docs/auth-google.md](docs/auth-google.md) para a configuração segura do frontend.
+O MCP valida assinatura RS256, issuer, audience, expiração e a permissão `mcp:access` em cada requisição. O token OAuth usa o cabeçalho HTTP Bearer previsto pelo protocolo; ele substitui o segredo estático compartilhado. O login web Google usa o mesmo tenant Auth0, grava o `sub` verificado no Turso e permite validar/vincular uma conta Congres própria. O roteamento individual das Tools entra na próxima etapa. Consulte [docs/auth-google.md](docs/auth-google.md) para a configuração segura do frontend e da conta.
 
 ## Login web Google
 

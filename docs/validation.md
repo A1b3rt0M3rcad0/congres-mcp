@@ -436,7 +436,7 @@ O código não pode entrar em uso autenticado real até configurar o Regular Web
 | Sessão/identidade | Ações server-side derivam o proprietário da sessão Auth0 validada; nenhum ID de usuário é aceito pelo formulário. |
 | Validação de credenciais | Fixture confirma que o cliente V2 recebe somente credenciais explícitas do formulário, autentica e acessa `/dashboard`; override explícito não recai nas credenciais globais. |
 | Persistência | Credenciais são cifradas AES-256-GCM e persistidas depois do sucesso semântico. Testes confirmam que senha em texto não aparece no banco. |
-| Substituição e remoção | Credenciais inválidas/serviço indisponível preservam o vínculo existente; desvinculação remove apenas a conta do `sub` corrente e invalida cache local. |
+| Substituição e remoção | Credenciais inválidas/serviço indisponível preservam o vínculo existente; desvinculação remove apenas a conta do `sub` corrente. Sessões não são mantidas em cache compartilhado. |
 | CSRF/origem | Testes aceitam somente `Origin` e `Host` correspondentes à origem canônica; valores ausentes, malformados e de outra origem são negados. Server Actions do Next.js também mantêm a checagem de origem nativa. |
 | Limite de validação | Testes confirmam cinco tentativas por sujeito em 15 minutos, isolamento entre sujeitos e rejeição antes de uma sexta chamada ao Congres. A operação de contador é atômica no SQLite/libSQL. |
 | UI e rotas | Build inclui `/account/congres`. Smoke local de `next start`: `/` HTTP 200; páginas privadas `/account` e `/account/congres` HTTP 307 para `/` sem sessão. Nenhuma senha ou login Congres aparece no HTML de status. |
@@ -445,3 +445,19 @@ O código não pode entrar em uso autenticado real até configurar o Regular Web
 | Escritas/deployment | Nenhuma chamada de escrita de negócio, login externo, gravação Turso, publicação ou deployment foi feita. |
 
 Essa validação não comprova configuração real de Auth0/Turso nem conclui o roteamento do MCP para a conta vinculada; ambos pertencem às próximas etapas do plano multiusuário.
+
+## Multiusuário — etapa 4, roteamento MCP por conta vinculada — 2026-12-18
+
+| Verificação | Resultado |
+|---|---|
+| Identidade OAuth | `authenticateMcpRequest` valida assinatura, issuer, audience, expiração, cliente e scope antes de disponibilizar `sub`; testes cobrem cliente, scope e sujeito ausentes ou inválidos. |
+| Resolução de conta | A chamada MCP procura a conta cifrada pelo `sub` verificado e exige também o registro correspondente em `app_users`. Nenhum ID enviado por Tool ou header seleciona a conta. Fixtures SQLite cobrem vínculo, ausência de vínculo e erro de decifragem. |
+| Falha fechada | Sem vínculo o endpoint responde 403 antes de chamar `mcp-handler`; indisponibilidade de Turso/cifra retorna erro 503 sanitizado. `CongresV2Client` em contexto MCP ignora credenciais de construtor e variáveis globais do servidor. |
+| Isolamento concorrente | Testes com `AsyncLocalStorage` e o `mcp-handler` real executam chamadas paralelas para duas identidades. Cada chamada usa sua própria credencial, cookie jar e sessão; nenhuma identidade ou sessão fica em mapa global. |
+| Compatibilidade MCP | Os nomes, schemas, confirmações e verificações de permissão das 72 Tools de negócio permanecem inalterados. `integration_status` reflete apenas se a chamada autenticada resolveu um vínculo, sem afirmar saúde upstream. |
+| Testes locais | `npm run test:unit`: 207/207; `npm run typecheck`, `npm run build`, `npm run docs:inventory`, `node --check scripts/smoke.mjs` e `git diff --check` passaram. Build inclui `/api/mcp`, `/account` e `/account/congres`. |
+| Graphify | Consulta ao grafo antes das alterações identificou rota MCP, verificação OAuth e cliente V2. CLI Graphify não está instalado nesta instância para atualização incremental. |
+| Serviços reais | Não verificados: Auth0/Google, Turso, conta Congres e MCP por HTTP autenticado, pois as variáveis necessárias e `MCP_OAUTH_TEST_TOKEN` não estão disponíveis neste executor. Os testes de roteamento usam SQLite em memória e fixtures V2. |
+| Escritas/deployment | Nenhuma chamada ao Congres, escrita em Turso, alteração de dados ou deployment foi feita. |
+
+O fluxo multiusuário ainda precisa de credenciais de ambiente e validação Preview da etapa 5. Os testes locais confirmam que a identidade validada seleciona somente o vínculo correspondente e que requisições sem vínculo não iniciam uma sessão upstream.

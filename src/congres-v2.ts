@@ -30,6 +30,7 @@ import { mkdtemp, open, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EnvHttpProxyAgent, fetch as undiciFetch, type Dispatcher } from 'undici';
+import { currentMcpUserRequestContext } from './mcp-request-context.ts';
 
 const ORIGIN = 'https://imbituba.congres.com.br';
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -39,7 +40,6 @@ const MAX_ATTACHMENT_BYTES = 100_000_000;
 const MAX_RESPONSE_HEADER_BYTES = 64 * 1024;
 const MAX_REDIRECTS = 4;
 const SESSION_CACHE_TTL_MS = 5 * 60_000;
-const MAX_CACHED_SESSIONS = 128;
 const FILE_REQUEST_TIMEOUT_MS = 180_000;
 const FILE_OPERATION_TIMEOUT_MS = 285_000;
 
@@ -71,16 +71,10 @@ type V2MutationResult = { status: number; finalPath: string; response?: ObjectVa
 type V2BinaryResult = { bytes: Uint8Array; contentType: string; contentDisposition: string | null; finalPath: string };
 type SessionCacheEntry = { session?: Session; pending?: Promise<Session> };
 export type CongresV2Credentials = { username: string; password: string };
-const sessionCache = new WeakMap<Fetcher, Map<string, SessionCacheEntry>>();
 const defaultDispatcher = new EnvHttpProxyAgent({ maxHeaderSize: MAX_RESPONSE_HEADER_BYTES });
 
 function credentialsSessionKey(username: string, password: string): string {
   return createHash('sha256').update(username).update('\0').update(password).digest('hex');
-}
-
-export function invalidateCongresV2Session(credentials: CongresV2Credentials, fetcher: Fetcher = v2Fetcher): void {
-  const cache = sessionCache.get(fetcher);
-  if (cache) cache.delete(credentialsSessionKey(credentials.username.trim(), credentials.password));
 }
 
 export function createV2Fetcher(dispatcher: Dispatcher = defaultDispatcher): Fetcher {
@@ -1106,11 +1100,15 @@ export class CongresV2Client {
   private readonly fetcher: Fetcher;
   private readonly env: Record<string, string | undefined>;
   private readonly credentials?: CongresV2Credentials;
+  private readonly requiresRequestCredentials: boolean;
+  private readonly sessionCache = new Map<string, SessionCacheEntry>();
 
   constructor(fetcher: Fetcher = v2Fetcher, env: Record<string, string | undefined> = process.env, credentials?: CongresV2Credentials) {
     this.fetcher = fetcher;
     this.env = env;
-    this.credentials = credentials;
+    const requestContext = currentMcpUserRequestContext();
+    this.requiresRequestCredentials = requestContext !== undefined;
+    this.credentials = requestContext ? requestContext.congresCredentials : credentials;
   }
 
   async validateCredentials(signal?: AbortSignal): Promise<{ validated: true }> {
@@ -4128,10 +4126,17 @@ export class CongresV2Client {
   ) => Promise<T>, operationTimeoutMs = OPERATION_TIMEOUT_MS): Promise<T> {
     const username = this.credentials !== undefined
       ? this.credentials.username.trim()
-      : this.env.USUARIO_CONGRES?.trim() || this.env.CONGRES_USERNAME?.trim();
+      : this.requiresRequestCredentials
+        ? ''
+        : this.env.USUARIO_CONGRES?.trim() || this.env.CONGRES_USERNAME?.trim();
     const password = this.credentials !== undefined
       ? this.credentials.password
-      : this.env.PASSWORD_CONGRES || this.env.CONGRES_PASSWORD;
+      : this.requiresRequestCredentials
+        ? undefined
+        : this.env.PASSWORD_CONGRES || this.env.CONGRES_PASSWORD;
+    if (this.requiresRequestCredentials && (!username || !password)) {
+      throw new CongresError('No validated Congres account is linked to this MCP identity. Link one in the account settings and try again.', 'authentication');
+    }
     if (!username || !password) throw new CongresError('Configure as credenciais do Congres nas variáveis seguras do servidor.', 'configuration');
     const operationSignal = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(operationTimeoutMs)]);
     const createRequester = (jar: CookieJar) => async (path: string, init: RequestInit = {}, maxBytes = MAX_RESPONSE_BYTES, timeoutMs = REQUEST_TIMEOUT_MS): Promise<RequestResult> => {
@@ -4328,21 +4333,12 @@ export class CongresV2Client {
   }
 
   private async getSession(key: string, create: () => Promise<Session>): Promise<Session> {
-    let cache = sessionCache.get(this.fetcher);
-    if (!cache) {
-      cache = new Map();
-      sessionCache.set(this.fetcher, cache);
-    }
+    const cache = this.sessionCache;
     for (const [cachedKey, cached] of cache) {
       if (!cached.pending && cached.session && cached.session.expiresAt <= Date.now()) cache.delete(cachedKey);
     }
     let entry = cache.get(key);
     if (!entry) {
-      if (cache.size >= MAX_CACHED_SESSIONS) {
-        const oldestIdle = [...cache.entries()].find(([, cached]) => !cached.pending)?.[0];
-        if (oldestIdle) cache.delete(oldestIdle);
-        else throw new CongresError('O limite de sessões autenticadas temporárias foi atingido; tente novamente mais tarde.', 'unavailable');
-      }
       entry = {};
       cache.set(key, entry);
     } else {
@@ -4363,7 +4359,7 @@ export class CongresV2Client {
   }
 
   private invalidateSession(key: string, jar: CookieJar): void {
-    const entry = sessionCache.get(this.fetcher)?.get(key);
+    const entry = this.sessionCache.get(key);
     if (entry?.session?.jar === jar) entry.session = undefined;
   }
 

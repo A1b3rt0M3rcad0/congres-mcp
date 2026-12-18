@@ -102,7 +102,7 @@ test('unlink removes only the current session user account and never returns its
   try {
     await saveCongresCredentials(db, user.subject, ownCredentials, { encryptionKey });
     await saveCongresCredentials(db, other.subject, otherCredentials, { encryptionKey });
-    assert.equal(await unlinkCongresAccountForUser(db, user, encryptionKey), true);
+    assert.equal(await unlinkCongresAccountForUser(db, user), true);
     assert.equal(await getCongresCredentials(db, user.subject, encryptionKey), null);
     assert.deepEqual(await getCongresCredentials(db, other.subject, encryptionKey), otherCredentials);
   } finally {

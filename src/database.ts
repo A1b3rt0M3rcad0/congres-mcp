@@ -253,7 +253,10 @@ export async function getCongresCredentials(
 ): Promise<CongresCredentials | null> {
   const subject = requiredText(subjectInput, 512, 'Auth0 subject');
   const result = await db.execute({
-    sql: 'SELECT credentials_ciphertext FROM congres_accounts WHERE auth0_sub = ?',
+    sql: `SELECT c.credentials_ciphertext
+          FROM congres_accounts c
+          INNER JOIN app_users u ON u.auth0_sub = c.auth0_sub
+          WHERE c.auth0_sub = ?`,
     args: [subject],
   });
   const stored = result.rows[0]?.credentials_ciphertext;

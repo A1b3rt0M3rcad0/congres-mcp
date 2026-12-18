@@ -1,8 +1,7 @@
 import 'server-only';
 import type { Client } from '@libsql/client';
-import { claimCongresValidationAttempt, getCongresCredentials, saveCongresCredentials, unlinkCongresAccount, type AppUser, type CongresCredentials } from './database.ts';
+import { claimCongresValidationAttempt, saveCongresCredentials, unlinkCongresAccount, type AppUser, type CongresCredentials } from './database.ts';
 import { CongresError } from './congres.ts';
-import { invalidateCongresV2Session } from './congres-v2.ts';
 
 export type CongresAccountLinkResult = 'linked' | 'invalid' | 'limited' | 'unavailable';
 
@@ -30,8 +29,6 @@ export async function linkCongresAccountForUser(
     return 'unavailable';
   }
 
-  const previousCredentials = await getCongresCredentials(db, user.subject, options.encryptionKey).catch(() => null);
-
   try {
     await validate(credentials);
   } catch (error) {
@@ -43,17 +40,12 @@ export async function linkCongresAccountForUser(
       encryptionKey: options.encryptionKey,
       validatedAt: options.validatedAt,
     });
-    if (previousCredentials && (previousCredentials.username !== credentials.username || previousCredentials.password !== credentials.password)) {
-      invalidateCongresV2Session(previousCredentials);
-    }
     return 'linked';
   } catch {
     return 'unavailable';
   }
 }
 
-export async function unlinkCongresAccountForUser(db: Client, user: AppUser, encryptionKey?: string): Promise<boolean> {
-  const credentials = await getCongresCredentials(db, user.subject, encryptionKey).catch(() => null);
-  if (credentials) invalidateCongresV2Session(credentials);
+export async function unlinkCongresAccountForUser(db: Client, user: AppUser): Promise<boolean> {
   return unlinkCongresAccount(db, user.subject);
 }

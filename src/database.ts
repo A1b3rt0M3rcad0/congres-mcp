@@ -3,7 +3,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { createClient, type Client } from '@libsql/client';
 
 const CREDENTIALS_AAD = Buffer.from('congres-mcp:congres-account:v1');
-const MIGRATION_VERSION = 1;
+const CREDENTIAL_VALIDATION_LIMIT = 5;
+const CREDENTIAL_VALIDATION_WINDOW_MS = 15 * 60_000;
 
 export type CongresCredentials = { username: string; password: string };
 export type AppUser = {
@@ -137,31 +138,49 @@ export async function migrateDatabase(db: Client): Promise<void> {
     version INTEGER PRIMARY KEY,
     applied_at TEXT NOT NULL
   )`);
-  const applied = await db.execute({
-    sql: 'SELECT version FROM app_schema_migrations WHERE version = ?',
-    args: [MIGRATION_VERSION],
-  });
-  if (applied.rows.length) return;
+  const migrations = [
+    {
+      version: 1,
+      statements: [
+        `CREATE TABLE IF NOT EXISTS app_users (
+          auth0_sub TEXT PRIMARY KEY NOT NULL,
+          email TEXT,
+          name TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`,
+        `CREATE TABLE IF NOT EXISTS congres_accounts (
+          auth0_sub TEXT PRIMARY KEY NOT NULL,
+          credentials_ciphertext TEXT NOT NULL,
+          validated_at TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`,
+      ],
+    },
+    {
+      version: 2,
+      statements: [
+        `CREATE TABLE IF NOT EXISTS congres_validation_attempts (
+          auth0_sub TEXT PRIMARY KEY NOT NULL,
+          window_started_at INTEGER NOT NULL,
+          attempts INTEGER NOT NULL CHECK (attempts >= 1)
+        )`,
+      ],
+    },
+  ];
 
-  await db.batch([
-    `CREATE TABLE IF NOT EXISTS app_users (
-      auth0_sub TEXT PRIMARY KEY NOT NULL,
-      email TEXT,
-      name TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )`,
-    `CREATE TABLE IF NOT EXISTS congres_accounts (
-      auth0_sub TEXT PRIMARY KEY NOT NULL,
-      credentials_ciphertext TEXT NOT NULL,
-      validated_at TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )`,
-    'INSERT OR IGNORE INTO app_schema_migrations (version, applied_at) VALUES (?, ?)',
-  ].map((sql, index) => index === 2
-    ? { sql, args: [MIGRATION_VERSION, new Date().toISOString()] }
-    : sql), 'write');
+  for (const migration of migrations) {
+    const applied = await db.execute({
+      sql: 'SELECT version FROM app_schema_migrations WHERE version = ?',
+      args: [migration.version],
+    });
+    if (applied.rows.length) continue;
+    await db.batch([
+      ...migration.statements,
+      { sql: 'INSERT OR IGNORE INTO app_schema_migrations (version, applied_at) VALUES (?, ?)', args: [migration.version, new Date().toISOString()] },
+    ], 'write');
+  }
 }
 
 export async function upsertAppUser(
@@ -244,5 +263,31 @@ export async function getCongresCredentials(
 export async function unlinkCongresAccount(db: Client, subjectInput: string): Promise<boolean> {
   const subject = requiredText(subjectInput, 512, 'Auth0 subject');
   const result = await db.execute({ sql: 'DELETE FROM congres_accounts WHERE auth0_sub = ?', args: [subject] });
+  return result.rowsAffected > 0;
+}
+
+export async function claimCongresValidationAttempt(
+  db: Client,
+  subjectInput: string,
+  options: { nowMs?: number; maxAttempts?: number; windowMs?: number } = {},
+): Promise<boolean> {
+  const subject = requiredText(subjectInput, 512, 'Auth0 subject');
+  const nowMs = options.nowMs ?? Date.now();
+  const maxAttempts = options.maxAttempts ?? CREDENTIAL_VALIDATION_LIMIT;
+  const windowMs = options.windowMs ?? CREDENTIAL_VALIDATION_WINDOW_MS;
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0 || !Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100 || !Number.isSafeInteger(windowMs) || windowMs < 1_000 || windowMs > 86_400_000) {
+    throw new Error('Congres credential validation limit is invalid.');
+  }
+  const windowStartedAt = Math.floor(nowMs / windowMs) * windowMs;
+  const result = await db.execute({
+    sql: `INSERT INTO congres_validation_attempts (auth0_sub, window_started_at, attempts)
+          VALUES (?, ?, 1)
+          ON CONFLICT(auth0_sub) DO UPDATE SET
+            attempts = CASE WHEN congres_validation_attempts.window_started_at <> excluded.window_started_at THEN 1 ELSE congres_validation_attempts.attempts + 1 END,
+            window_started_at = excluded.window_started_at
+          WHERE congres_validation_attempts.window_started_at <> excluded.window_started_at
+             OR congres_validation_attempts.attempts < ?`,
+    args: [subject, windowStartedAt, maxAttempts],
+  });
   return result.rowsAffected > 0;
 }

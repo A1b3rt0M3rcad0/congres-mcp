@@ -29,6 +29,12 @@ O SDK oficial processa `/auth/login`, `/auth/callback` e `/auth/logout`, valida 
 
 Enquanto Auth0 não estiver configurado, `/account` e suas rotas respondem 503 sem renderizar dados. Quando a sessão existe, o servidor deriva `sub`, email e nome da sessão validada e faz upsert do usuário no Turso. Identificadores enviados pelo navegador nunca escolhem o usuário proprietário. `email` e `name` são somente dados de exibição.
 
+## Vincular uma conta Congres
+
+Em `/account/congres`, o usuário pode informar seu login Congres. A ação valida a conexão com o fluxo V2 confirmado (`GET /login`, `POST /login` e leitura autenticada de `/dashboard`) e só persiste as credenciais com AES-256-GCM depois da validação semântica. A substituição mantém o vínculo anterior se a validação falhar. A tela mostra apenas o estado e o horário de validação; não mostra o login Congres completo, senha, cookies ou tokens.
+
+As ações de vincular, substituir e desvincular usam Server Actions do Next.js, que verificam `Origin` contra `Host`; o servidor também exige que ambos correspondam à origem canônica `APP_BASE_URL`. Cada ação deriva o dono da sessão Auth0 validada. O limite durável no Turso permite até cinco tentativas de validação por sujeito Auth0 a cada 15 minutos. As sessões HTTP e cookies Congres permanecem em memória, isoladas pela combinação de credenciais e limitadas a 128 sessões com expiração de cinco minutos. Desvincular remove a credencial cifrada daquele sujeito e limpa a sessão V2 correspondente do cache local.
+
 ## Limite da validação
 
-Os testes locais exercitam a geração do redirect, conexão Google, parâmetros PKCE/state/nonce, cookies, rejeição de callbacks sem estado ou com estado não emitido, origem fixa e derivação da identidade a partir da sessão. Não foi possível concluir login Google/Auth0 nem gravar o primeiro perfil no Turso sem as credenciais do Regular Web Application, a conexão Google configurada no tenant e as variáveis seguras da base. A presença dessas configurações precisa ser validada no ambiente antes de anunciar o login ao usuário final.
+Os testes locais exercitam o redirect, conexão Google, parâmetros PKCE/state/nonce, cookies, rejeição de callbacks inválidos, origem fixa, identidade da sessão, V2 login com credenciais injetadas, tentativas de login limitadas, armazenamento apenas após validação, preservação em erro, isolamento e unlink. Não foi possível concluir login Google/Auth0, validar uma conta Congres real ou gravar no Turso sem as credenciais do Regular Web Application, conexão Google configurada, secrets de banco/cifra e credenciais de usuário. A presença dessas configurações precisa ser validada antes de anunciar a integração ao usuário final.

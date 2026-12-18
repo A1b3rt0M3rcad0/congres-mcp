@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@libsql/client';
 import {
+  claimCongresValidationAttempt,
   createTursoClient,
   decryptCongresCredentials,
   encryptCongresCredentials,
@@ -32,10 +33,45 @@ test('versioned migrations are idempotent and preserve unrelated data', async ()
     const fixture = await db.execute('SELECT value FROM fixture_data');
     const migrations = await db.execute('SELECT version FROM app_schema_migrations');
     assert.equal(fixture.rows[0]?.value, 'preserve-me');
-    assert.deepEqual(migrations.rows.map((row) => Number(row.version)), [1]);
+    assert.deepEqual(migrations.rows.map((row) => Number(row.version)), [1, 2]);
     const tables = await db.execute("SELECT name FROM sqlite_master WHERE type = 'table'");
     assert.ok(tables.rows.some((row) => row.name === 'app_users'));
     assert.ok(tables.rows.some((row) => row.name === 'congres_accounts'));
+    assert.ok(tables.rows.some((row) => row.name === 'congres_validation_attempts'));
+  } finally {
+    db.close();
+  }
+});
+
+test('version 2 migration upgrades a database that already has version 1', async () => {
+  const db = createClient({ url: 'file::memory:' });
+  try {
+    await db.batch([
+      'CREATE TABLE app_schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)',
+      'CREATE TABLE app_users (auth0_sub TEXT PRIMARY KEY NOT NULL, email TEXT, name TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
+      'CREATE TABLE congres_accounts (auth0_sub TEXT PRIMARY KEY NOT NULL, credentials_ciphertext TEXT NOT NULL, validated_at TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
+      { sql: 'INSERT INTO app_schema_migrations (version, applied_at) VALUES (1, ?)', args: ['2026-12-18T00:00:00.000Z'] },
+    ], 'write');
+    await migrateDatabase(db);
+    const migrations = await db.execute('SELECT version FROM app_schema_migrations ORDER BY version');
+    assert.deepEqual(migrations.rows.map((row) => Number(row.version)), [1, 2]);
+    const tables = await db.execute("SELECT name FROM sqlite_master WHERE type = 'table'");
+    assert.ok(tables.rows.some((row) => row.name === 'congres_validation_attempts'));
+  } finally {
+    db.close();
+  }
+});
+
+test('Congres credential validation attempts are limited per subject and window', async () => {
+  const db = await testDb();
+  const windowMs = 15 * 60_000;
+  try {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      assert.equal(await claimCongresValidationAttempt(db, 'auth0|person-a', { nowMs: windowMs, maxAttempts: 5, windowMs }), true);
+    }
+    assert.equal(await claimCongresValidationAttempt(db, 'auth0|person-a', { nowMs: windowMs + 100, maxAttempts: 5, windowMs }), false);
+    assert.equal(await claimCongresValidationAttempt(db, 'auth0|person-b', { nowMs: windowMs + 100, maxAttempts: 5, windowMs }), true);
+    assert.equal(await claimCongresValidationAttempt(db, 'auth0|person-a', { nowMs: 2 * windowMs, maxAttempts: 5, windowMs }), true);
   } finally {
     db.close();
   }

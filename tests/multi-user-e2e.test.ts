@@ -73,7 +73,7 @@ test('E2E fixture: Auth0 users link separate Congres accounts and parallel MCP r
     inputSchema: z.strictObject({}),
   }, async () => {
     const details = await new CongresV2Client(fixtureFetch, serverEnvironment).getProjectDetails({ projectId });
-    const result = { projectId: details.projectId, title: details.title, sector: details.sector };
+    const result = { projectId: details.projectId, title: details.title, sector: details.sector, strategicIndicator: details.strategicIndicator };
     return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result };
   }), {
     serverInfo: { name: 'congres-mcp-multi-user-e2e-fixture', version: '1.0.0' },
@@ -119,8 +119,8 @@ test('E2E fixture: Auth0 users link separate Congres accounts and parallel MCP r
     assert.equal(aliceResponse.status, 200);
     assert.equal(bobResponse.status, 200);
     const [aliceResult, bobResult] = await Promise.all([readToolResult(aliceResponse), readToolResult(bobResponse)]);
-    assert.deepEqual(aliceResult, { projectId, title: alice.projectTitle, sector: 'GAB' });
-    assert.deepEqual(bobResult, { projectId, title: bob.projectTitle, sector: 'GAB' });
+    assert.deepEqual(aliceResult, { projectId, title: alice.projectTitle, sector: 'GAB', strategicIndicator: null });
+    assert.deepEqual(bobResult, { projectId, title: bob.projectTitle, sector: 'GAB', strategicIndicator: null });
 
     assert.equal(JSON.stringify(aliceResult).includes(alice.credentials.password), false);
     assert.equal(JSON.stringify(bobResult).includes(bob.credentials.password), false);
@@ -181,7 +181,7 @@ function createCongresFixture(
     if (path === '/project/projects' && method === 'GET' && account) return htmlPage('Projects/Index', { options: {} });
     if (path === `/project/projects/${projectId}/data` && method === 'GET' && account) {
       return new Response(JSON.stringify({
-        project: { uuid: projectId, number: 1, name: account.projectTitle, scope: { name: 'GAB' }, manager: { name: 'Gerente de teste' }, start: '2026-01-01', body: '<p>Descrição sintética</p>', tags: [] },
+        project: { uuid: projectId, number: 1, name: account.projectTitle, scope: { name: 'GAB' }, manager: { name: 'Gerente de teste' }, start: '2026-01-01', body: '<p>Descrição sintética</p>', tags: [], indicator: null },
         form: { project: {}, options: {} },
         permissions: { update: true, delete: false, manageAttachments: false },
       }), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' } });

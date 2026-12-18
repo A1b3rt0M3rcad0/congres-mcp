@@ -37,7 +37,13 @@
 - `.env.example` assinala credenciais Congres compartilhadas como legadas. `docs/multi-user-rollout.md` documenta variáveis, Auth0/Google, isolamento de Turso, migrações, Preview, cutover gradual, critérios para retirar secrets antigos e rollback que preserva vínculos/cifras. `README.md`, `docs/auth-google.md`, `docs/coverage.md` e `docs/validation.md` apontam para o procedimento.
 - Validação local: `npm run test:unit` passou 210/210; `npm run test:e2e:multi-user` 1/1; `tests/database.test.ts` 11/11; typecheck, build, inventory, sintaxe do smoke e `git diff --check` passaram. Testes Auth0 fixture cobrem início de login PKCE e logout que limpa os cookies; smoke `next start` confirmou health 200 e falha fechada 503 do MCP sem OAuth e do frontend sem Auth0. O servidor local foi encerrado.
 - **Bloqueio externo:** `AUTH0_*`, `APP_BASE_URL`, conexão Google, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, chave de cifra e token MCP de usuário vinculado não estão disponíveis neste executor. O E2E e a migração remota/Preview com contas reais não podem ser validados aqui. Nenhuma alteração remota ou Production deployment foi feita.
-- Próximo passo: revisar, commitar, abrir PR da issue #3, aguardar Preview/checks e merge. O cutover Production fica fora do escopo e requer configuração segura e autorização própria.
+- Concluído no repositório: PR #14 foi mergeada (commit `a03d7ac`), e o Preview build passou. A issue #3 foi reaberta e permanece pendente do smoke autenticado real com duas identidades; o executor não recebeu Auth0/Google, Turso, chave ou token de teste. O cutover Production continua fora do escopo e não foi realizado.
+
+## Commit pendente de publicação: indicador estratégico nos projetos
+
+- Preservei o commit local autorizado `6e322d3` e o reapliquei na branch `feat/project-strategic-indicator`, em cima do `master` atualizado. O contrato de detalhe exige a chave V2 observada `project.indicator` e devolve o nome do indicador ou `null`; a busca associa detalhes a no máximo 20 projetos por página.
+- Após a reaplicação, `npm run test:unit` passou 212/212, `npm run test:e2e:multi-user` 1/1, typecheck e inventário passaram; o build Next também passou. Nenhum GET real foi feito nesta reaplicação.
+- A PR será enviada após revisão; ainda não foi mergeada nem publicada em Production.
 
 ---
 

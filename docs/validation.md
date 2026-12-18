@@ -484,4 +484,4 @@ O fluxo multiusuário ainda precisa de credenciais de ambiente e validação Pre
 | Integrações externas | Bloqueadas para validação nesta instância: login Google/Auth0 real, conexão Turso, conta Congres e token MCP de usuário vinculado não estão disponíveis. O Preview autenticado não foi testado; os testes de integração usam fixtures e SQLite em memória. |
 | Escritas e deployment | Nenhuma escrita remota em Turso/Congres/Auth0, alteração de dados ou deployment Production foi realizada. O documento de setup/cutover/rollback está em [multi-user-rollout.md](multi-user-rollout.md). |
 
-O código e o E2E fixture estão prontos para PR/checks, mas a aceitação live de Preview depende de configurar os secrets e URLs documentados, habilitar Google no Auth0 e vincular duas contas Congres autorizadas.
+O PR #14 foi mergeado após os checks do Vercel Preview passarem; esse check valida o build, não a sessão Auth0 nem o MCP autenticado. A issue #3 permanece aberta para a aceitação live, que depende de configurar os secrets/URLs, habilitar Google no Auth0 e vincular duas contas Congres autorizadas.

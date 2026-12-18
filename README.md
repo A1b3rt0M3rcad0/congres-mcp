@@ -93,4 +93,4 @@ Use Node.js 22.x e configure `MCP_OAUTH_ISSUER`, `MCP_OAUTH_CLIENT_ID`, `MCP_RES
 
 ## Estado
 
-Esta atualização é local e não foi publicada. Nenhum POST/PATCH/DELETE de negócio ou download de documento real foi enviado. As 72 Tools de negócio usam o dispatcher V2; operações históricas sem equivalente completo permanecem limitadas ou catalog-only. Consulte [docs/validation.md](docs/validation.md), [docs/coverage.md](docs/coverage.md) e [state/progress.md](state/progress.md) para evidências e limites.
+As etapas de conta por usuário e roteamento MCP estão mergeadas em `master`; o Preview de build passou, mas Production e o smoke autenticado real ainda não foram validados. Nenhum POST/PATCH/DELETE de negócio ou download de documento real foi enviado. As 72 Tools de negócio usam o dispatcher V2; operações históricas sem equivalente completo permanecem limitadas ou catalog-only. Consulte [docs/validation.md](docs/validation.md), [docs/coverage.md](docs/coverage.md) e [state/progress.md](state/progress.md) para evidências e limites.

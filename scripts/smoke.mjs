@@ -281,7 +281,7 @@ const called = await rpc('tools/call', {
 assert(!called.isError && called.content.length > 0);
 assert.deepEqual(called.structuredContent, {
   server: 'ready',
-  upstreamCredentialsConfigured: Boolean((process.env.USUARIO_CONGRES || process.env.CONGRES_USERNAME) && (process.env.PASSWORD_CONGRES || process.env.CONGRES_PASSWORD)),
+  upstreamCredentialsConfigured: true,
   businessTools: 72,
   v2ImplementedBusinessTools: 72,
   unavailableBusinessTools: 0,

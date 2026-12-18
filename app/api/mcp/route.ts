@@ -1,7 +1,9 @@
 import { createMcpHandler } from 'mcp-handler';
 import { z } from 'zod';
-import { accessStatus, MCP_OAUTH_SCOPE, oauthConfiguration } from '../../../src/access';
+import { authenticateMcpRequest, MCP_OAUTH_SCOPE, oauthConfiguration } from '../../../src/access';
 import { boundMcpRequestBody } from '../../../src/mcp-request';
+import { currentMcpUserRequestContext, runWithMcpUserRequestContext } from '../../../src/mcp-request-context';
+import { McpAccountContextError, resolveMcpUserContext } from '../../../src/mcp-user-context';
 import {
   CongresError,
   CAPABILITY_GROUPS,
@@ -49,7 +51,6 @@ import {
   type MailTemplateMutationInput,
   type MailTemplateMutationResult,
   type ResponseEvidence,
-  credentialsConfigured,
 } from '../../../src/congres';
 import { CongresV2Client, type V2AuditHistoryPage, type V2GlobalSearchResult, type V2ProjectFiles, type V2ProjectFileDeleteResult, type V2ProjectFileUploadResult, type V2ScopeCreateFields, type V2ScopeCreateResult, type V2ScopeUpdateInput, type V2ScopeUpdateResult, type V2ProjectSteps, type V2ProjectStepMutationInput, type V2ProjectStepMutationResult, type V2TaskEmailOptions, type V2CalendarConfigurationFields, type V2CalendarConfigurationCreateInput, type V2CalendarConfigurationCreateResult, type V2UserChangeCount, type V2UserProjectChangeCheck, type V2UserCreateResult, type V2UserMutationResult, type V2UserPermissionCatalog, type V2UserPermissionUpdateInput, type V2UserPermissionUpdateResult, type V2UserAdminActionInput, type V2UserAdminActionResult, type V2PersonalTaskCreateResult, type V2RoutineCatalog, type V2RoutineMutationInput, type V2RoutineMutationResult, type V2WorkOverview, type V2UserManagerOptions, type V2ScopeFilterResult, type V2ProjectCloneOptions, type V2MailTemplateFormFields, type V2MailTemplateDetails, type V2PerformanceDashboard } from '../../../src/congres-v2';
 
@@ -770,7 +771,7 @@ const mcp = createMcpHandler((server) => {
     async () => {
       const status = {
         server: 'ready' as const,
-        upstreamCredentialsConfigured: credentialsConfigured(),
+        upstreamCredentialsConfigured: Boolean(currentMcpUserRequestContext()?.congresCredentials),
         businessTools: BUSINESS_TOOL_COUNT,
         v2ImplementedBusinessTools: V2_IMPLEMENTED_BUSINESS_TOOL_COUNT,
         unavailableBusinessTools: UNAVAILABLE_BUSINESS_TOOL_COUNT,
@@ -2266,7 +2267,8 @@ const mcp = createMcpHandler((server) => {
 }, { serverInfo: { name: 'congres-mcp', version: '0.2.0' } });
 
 async function handler(request: Request): Promise<Response> {
-  const status = await accessStatus(request);
+  const access = await authenticateMcpRequest(request);
+  const status = access.status;
   if (status !== 200) {
     const oauth = oauthConfiguration();
     return new Response(null, {
@@ -2280,13 +2282,26 @@ async function handler(request: Request): Promise<Response> {
     });
   }
 
+  let userContext;
+  try {
+    userContext = await resolveMcpUserContext(access.identity!);
+  } catch (error) {
+    const notLinked = error instanceof McpAccountContextError && error.code === 'not_linked';
+    return new Response(JSON.stringify({ error: notLinked
+      ? 'Nenhuma conta Congres validada está vinculada a esta identidade Google. Entre no frontend do Congres MCP, vincule sua conta Congres e tente novamente.'
+      : 'Não foi possível carregar a conta Congres vinculada. Verifique a configuração segura ou tente novamente mais tarde.' }), {
+      status: notLinked ? 403 : 503,
+      headers: { ...responseSecurityHeaders, 'Content-Type': 'application/json; charset=utf-8' },
+    });
+  }
+
   if (request.method === 'POST') {
     const boundedRequest = await boundMcpRequestBody(request);
     if (!boundedRequest) return new Response(null, { status: 413, headers: responseSecurityHeaders });
     request = boundedRequest;
   }
 
-  const response = await mcp(request);
+  const response = await runWithMcpUserRequestContext(userContext, () => mcp(request));
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(responseSecurityHeaders)) headers.set(name, value);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });

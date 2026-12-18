@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { Agent } from 'undici';
 import { CongresError } from '../src/congres.ts';
-import { CongresV2Client, createV2Fetcher, invalidateCongresV2Session } from '../src/congres-v2.ts';
+import { CongresV2Client, createV2Fetcher } from '../src/congres-v2.ts';
 
 const env = { USUARIO_CONGRES: '000.000.000-00', PASSWORD_CONGRES: 'synthetic-test-password' };
 const PROJECT_UUID = '123e4567-e89b-12d3-a456-426614174000';
@@ -85,13 +85,11 @@ test('V2 rejects invalid supplied credentials without falling back to the shared
   assert.equal(fixture.calls.some(({ path }) => path === '/dashboard'), false);
 });
 
-test('V2 account unlink can clear only the selected in-memory session key', async () => {
+test('V2 authenticated sessions are scoped to one client instance and never shared between requests', async () => {
   const fixture = credentialValidationFixture(true);
   const credentials = { username: 'member', password: 'member-password' };
-  const client = new CongresV2Client(fixture.fetcher, {}, credentials);
-  await client.validateCredentials();
-  invalidateCongresV2Session(credentials, fixture.fetcher);
-  await client.validateCredentials();
+  await new CongresV2Client(fixture.fetcher, {}, credentials).validateCredentials();
+  await new CongresV2Client(fixture.fetcher, {}, credentials).validateCredentials();
   assert.equal(fixture.calls.filter(({ path, method }) => path === '/login' && method === 'POST').length, 2);
 });
 

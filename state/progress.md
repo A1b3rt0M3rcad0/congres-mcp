@@ -5,10 +5,25 @@
 - Implementado na branch `feat/congres-account-link` para a issue #5. A página autenticada `/account/congres` permite vincular, substituir e desvincular a conta Congres associada ao usuário Google da sessão. O proprietário é derivado exclusivamente do `sub` Auth0 validado no servidor.
 - A vinculação instancia `CongresV2Client` com credenciais explícitas do usuário, sem fallback às credenciais globais do servidor. A validação segue `GET /login`, `POST /login` e `GET /dashboard`; somente após sucesso semântico as credenciais são cifradas e salvas no Turso. Erros e status exibidos são genéricos; usuário Congres e senha não são renderizados.
 - Tentativas são limitadas atomicamente no Turso a cinco por sujeito por janela de 15 minutos. Server Actions validam `Origin`, `Host` e a origem canônica `APP_BASE_URL`; ações sempre derivam a identidade da sessão e não recebem ID de proprietário. Uma tentativa de substituição inválida ou indisponível preserva o vínculo anterior. Desvincular exclui apenas o registro do sujeito atual.
-- Sessões Congres ficam somente em memória, isoladas por hash de credenciais, expiram em cinco minutos, e o cache é limitado a 128 entradas; substituição/desvinculação invalida a sessão local correspondente.
+- A etapa 4 substituiu o cache compartilhado por sessões/cookie jars armazenados no cliente V2 da requisição atual; não há sessão entre requisições nem invalidator global após desvincular.
 - Validação: `npm run typecheck`, `npm run test:unit` (200/200), `npm run build` e `git diff --check` passaram. O build inclui `/account/congres`. Smoke em servidor Next de produção local: `/` respondeu 200; `/account` e `/account/congres` responderam 307 para `/` sem sessão Auth0. Grafo Graphify code-only atualizado para 1.276 nós e 3.185 arestas.
 - **Bloqueio externo da validação ao vivo:** as variáveis `AUTH0_*`, `APP_BASE_URL`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, a chave `CONGRES_CREDENTIALS_ENCRYPTION_KEY`, a conexão Google habilitada e credenciais Congres não estão disponíveis nesta instância. A V2 real, Google e persistência no Turso foram exercitadas por fixtures/memória, não por contas reais. Nenhuma escrita no Congres/Turso, deployment ou segredo foi usado.
-- Próximo passo: abrir PR para #5, aguardar Preview/checks, fazer merge em `master`, então iniciar a etapa 4 de roteamento MCP por credenciais do usuário.
+- Concluído: PR #12 foi mergeado em `master` no commit `5bd6e81224f259b011e3695e12c15c66f114f82d`; issue #5 fechada. A etapa 4 está em andamento na branch `feat/mcp-user-credential-routing`.
+
+---
+
+# Multiusuário — etapa 4/5: roteamento MCP por conta vinculada — 2026-12-18
+
+## Implementação e validação local concluídas
+
+- `authenticateMcpRequest` agora retorna status e somente os claims verificados necessários (`sub`, cliente e scopes). A rota MCP usa essa identidade validada para buscar em Turso o registro que corresponde ao sujeito; não lê `userId` de argumentos ou headers.
+- Usuário sem vínculo recebe 403 com instrução para vincular a conta no frontend; erro de Turso/cifra retorna 503 genérico. Ambos ocorrem antes de criar sessão/autenticar no Congres. Em chamada MCP autenticada, a credencial de serviço global nunca é fallback.
+- Um `AsyncLocalStorage` propaga o contexto congelado de identidade/credenciais dentro da chamada MCP. Cada instância `CongresV2Client` usa cookie jar e cache de sessão próprios, sem mapa global de sessões; clientes V2 e MCP concorrentes não trocam cookies ou credenciais.
+- Testes cobrem claims válidos e inválidos, lookup por sujeito em SQLite em memória, usuário sem vínculo, scopes ausentes, chave de cifra inválida, isolamento async, roteamento paralelo de credenciais/cookies e propagação pelo `mcp-handler` real. A suíte completa passou com 207/207; typecheck, build, inventário de documentação, sintaxe do smoke e `git diff --check` passaram.
+- O build confirma as rotas `/api/mcp`, `/account` e `/account/congres`. Graphify CLI não está instalado neste executor; a consulta Graphify anterior ajudou a localizar a rota, autenticação e cliente V2 antes das alterações.
+- O smoke HTTP com Auth0/Turso reais não pôde ser executado: `AUTH0_*`, `APP_BASE_URL`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `CONGRES_CREDENTIALS_ENCRYPTION_KEY`, conexão Google e `MCP_OAUTH_TEST_TOKEN` não estão disponíveis. Nenhuma chamada upstream ou escrita real foi realizada.
+- Nenhuma ferramenta ou schema MCP de negócio foi renomeado. A decisão de conta é exclusivamente pelo `sub` verificado; requisições sem vínculo falham antes de qualquer login no Congres. Contexto e sessões não são compartilhados entre usuários/requisições.
+- Próximo passo: commit da etapa 4, PR para a issue #6, aguardar checks de Preview e merge em `master`; depois iniciar a etapa 5 (#3).
 
 ---
 

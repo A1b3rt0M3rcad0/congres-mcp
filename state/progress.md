@@ -1,3 +1,16 @@
+# Multiusuário — etapa 1/5: base Turso e cofre Congres — 2026-12-18
+
+## Estado
+
+- Implementado `src/database.ts` com cliente Turso/libSQL server-only, migração idempotente versionada, perfil mínimo indexado pelo `sub` Auth0, um vínculo Congres por identidade e payload de credenciais cifrado AES-256-GCM em formato versionado `v1`.
+- Adicionadas operações para criar/atualizar o perfil validado, consultar somente campos seguros, guardar e recuperar credenciais no servidor e remover apenas o vínculo do `sub` selecionado. A escrita de credenciais é uma única instrução UPSERT e a cifra/validação ocorre antes dela; uma substituição inválida preserva a conta anterior.
+- Incluídos `@libsql/client` e `server-only`, as variáveis `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` e `CONGRES_CREDENTIALS_ENCRYPTION_KEY` no `.env.example`, e instruções locais sem valores secretos. O modo de testes Node usa a condição `react-server` necessária ao guard `server-only`.
+- Oito testes com SQLite local em memória cobrem migrations repetidas e preservação de tabela preexistente, unicidade/upsert de identidade, separação de dois usuários, armazenamento cifrado, chave incorreta, ciphertext adulterado, substituição que falha, unlink por sujeito e configuração ausente. `npm run test:unit`: 181/181; `npm run typecheck`: passou.
+- **Não validado ao vivo:** nesta execução `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` e `CONGRES_CREDENTIALS_ENCRYPTION_KEY` não estão disponíveis no ambiente; nenhuma conexão foi feita com a base Turso existente. A persistência foi validada com o cliente libSQL local em memória. Login Google, vínculo frontend e uso da conta por Tools MCP permanecem para as etapas 2–4.
+- O Graphify CLI não estava no `PATH`; consulta e atualização incremental code-only foram executadas em ferramenta isolada `uv tool run --from graphifyy`, finalizando com 1.218 nós e 3.000 arestas. A branch é `feat/turso-user-foundation`; não houve deploy.
+
+---
+
 # Congres V2 — investigação das 24 lacunas catalog-only — 2026-12-18
 
 ## Estado atual

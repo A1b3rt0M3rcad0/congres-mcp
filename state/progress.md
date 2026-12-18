@@ -8,7 +8,7 @@
 - A etapa 4 substituiu o cache compartilhado por sessões/cookie jars armazenados no cliente V2 da requisição atual; não há sessão entre requisições nem invalidator global após desvincular.
 - Validação: `npm run typecheck`, `npm run test:unit` (200/200), `npm run build` e `git diff --check` passaram. O build inclui `/account/congres`. Smoke em servidor Next de produção local: `/` respondeu 200; `/account` e `/account/congres` responderam 307 para `/` sem sessão Auth0. Grafo Graphify code-only atualizado para 1.276 nós e 3.185 arestas.
 - **Bloqueio externo da validação ao vivo:** as variáveis `AUTH0_*`, `APP_BASE_URL`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, a chave `CONGRES_CREDENTIALS_ENCRYPTION_KEY`, a conexão Google habilitada e credenciais Congres não estão disponíveis nesta instância. A V2 real, Google e persistência no Turso foram exercitadas por fixtures/memória, não por contas reais. Nenhuma escrita no Congres/Turso, deployment ou segredo foi usado.
-- Concluído: PR #12 foi mergeado em `master` no commit `5bd6e81224f259b011e3695e12c15c66f114f82d`; issue #5 fechada. A etapa 4 está em andamento na branch `feat/mcp-user-credential-routing`.
+- Concluído: PR #12 foi mergeado em `master` no commit `5bd6e81224f259b011e3695e12c15c66f114f82d`; issue #5 fechada. A etapa 4 foi mergeada pelo PR #13 no commit `0a89899282b16eabace0159da7bd4ffbf7533254`; issue #6 fechada.
 
 ---
 
@@ -23,7 +23,21 @@
 - O build confirma as rotas `/api/mcp`, `/account` e `/account/congres`. Graphify CLI não está instalado neste executor; a consulta Graphify anterior ajudou a localizar a rota, autenticação e cliente V2 antes das alterações.
 - O smoke HTTP com Auth0/Turso reais não pôde ser executado: `AUTH0_*`, `APP_BASE_URL`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `CONGRES_CREDENTIALS_ENCRYPTION_KEY`, conexão Google e `MCP_OAUTH_TEST_TOKEN` não estão disponíveis. Nenhuma chamada upstream ou escrita real foi realizada.
 - Nenhuma ferramenta ou schema MCP de negócio foi renomeado. A decisão de conta é exclusivamente pelo `sub` verificado; requisições sem vínculo falham antes de qualquer login no Congres. Contexto e sessões não são compartilhados entre usuários/requisições.
-- Próximo passo: commit da etapa 4, PR para a issue #6, aguardar checks de Preview e merge em `master`; depois iniciar a etapa 5 (#3).
+- Concluído: commit `be6d8ec` enviado na PR #13. Typecheck/testes/build passaram e os checks Preview da Vercel concluíram com sucesso; PR #13 foi mergeada em `master` e issue #6 fechada. A etapa 5 está agora na branch `feat/multi-user-e2e-rollout`.
+
+---
+
+# Multiusuário — etapa 5/5: E2E, ambientes e corte controlado — 2026-12-18
+
+## Implementação na branch `feat/multi-user-e2e-rollout`
+
+- Adicionado `tests/multi-user-e2e.test.ts` e `npm run test:e2e:multi-user`. O fluxo fixture cria dois perfis a partir de sessões Auth0 sintéticas, valida as respectivas contas Congres pelo fluxo de login V2, cifra e armazena os vínculos, valida claims OAuth, resolve as contas pelo `sub` e executa leituras MCP paralelas. As respostas contêm o projeto de cada conta sem dados de credencial.
+- O E2E também alterna a identidade após logout, recusa credenciais inválidas sem persistir vínculo e confirma que a chamada de usuário sem vínculo retorna 403 antes de qualquer acesso upstream. A conta Congres global legada não é usada.
+- Migrações agora têm casos explícitos para schema vazio e banco na versão 1 não vazio: a versão 2 é adicionada sem perder perfil ou ciphertext. Mantive migrações idempotentes e não destrutivas.
+- `.env.example` assinala credenciais Congres compartilhadas como legadas. `docs/multi-user-rollout.md` documenta variáveis, Auth0/Google, isolamento de Turso, migrações, Preview, cutover gradual, critérios para retirar secrets antigos e rollback que preserva vínculos/cifras. `README.md`, `docs/auth-google.md`, `docs/coverage.md` e `docs/validation.md` apontam para o procedimento.
+- Validação local: `npm run test:unit` passou 210/210; `npm run test:e2e:multi-user` 1/1; `tests/database.test.ts` 11/11; typecheck, build, inventory, sintaxe do smoke e `git diff --check` passaram. Testes Auth0 fixture cobrem início de login PKCE e logout que limpa os cookies; smoke `next start` confirmou health 200 e falha fechada 503 do MCP sem OAuth e do frontend sem Auth0. O servidor local foi encerrado.
+- **Bloqueio externo:** `AUTH0_*`, `APP_BASE_URL`, conexão Google, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, chave de cifra e token MCP de usuário vinculado não estão disponíveis neste executor. O E2E e a migração remota/Preview com contas reais não podem ser validados aqui. Nenhuma alteração remota ou Production deployment foi feita.
+- Próximo passo: revisar, commitar, abrir PR da issue #3, aguardar Preview/checks e merge. O cutover Production fica fora do escopo e requer configuração segura e autorização própria.
 
 ---
 

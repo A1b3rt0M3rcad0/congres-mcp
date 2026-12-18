@@ -38,3 +38,5 @@ As ações de vincular, substituir e desvincular usam Server Actions do Next.js,
 ## Limite da validação
 
 Os testes locais exercitam redirect, conexão Google, PKCE/state/nonce, cookies, rejeição de callbacks inválidos, origem fixa, identidade da sessão, login V2, tentativas limitadas, armazenamento após validação, preservação em erro, isolamento e unlink. Também cobrem resolução de credenciais MCP pelo `sub` verificado, falha fechada sem vínculo e sessões isoladas por requisição. Não foi possível concluir login Google/Auth0, validar uma conta Congres real ou gravar no Turso sem as credenciais do Regular Web Application, conexão Google configurada, secrets de banco/cifra e credenciais de usuário. A presença dessas configurações precisa ser validada antes de anunciar a integração ao usuário final.
+
+Consulte também [multi-user-rollout.md](multi-user-rollout.md) para configurar Preview/Turso, executar o cutover e preservar dados no rollback.

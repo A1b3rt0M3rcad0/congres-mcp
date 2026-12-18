@@ -12,6 +12,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:unit": "node --conditions=react-server --experimental-strip-types --test tests/*.test.ts",
+    "test:e2e:multi-user": "node --conditions=react-server --experimental-strip-types --test tests/multi-user-e2e.test.ts",
     "docs:inventory": "node --experimental-strip-types scripts/export-api-inventory.mjs",
     "test:mcp": "node --env-file-if-exists=.env.local scripts/smoke.mjs"
   },

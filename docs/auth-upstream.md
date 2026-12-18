@@ -14,7 +14,7 @@ O usuário forneceu as credenciais Congres por canal seguro. Elas permanecem som
 
 ## Autenticação MCP por OAuth
 
-O endpoint MCP usa Auth0 como authorization server e valida tokens de acesso RS256 por issuer, audience, `azp` ou `client_id` do Client ID autorizado, validade e scope `mcp:access`. O resource URI deve ser igual ao API Identifier no Auth0. O login MCP deve ficar limitado ao operador autorizado; desative cadastro público e outras conexões que não sejam necessárias. A autenticação Auth0 não cria identidade individual no Congres: as Tools continuam operando com a conta upstream configurada no servidor.
+O endpoint MCP usa Auth0 como authorization server e valida tokens de acesso RS256 por issuer, audience, `azp` ou `client_id` do Client ID autorizado, validade e scope `mcp:access`. O resource URI deve ser igual ao API Identifier no Auth0. O cliente do MCP e seu scope continuam separados da aplicação web Google; não amplie clientes ou permissões MCP por causa do login web. A aplicação Regular Web Application usa apenas a conexão Google habilitada para ela e grava o `sub` validado no Turso. Até a etapa de roteamento individual, a autenticação web não concede acesso MCP e as Tools continuam operando com a conta upstream configurada no servidor.
 
 O Client Secret exibido no screenshot do Auth0 deve ser considerado comprometido e rotacionado. O app SPA usa PKCE e não precisa armazenar Client Secret no servidor MCP. Não copie qualquer segredo para código, Git, documentação, logs ou chat.
 

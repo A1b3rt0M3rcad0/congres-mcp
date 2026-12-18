@@ -411,3 +411,20 @@ Validação local: `npm run test:unit` passou (109/109), `npm run typecheck` pas
 | Merge | O checkout está no branch `master`, alinhado ao `origin/master` no início desta auditoria, com alterações locais não commitadas. Não há branch de feature para mesclar. Como a compatibilidade V2 completa não foi validada, não houve commit, push, merge ou deployment. |
 
 Conclusão: servidor MCP e contratos locais passam pelos testes disponíveis, mas **não há evidência de que todas as Tools funcionem no Congres V2**. As 48 Tools V1 estão incompatíveis com as rotas públicas observadas; módulos V2 com 403, redirecionamentos ou contratos de escrita ainda não têm operações live validadas. Nenhuma alteração foi enviada a registros reais.
+
+## Multiusuário — etapa 2, login Google — 2026-12-18
+
+| Verificação | Resultado |
+|---|---|
+| SDK | `@auth0/nextjs-auth0` 4.35.x, SDK oficial compatível com o Next.js 16 desta aplicação; configuração em `proxy.ts` e `Auth0Client` server-side |
+| Login | Link server-rendered inicia a conexão `google-oauth2` fixa no mesmo tenant da API MCP; a sessão Auth0 usa a mesma identidade `sub` |
+| OAuth web | Fixture do documento OIDC confirma redirect canonical, callback fixo, code flow, PKCE S256, state, nonce e cookie de transação cifrado |
+| CSRF/state | Callback processa state ausente e state não emitido como falha antes de trocar o código; teste de login sem cookies de transação não permite continuar |
+| Cookies | Configuração local confirma `HttpOnly`, `SameSite=Lax` e `Secure` na origem HTTPS; somente localhost usa HTTP sem `Secure` |
+| Identidade e banco | Teste com SQLite em memória comprova upsert pela propriedade `user.sub` da sessão e ignora ID alternativo enviado no objeto; os testes da etapa 1 validam unicidade e isolamento por sujeito |
+| Páginas privadas | Build reconhece `/account` e `/account/congres`; smoke local com client Auth0 sintético recebeu redirect para `/` sem sessão. Sem Auth0 configurado, a rota privada retorna 503 |
+| Suíte local | `npm run typecheck`, `npm run test:unit` (188/188), `npm run build` e `git diff --check` passaram |
+| Serviços reais | Não verificados: este executor não tem `AUTH0_*`, `APP_BASE_URL`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` nem chave de cifra. Não houve login Google nem conexão ao Turso |
+| Escritas externas | Nenhuma requisição Auth0 de login real, escrita na base Turso, chamada de negócio Congres, deployment ou alteração de dado real |
+
+O código não pode entrar em uso autenticado real até configurar o Regular Web Application/Auth0 Google, callbacks exatos e secrets Turso descritos em [auth-google.md](auth-google.md). O MCP e o cliente SPA do ChatGPT não foram alterados nesta etapa.

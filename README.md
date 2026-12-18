@@ -8,8 +8,8 @@ Servidor MCP privado para consultas e operações autorizadas no Congres de Imbi
 
 ### Congres V2 — somente leitura
 
-- `congres_v2_search_projects`: pesquisa projetos com filtros de texto, setor, gerente, situação, prioridade, ano e tag; inclui total da paginação.
-- `congres_v2_get_project_details`: lê o detalhe por UUID, inclusive descrição rica, gerente, setor, tags e permissões da página.
+- `congres_v2_search_projects`: pesquisa projetos com filtros de texto, setor, gerente, situação, prioridade, ano e tag; inclui total da paginação e o nome do indicador estratégico vinculado (ou `null`). Até 20 projetos por página.
+- `congres_v2_get_project_details`: lê o detalhe por UUID, inclusive descrição rica, gerente, setor, indicador estratégico (ou `null`), tags e permissões da página.
 - `congres_v2_get_project_steps`: lê etapas e a permissão de atualização exposta na página do projeto.
 - `congres_v2_get_project_create_fields`: lê campos e opções do formulário, sem tokens.
 - `congres_v2_search_tasks`: pesquisa tarefas com situação e total da paginação.
@@ -41,10 +41,10 @@ Os nomes existentes foram preservados. A lista abaixo é um índice histórico d
 - congres_set_scope_filter: altera o setor padrão persistente somente no painel de projetos V2, com autorização e leitura de retorno.
 - congres_v2_update_scope: altera apenas nome ou recebimento geral de tarefas em setor com `can_update`, confirmação e read-back.
 - congres_v2_manage_project_steps: cria etapa raiz, renomeia ou reordena etapas, com autorização por projeto, confirmação e read-back.
-- congres_search_projects: pesquisa projetos por texto, status, ID de tag observado e/ou setor responsável, com 10 itens por página; inclui o rótulo do setor em cada resultado.
+- congres_search_projects: pesquisa projetos pela V2, com filtros de texto, status, tag, setor e gerente; retorna o indicador estratégico vinculado (ou `null`) e até 20 itens por página.
 - congres_get_project_create_fields: consulta as opções atuais de criação e escopos disponíveis para um gerente.
 - congres_create_project: cria projeto com confirmação explícita e opções resolvidas do formulário; aceita descrição simples ou HTML formatado com cores e espaçamentos seguros.
-- congres_get_project_details: consulta por GET o nome, a descrição em texto, o HTML formatado sanitizado e o setor de um projeto já visível.
+- congres_get_project_details: consulta por GET o nome, a descrição em texto, o HTML formatado sanitizado, setor, gerente e indicador estratégico (ou `null`) de um projeto já visível.
 - congres_get_project_files: lista anexos e limites atuais de tamanho, quantidade e extensões aceitas, sem baixar conteúdo.
 - congres_download_project_file: baixa um único anexo validado pelo ID do arquivo e do projeto.
 - congres_upload_project_file: envia um arquivo por chamada via Base64 (até 2.500.000 bytes) ou busca uma URL HTTPS pública temporária para transmitir em multipart; valida tamanho e SHA-256 após o upload.

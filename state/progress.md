@@ -69,6 +69,14 @@
 
 # Congres V2 — investigação das 24 lacunas catalog-only — 2026-12-18
 
+## Atualização: indicador estratégico na busca de projetos — 2026-12-18
+
+- Estudei as rotas e respostas V2 antes de implementar: a coleção de projetos não inclui indicador; o detalhe `/project/projects/{uuid}/data` fornece `project.indicator` como nome visível ou `null`.
+- As buscas `congres_v2_search_projects` e `congres_search_projects` agora preenchem `strategicIndicator` em cada resultado, validam que o detalhe corresponde ao UUID da linha e retornam `null` quando não há vínculo. Páginas limitadas a 20 itens; chamadas internas que não exibem os indicadores mantêm o enriquecimento desligado.
+- Fixtures cobrem indicador presente/ausente, quebra de contrato, UUID divergente e limite antes da autenticação. O smoke foi atualizado para exigir o campo nas duas Tools. Nenhum dado real foi alterado.
+- Validação concluída: `npm run test:unit` 175/175, `npm run typecheck`, `npm run build`, `npm run docs:inventory`, `node --check scripts/smoke.mjs` e `git diff --check` passaram.
+- Graphify incremental code-only: 1.111 nós e 2.773 arestas. Não publiquei nem fiz push/deploy; as alterações permanecem locais.
+
 ## Estado atual
 
 - Analisei as 24 lacunas catalog-only iniciais com as instruções, o inventário e a descoberta V2 já existentes. Quatro operações agora têm Tool direta: `scopes.update`, `projects.create_step`, `projects.update_step` e `projects.reorder_steps`. Permanecem 20 catalog-only, documentadas individualmente em [api-inventory.md](../docs/api-inventory.md), incluindo rota, método, payload, resposta/read-back, permissão e evidência.

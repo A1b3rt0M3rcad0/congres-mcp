@@ -206,7 +206,7 @@ function scopeFilterFixture(options: { ignorePatch?: boolean; initialScope?: str
   return { fetcher, calls, get loginPosts() { return loginPosts; }, get selectedScope() { return selectedScope; } };
 }
 
-function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canViewLastAccess?: boolean; mismatchedProjectId?: boolean; taskCanEdit?: boolean; taskCanSendEmail?: boolean; projectCanUpdate?: boolean; scopeCanUpdate?: boolean; userCanEdit?: boolean; userCanEditScope?: boolean; userCanEditUsername?: boolean; administersUsers?: boolean; canCreateCalendar?: boolean; canViewPanelStructure?: boolean; permissionCanEdit?: boolean; permissionCanDelete?: boolean; canToggleStatus?: boolean; canToggleClientAdmin?: boolean; canToggleKeyPerson?: boolean; canToggleMcpAccess?: boolean; canSendCredentials?: boolean; authUserId?: string } = {}) {
+function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canViewLastAccess?: boolean; mismatchedProjectId?: boolean; projectIndicator?: string | null; omitProjectIndicator?: boolean; taskCanEdit?: boolean; taskCanSendEmail?: boolean; projectCanUpdate?: boolean; scopeCanUpdate?: boolean; userCanEdit?: boolean; userCanEditScope?: boolean; userCanEditUsername?: boolean; administersUsers?: boolean; canCreateCalendar?: boolean; canViewPanelStructure?: boolean; permissionCanEdit?: boolean; permissionCanDelete?: boolean; canToggleStatus?: boolean; canToggleClientAdmin?: boolean; canToggleKeyPerson?: boolean; canToggleMcpAccess?: boolean; canSendCredentials?: boolean; authUserId?: string } = {}) {
   const calls: Call[] = [];
   let loginPosts = 0;
   const scopes = [{ id: 'scope-1', uuid: 'scope-1', name: 'GAB' }, { id: 'scope-2', uuid: 'scope-2', name: 'Banco de Projetos' }];
@@ -383,7 +383,7 @@ function fixtureFetch(options: { denyPath?: string; canViewCpf?: boolean; canVie
       return json({ ok: true });
     }
     if (url.pathname === `/project/projects/${PROJECT_UUID}/data`) return json({
-      project: { ...projectRow, ...(options.mismatchedProjectId ? { uuid: '423e4567-e89b-12d3-a456-426614174000' } : {}), body: '<p><strong>Descrição colorida</strong></p>', end_expected: '2027-01-01', end: null },
+      project: { ...projectRow, ...(!options.omitProjectIndicator ? { indicator: options.projectIndicator ?? null } : {}), ...(options.mismatchedProjectId ? { uuid: '423e4567-e89b-12d3-a456-426614174000' } : {}), body: '<p><strong>Descrição colorida</strong></p>', end_expected: '2027-01-01', end: null },
       form: { project: { body: '<p><strong>Descrição colorida</strong></p>' }, options: { statuses: projectOptions.statuses, priorities: projectOptions.priorities }, validationRules: { tag_uuids: [], 'tag_uuids.*': [] } },
       permissions: { update: options.projectCanUpdate ?? true, delete: false, manageAttachments: true },
     });
@@ -830,6 +830,8 @@ test('V2 project search uses confirmed filters and returns upstream pagination t
   assert.equal(result.page, 2);
   assert.equal(result.items[0]?.status, 'Não iniciado');
   assert.equal(result.items[0]?.managerName, 'Hecson Rodovalho Faria');
+  assert.equal(result.items[0]?.strategicIndicator, null);
+  assert.equal(fixture.calls.filter((call) => call.path === `/project/projects/${PROJECT_UUID}/data` && call.method === 'GET').length, 1);
   const url = new URL(fixture.calls.find((call) => call.path === '/project/projects' && call.search.includes('search='))!.path + fixture.calls.find((call) => call.path === '/project/projects' && call.search.includes('search='))!.search, 'https://imbituba.congres.com.br');
   assert.equal(url.searchParams.get('search'), 'Rua de teste');
   assert.equal(url.searchParams.get('page'), '2');
@@ -843,6 +845,22 @@ test('V2 project search uses confirmed filters and returns upstream pagination t
 
   await client.searchProjects({ query: 'outra consulta', page: 1, perPage: 5 });
   assert.equal(fixture.loginPosts, 1, 'a V2 session should be reused across tool calls in the same runtime');
+});
+
+test('V2 project search resolves the visible strategic indicator and fails closed if its field is missing', async () => {
+  const linked = fixtureFetch({ projectIndicator: 'Indicador sintético' });
+  const result = await new CongresV2Client(linked.fetcher, env).searchProjects({ page: 1, perPage: 1 });
+  assert.equal(result.items[0]?.strategicIndicator, 'Indicador sintético');
+  assert.equal(linked.calls.some((call) => call.path === `/project/projects/${PROJECT_UUID}/data` && call.method === 'GET'), true);
+
+  const changedShape = fixtureFetch({ omitProjectIndicator: true });
+  await assert.rejects(new CongresV2Client(changedShape.fetcher, env).searchProjects({ page: 1, perPage: 1 }), (error: unknown) => error instanceof CongresError && error.code === 'contract');
+});
+
+test('V2 project search bounds indicator enrichment before authentication', async () => {
+  const fixture = fixtureFetch();
+  await assert.rejects(new CongresV2Client(fixture.fetcher, env).searchProjects({ page: 1, perPage: 21 }), (error: unknown) => error instanceof CongresError && error.code === 'contract');
+  assert.equal(fixture.calls.length, 0);
 });
 
 test('V2 global search composes only confirmed project and task lists and marks unsupported counts unknown', async () => {
@@ -860,6 +878,9 @@ test('V2 project detail preserves rich description content and permission flags'
   assert.equal(result.description, '<p><strong>Descrição colorida</strong></p>');
   assert.deepEqual(result.permissions, { update: true, delete: false, manageAttachments: true });
   assert.equal(result.sector, 'GAB');
+  assert.equal(result.strategicIndicator, null);
+  const linked = fixtureFetch({ projectIndicator: 'Indicador sintético' });
+  assert.equal((await new CongresV2Client(linked.fetcher, env).getProjectDetails({ projectId: PROJECT_UUID })).strategicIndicator, 'Indicador sintético');
 });
 
 test('V2 project stages are readable and create, rename, and reorder use observed contracts with read-back', async () => {
@@ -1704,6 +1725,7 @@ function projectMutationFixture(options: { canUpdate?: boolean; canDelete?: bool
   const project = {
     uuid: PROJECT_UUID, number: 148, name: 'Projeto sintético', body: '<p>Descrição inicial</p>',
     start: '2026-12-01', end_expected: null, end: null, progress: 0,
+    indicator: null,
     scope: { uuid: 'scope-1', name: 'GAB' },
     manager: { uuid: 'manager-1', name: 'Hecson Rodovalho Faria' },
     status: 'draft-status', priority: 2, tags: [{ id: TAG_ONE_UUID, name: 'Pavimentação' }], is_favorite: false,

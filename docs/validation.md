@@ -1,5 +1,13 @@
 # Validação
 
+## Indicador estratégico na busca de projetos — 2026-12-18
+
+- Evidência V2: a coleção `GET /project/projects` não contém o indicador por projeto; `GET /project/projects/{uuid}/data` expõe `project.indicator` como nome visível ou `null`. Uma consulta filtrada por um indicador e a leitura do detalhe confirmaram o vínculo usando o UUID selecionado no formulário.
+- `congres_v2_search_projects` e `congres_search_projects` enriquecem cada resultado com `strategicIndicator`; a página está limitada a 20 itens, com até cinco leituras de detalhe concorrentes. Busca global, resolução de títulos e visão geral desativam o enriquecimento quando não precisam exibir o campo.
+- Fixtures locais cobrem vínculo presente, ausência de vínculo (`null`), campo ausente/contrato alterado, ID divergente e limite de 20 antes de iniciar sessão. O smoke foi atualizado para verificar que os schemas MCP de ambas as buscas exigem o campo.
+- Investigação e validação upstream foram somente GET; nenhum dado do Congres foi alterado. O MCP remoto/Production não foi publicado nem testado nesta revisão.
+- Validação local: `npm run test:unit` 175/175; `npm run typecheck`, `npm run build`, `npm run docs:inventory`, `node --check scripts/smoke.mjs` e `git diff --check` passaram. O Graphify incremental code-only atualizou para 1.111 nós e 2.773 arestas.
+
 ## Validação das 24 lacunas catalog-only iniciais — 2026-12-18
 
 - O inventário agora tem uma matriz V2 para cada uma das 24 lacunas iniciais, com rota/método, payload, resposta/read-back, permissão e evidência. Quatro têm associação direta nova: update de setor, criação/renomeação/reordenação de etapas. Permanecem 20 catalog-only.
